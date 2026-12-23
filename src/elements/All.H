@@ -29,9 +29,11 @@
 #include "ExactSbend.H"
 #include "Kicker.H"
 #include "LinearMap.H"
+#include "LongitudinalAperture.H"
 #include "Marker.H"
 #include "Multipole.H"
 #include "NonlinearLens.H"
+#include "OnAxisFieldMap.H"
 #include "PlaneXYRot.H"
 #include "PolygonAperture.H"
 #include "Programmable.H"
@@ -39,6 +41,7 @@
 #include "Quad.H"
 #include "QuadEdge.H"
 #include "RFCavity.H"
+#include "RFGap.H"
 #include "Sbend.H"
 #include "ShortRF.H"
 #include "SoftSol.H"
@@ -75,9 +78,11 @@ namespace impactx::elements
         ExactSbend,
         Kicker,
         LinearMap,
+        LongitudinalAperture,
         Marker,
         Multipole,
         NonlinearLens,
+        OnAxisFieldMap,
         PlaneXYRot,
         PolygonAperture,
         Programmable,
@@ -85,6 +90,7 @@ namespace impactx::elements
         Quad,
         QuadEdge,
         RFCavity,
+        RFGap,
         Sbend,
         ShortRF,
         SoftSolenoid,

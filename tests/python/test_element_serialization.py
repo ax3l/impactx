@@ -404,6 +404,16 @@ def all_elements():
     lattice.append(elements.Marker(name="test_marker"))
 
     lattice.append(
+        elements.LongitudinalAperture(
+            aperture_t=0.01,
+            aperture_pt=0.02,
+            offset_t=0.001,
+            offset_pt=0.002,
+            name="test_longitudinalaperture",
+        )
+    )
+
+    lattice.append(
         elements.Multipole(
             multipole=2,
             K_normal=0.1,
@@ -427,6 +437,28 @@ def all_elements():
             aperture_x=0.03,
             aperture_y=0.04,
             name="test_nonlinearlens",
+        )
+    )
+
+    lattice.append(
+        elements.OnAxisFieldMap(
+            ds=0.5,
+            ez=[0.0, 0.5, 1.0, 0.5, 0.0],
+            escale=2.0,
+            freq=1.3e9,
+            phase=45.0,
+            bz=[0.0, 1.0, 0.25],
+            bscale=0.1,
+            gradient=[1.0, 2.0],
+            gscale=3.0,
+            dx=0.001,
+            dy=0.002,
+            rotation=0.05,
+            aperture_x=0.02,
+            aperture_y=0.02,
+            mapsteps=5,
+            nslice=2,
+            name="test_onaxisfieldmap",
         )
     )
 
@@ -501,6 +533,23 @@ def all_elements():
             nslice=2,
             mapsteps=10,
             name="test_rfcavity",
+        )
+    )
+
+    lattice.append(
+        elements.RFGap(
+            V=0.5,
+            freq=402.5e6,
+            phase=-45.0,
+            ttf_T=[1.0, 0.0, -2.0e-4],
+            ttf_S=[0.0, 1.0e-3],
+            driven=True,
+            dx=0.001,
+            dy=0.002,
+            rotation=0.05,
+            aperture_x=0.02,
+            aperture_y=0.02,
+            name="test_rfgap",
         )
     )
 

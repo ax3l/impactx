@@ -842,6 +842,70 @@ void init_elements(py::module& m)
     register_reverse(py_Aperture);
     register_copy(py_Aperture);
 
+    py::class_<LongitudinalAperture, elements::mixin::Named, elements::mixin::Thin, py::smart_holder> py_LongitudinalAperture(me, "LongitudinalAperture");
+    py_LongitudinalAperture
+        .def("__repr__",
+             [](LongitudinalAperture const & ap) {
+                 return element_name(
+                     ap,
+                     std::make_pair("aperture_t", ap.m_aperture_t),
+                     std::make_pair("aperture_pt", ap.m_aperture_pt),
+                     std::make_pair("offset_t", ap.m_offset_t),
+                     std::make_pair("offset_pt", ap.m_offset_pt)
+                 );
+             }
+        )
+        .def("to_dict",
+            [](LongitudinalAperture const & ap) {
+                return element_dict(
+                    ap,
+                    std::make_pair("aperture_t", ap.m_aperture_t),
+                    std::make_pair("aperture_pt", ap.m_aperture_pt),
+                    std::make_pair("offset_t", ap.m_offset_t),
+                    std::make_pair("offset_pt", ap.m_offset_pt)
+                );
+            }
+        )
+        .def(py::init<
+                amrex::ParticleReal,
+                amrex::ParticleReal,
+                amrex::ParticleReal,
+                amrex::ParticleReal,
+                std::optional<std::string>
+             >(),
+             py::kw_only(),
+             py::arg("aperture_t") = LongitudinalAperture::DEFAULT_aperture,
+             py::arg("aperture_pt") = LongitudinalAperture::DEFAULT_aperture,
+             py::arg("offset_t") = LongitudinalAperture::DEFAULT_offset,
+             py::arg("offset_pt") = LongitudinalAperture::DEFAULT_offset,
+             py::arg("name") = py::none(),
+             "A thin element that removes particles by their arrival time and energy."
+        )
+        .def_property("aperture_t",
+            [](LongitudinalAperture & ap) { return ap.m_aperture_t; },
+            [](LongitudinalAperture & ap, amrex::ParticleReal aperture_t) { ap.m_aperture_t = aperture_t; },
+            "half-width of the accepted range in t in m; zero or less removes this boundary"
+        )
+        .def_property("aperture_pt",
+            [](LongitudinalAperture & ap) { return ap.m_aperture_pt; },
+            [](LongitudinalAperture & ap, amrex::ParticleReal aperture_pt) { ap.m_aperture_pt = aperture_pt; },
+            "half-width of the accepted range in pt; zero or less removes this boundary"
+        )
+        .def_property("offset_t",
+            [](LongitudinalAperture & ap) { return ap.m_offset_t; },
+            [](LongitudinalAperture & ap, amrex::ParticleReal offset_t) { ap.m_offset_t = offset_t; },
+            "center of the accepted range in t in m"
+        )
+        .def_property("offset_pt",
+            [](LongitudinalAperture & ap) { return ap.m_offset_pt; },
+            [](LongitudinalAperture & ap, amrex::ParticleReal offset_pt) { ap.m_offset_pt = offset_pt; },
+            "center of the accepted range in pt"
+        )
+    ;
+    register_push(py_LongitudinalAperture);
+    register_reverse(py_LongitudinalAperture);
+    register_copy(py_LongitudinalAperture);
+
     py::class_<ChrDrift, elements::mixin::Named, elements::mixin::Thick, elements::mixin::Alignment, elements::mixin::PipeAperture, py::smart_holder> py_ChrDrift(me, "ChrDrift");
     py_ChrDrift
         .def("__repr__",
@@ -2740,6 +2804,229 @@ void init_elements(py::module& m)
     register_push(py_ShortRF);
     register_reverse(py_ShortRF);
     register_copy(py_ShortRF);
+
+    py::class_<RFGap, elements::mixin::Named, elements::mixin::Thin, elements::mixin::Alignment, elements::mixin::PipeAperture, py::smart_holder> py_RFGap(me, "RFGap");
+    py_RFGap
+        .def("__repr__",
+             [](RFGap const & rf_gap) {
+                 return element_name(
+                     rf_gap,
+                     std::make_pair("V", rf_gap.m_V),
+                     std::make_pair("freq", rf_gap.m_freq),
+                     std::make_pair("phase", rf_gap.m_phase)
+                 );
+             }
+        )
+        .def("to_dict",
+            [](RFGap const & rf_gap) {
+                return element_dict(
+                    rf_gap,
+                    std::make_pair("V", rf_gap.m_V),
+                    std::make_pair("freq", rf_gap.m_freq),
+                    std::make_pair("phase", rf_gap.m_phase),
+                    std::make_pair("ttf_T", rf_gap.m_ttf_T.coefficients()),
+                    std::make_pair("ttf_S", rf_gap.m_ttf_S.coefficients()),
+                    std::make_pair("driven", rf_gap.m_driven)
+                );
+            }
+        )
+        .def(py::init<
+                amrex::ParticleReal,
+                amrex::ParticleReal,
+                amrex::ParticleReal,
+                std::vector<amrex::ParticleReal>,
+                std::vector<amrex::ParticleReal>,
+                bool,
+                amrex::ParticleReal,
+                amrex::ParticleReal,
+                amrex::ParticleReal,
+                amrex::ParticleReal,
+                amrex::ParticleReal,
+                std::optional<std::string>
+             >(),
+             py::kw_only(),
+             py::arg("V"),
+             py::arg("freq"),
+             py::arg("phase") = RFGap::DEFAULT_phase,
+             py::arg("ttf_T") = std::vector<amrex::ParticleReal>{1},
+             py::arg("ttf_S") = std::vector<amrex::ParticleReal>{},
+             py::arg("driven") = RFGap::DEFAULT_driven,
+             py::arg("dx") = RFGap::DEFAULT_dx,
+             py::arg("dy") = RFGap::DEFAULT_dy,
+             py::arg("rotation") = RFGap::DEFAULT_rotation_degree,
+             py::arg("aperture_x") = RFGap::DEFAULT_aperture_x,
+             py::arg("aperture_y") = RFGap::DEFAULT_aperture_y,
+             py::arg("name") = py::none(),
+             "A thin accelerating gap of an RF cavity with transit time factors."
+        )
+        .def_property("V",
+            [](RFGap & rf_gap) { return rf_gap.m_V; },
+            [](RFGap & rf_gap, amrex::ParticleReal V) { rf_gap.m_V = V; },
+            "Normalized gap voltage V = q * integral of the on-axis field/(m*c^2)"
+        )
+        .def_property("freq",
+            [](RFGap & rf_gap) { return rf_gap.m_freq; },
+            [](RFGap & rf_gap, amrex::ParticleReal freq) { rf_gap.m_freq = freq; },
+            "RF frequency in Hz"
+        )
+        .def_property("phase",
+            [](RFGap & rf_gap) { return rf_gap.m_phase; },
+            [](RFGap & rf_gap, amrex::ParticleReal phase) { rf_gap.m_phase = phase; },
+            "RF phase in the center of the gap in degrees, of the reference particle (driven=False) or at t=0 (driven=True)"
+        )
+        .def_property("ttf_T",
+            [](RFGap & rf_gap) { return rf_gap.m_ttf_T.coefficients(); },
+            [](RFGap & rf_gap, std::vector<amrex::ParticleReal> const & ttf_T) {
+                rf_gap.m_ttf_T = elements::TransitTimePolynomial(ttf_T, "ttf_T");
+            },
+            "coefficients of the polynomial T(kappa) for the even transit time factor, ascending, kappa in 1/m"
+        )
+        .def_property("ttf_S",
+            [](RFGap & rf_gap) { return rf_gap.m_ttf_S.coefficients(); },
+            [](RFGap & rf_gap, std::vector<amrex::ParticleReal> const & ttf_S) {
+                rf_gap.m_ttf_S = elements::TransitTimePolynomial(ttf_S, "ttf_S");
+            },
+            "coefficients of the polynomial S(kappa) for the odd transit time factor, ascending, kappa in 1/m"
+        )
+        .def_property("driven",
+            [](RFGap & rf_gap) { return rf_gap.m_driven; },
+            [](RFGap & rf_gap, bool driven) { rf_gap.m_driven = driven; },
+            "the RF phase follows the global time instead of the reference particle"
+        )
+    ;
+    register_push(py_RFGap);
+    register_reverse(py_RFGap);
+    register_copy(py_RFGap);
+
+    py::class_<OnAxisFieldMap, elements::mixin::Named, elements::mixin::Thick, elements::mixin::Alignment, elements::mixin::PipeAperture, py::smart_holder> py_OnAxisFieldMap(me, "OnAxisFieldMap");
+    py_OnAxisFieldMap
+        .def("__repr__",
+             [](OnAxisFieldMap const & field_map) {
+                 return element_name(
+                     field_map,
+                     std::make_pair("escale", field_map.m_escale),
+                     std::make_pair("freq", field_map.m_freq),
+                     std::make_pair("phase", field_map.m_phase),
+                     std::make_pair("bscale", field_map.m_bscale),
+                     std::make_pair("gscale", field_map.m_gscale)
+                 );
+             }
+        )
+        .def("to_dict",
+            [](OnAxisFieldMap const & field_map) {
+                return element_dict(
+                    field_map,
+                    std::make_pair("ez", field_map.ez()),
+                    std::make_pair("escale", field_map.m_escale),
+                    std::make_pair("freq", field_map.m_freq),
+                    std::make_pair("phase", field_map.m_phase),
+                    std::make_pair("bz", field_map.bz()),
+                    std::make_pair("bscale", field_map.m_bscale),
+                    std::make_pair("gradient", field_map.gradient()),
+                    std::make_pair("gscale", field_map.m_gscale),
+                    std::make_pair("mapsteps", field_map.m_mapsteps)
+                );
+            }
+        )
+        .def(py::init<
+                amrex::ParticleReal,
+                std::vector<amrex::ParticleReal>,
+                amrex::ParticleReal,
+                amrex::ParticleReal,
+                amrex::ParticleReal,
+                std::vector<amrex::ParticleReal>,
+                amrex::ParticleReal,
+                std::vector<amrex::ParticleReal>,
+                amrex::ParticleReal,
+                amrex::ParticleReal,
+                amrex::ParticleReal,
+                amrex::ParticleReal,
+                amrex::ParticleReal,
+                amrex::ParticleReal,
+                int,
+                int,
+                std::optional<std::string>
+             >(),
+             py::kw_only(),
+             py::arg("ds"),
+             py::arg("ez") = std::vector<amrex::ParticleReal>{},
+             py::arg("escale") = OnAxisFieldMap::DEFAULT_scale,
+             py::arg("freq") = OnAxisFieldMap::DEFAULT_freq,
+             py::arg("phase") = OnAxisFieldMap::DEFAULT_phase,
+             py::arg("bz") = std::vector<amrex::ParticleReal>{},
+             py::arg("bscale") = OnAxisFieldMap::DEFAULT_scale,
+             py::arg("gradient") = std::vector<amrex::ParticleReal>{},
+             py::arg("gscale") = OnAxisFieldMap::DEFAULT_scale,
+             py::arg("dx") = OnAxisFieldMap::DEFAULT_dx,
+             py::arg("dy") = OnAxisFieldMap::DEFAULT_dy,
+             py::arg("rotation") = OnAxisFieldMap::DEFAULT_rotation_degree,
+             py::arg("aperture_x") = OnAxisFieldMap::DEFAULT_aperture_x,
+             py::arg("aperture_y") = OnAxisFieldMap::DEFAULT_aperture_y,
+             py::arg("mapsteps") = OnAxisFieldMap::DEFAULT_mapsteps,
+             py::arg("nslice") = OnAxisFieldMap::DEFAULT_nslice,
+             py::arg("name") = py::none(),
+             "Superimposed RF, solenoid and quadrupole fields, given by their on-axis profiles."
+        )
+        .def_property("ez",
+            [](OnAxisFieldMap & field_map) { return field_map.ez(); },
+            [](OnAxisFieldMap & field_map, std::vector<amrex::ParticleReal> profile) {
+                field_map.set_ez(std::move(profile));
+            },
+            "profile of the on-axis RF electric field, sampled on a uniform grid from the entrance to the exit"
+        )
+        .def_property("bz",
+            [](OnAxisFieldMap & field_map) { return field_map.bz(); },
+            [](OnAxisFieldMap & field_map, std::vector<amrex::ParticleReal> profile) {
+                field_map.set_bz(std::move(profile));
+            },
+            "profile of the on-axis solenoid field, sampled on a uniform grid from the entrance to the exit"
+        )
+        .def_property("gradient",
+            [](OnAxisFieldMap & field_map) { return field_map.gradient(); },
+            [](OnAxisFieldMap & field_map, std::vector<amrex::ParticleReal> profile) {
+                field_map.set_gradient(std::move(profile));
+            },
+            "profile of the quadrupole gradient dBy/dx, sampled on a uniform grid from the entrance to the exit"
+        )
+        .def_property("escale",
+            [](OnAxisFieldMap & field_map) { return field_map.m_escale; },
+            [](OnAxisFieldMap & field_map, amrex::ParticleReal escale) { field_map.m_escale = escale; },
+            "scaling factor for ez in 1/m: peak electric field * q/(m*c^2)"
+        )
+        .def_property("freq",
+            [](OnAxisFieldMap & field_map) { return field_map.m_freq; },
+            [](OnAxisFieldMap & field_map, amrex::ParticleReal freq) { field_map.m_freq = freq; },
+            "RF frequency in Hz"
+        )
+        .def_property("phase",
+            [](OnAxisFieldMap & field_map) { return field_map.m_phase; },
+            [](OnAxisFieldMap & field_map, amrex::ParticleReal phase) { field_map.m_phase = phase; },
+            "RF driven phase in degrees"
+        )
+        .def_property("bscale",
+            [](OnAxisFieldMap & field_map) { return field_map.m_bscale; },
+            [](OnAxisFieldMap & field_map, amrex::ParticleReal bscale) { field_map.m_bscale = bscale; },
+            "scaling factor for bz in T"
+        )
+        .def_property("gscale",
+            [](OnAxisFieldMap & field_map) { return field_map.m_gscale; },
+            [](OnAxisFieldMap & field_map, amrex::ParticleReal gscale) { field_map.m_gscale = gscale; },
+            "scaling factor for gradient in T/m"
+        )
+        .def_property("mapsteps",
+            [](OnAxisFieldMap & field_map) { return field_map.m_mapsteps; },
+            [](OnAxisFieldMap & field_map, int mapsteps) {
+                if (mapsteps <= 0) {
+                    throw std::invalid_argument("OnAxisFieldMap: mapsteps must be > 0!");
+                }
+                field_map.m_mapsteps = mapsteps;
+            },
+            "number of integration steps per slice"
+        )
+    ;
+    register_push(py_OnAxisFieldMap);
+    register_reverse(py_OnAxisFieldMap);
+    register_copy(py_OnAxisFieldMap);
 
     py::class_<SoftSolenoid, elements::mixin::Named, elements::mixin::Thick, elements::mixin::Alignment, elements::mixin::PipeAperture, py::smart_holder> py_SoftSolenoid(me, "SoftSolenoid");
     py_SoftSolenoid

@@ -18,8 +18,10 @@ target_sources(lib
     ExactSbend.cpp
     Kicker.cpp
     LinearMap.cpp
+    LongitudinalAperture.cpp
     Multipole.cpp
     NonlinearLens.cpp
+    OnAxisFieldMap.cpp
     PlaneXYRot.cpp
     PolygonAperture.cpp
     PRot.cpp
@@ -27,6 +29,7 @@ target_sources(lib
     Quad.cpp
     QuadEdge.cpp
     RFCavity.cpp
+    RFGap.cpp
     Sbend.cpp
     ShortRF.cpp
     SoftQuad.cpp

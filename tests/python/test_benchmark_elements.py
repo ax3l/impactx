@@ -15,6 +15,7 @@
 import os
 from functools import partial
 
+import numpy as np
 import pytest
 
 from impactx import ImpactX, Map6x6, distribution, elements, twiss
@@ -300,6 +301,13 @@ def test_Multipole(benchmark, sim):
     benchmark.pedantic(el.push, setup=partial(pc_setup, sim), rounds=rounds)
 
 
+def test_LongitudinalAperture(benchmark, sim):
+    el = elements.LongitudinalAperture(
+        name="longitudinal_collimator", aperture_t=1.0e-3, aperture_pt=1.0e-3
+    )
+    benchmark.pedantic(el.push, setup=partial(pc_setup, sim), rounds=rounds)
+
+
 @pytest.mark.parametrize("sim", [True, False], indirect=True, ids=["spin", "nospin"])
 def test_NonlinearLens(benchmark, sim):
     el = elements.NonlinearLens(name="nllens", knll=4.0e-6, cnll=0.01)
@@ -309,6 +317,25 @@ def test_NonlinearLens(benchmark, sim):
 @pytest.mark.parametrize("sim", [True, False], indirect=True, ids=["spin", "nospin"])
 def test_PlaneXYRot(benchmark, sim):
     el = elements.PlaneXYRot(name="rotation1", angle=90.0)
+    benchmark.pedantic(el.push, setup=partial(pc_setup, sim), rounds=rounds)
+
+
+def test_OnAxisFieldMap(benchmark, sim):
+    z = np.linspace(-1.0, 1.0, 41)
+    el = elements.OnAxisFieldMap(
+        name="overlap1",
+        ds=1.31879807,
+        ez=np.exp(-8.0 * z**2),
+        escale=62.0,
+        freq=1.3e9,
+        phase=85.5,
+        bz=np.exp(-6.0 * (z + 0.2) ** 2),
+        bscale=0.5,
+        gradient=np.exp(-6.0 * (z - 0.2) ** 2),
+        gscale=2.0,
+        mapsteps=mapsteps,
+        nslice=nslice,
+    )
     benchmark.pedantic(el.push, setup=partial(pc_setup, sim), rounds=rounds)
 
 
@@ -424,6 +451,18 @@ def test_RFCavity(benchmark, sim):
         ],
         mapsteps=mapsteps,
         nslice=nslice,
+    )
+    benchmark.pedantic(el.push, setup=partial(pc_setup, sim), rounds=rounds)
+
+
+def test_RFGap(benchmark, sim):
+    el = elements.RFGap(
+        name="rfgap1",
+        V=1000.0,
+        freq=1.3e9,
+        phase=-89.5,
+        ttf_T=[1.0, 0.0, -2.0e-4],
+        ttf_S=[0.0, 1.0e-3],
     )
     benchmark.pedantic(el.push, setup=partial(pc_setup, sim), rounds=rounds)
 

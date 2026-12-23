@@ -274,6 +274,62 @@ namespace detail
             pp_element.queryAddWithParser("phase", phase);
 
             m_lattice.emplace_back( ShortRF(V, freq, phase, a["dx"], a["dy"], a["rotation_degree"], b["aperture_x"], b["aperture_y"], element_name) );
+        } else if (element_type == "rfgap")
+        {
+            auto a = detail::query_alignment<RFGap>(pp_element);
+            auto b = detail::query_aperture<RFGap>(pp_element);
+
+            amrex::ParticleReal V, freq;
+            amrex::ParticleReal phase = RFGap::DEFAULT_phase;
+            std::vector<amrex::ParticleReal> ttf_T = {1};
+            std::vector<amrex::ParticleReal> ttf_S;
+            bool driven = RFGap::DEFAULT_driven;
+            pp_element.getWithParser("V", V);
+            pp_element.getWithParser("freq", freq);
+            pp_element.queryAddWithParser("phase", phase);
+            detail::queryAddResize(pp_element, "ttf_T", ttf_T);
+            detail::queryAddResize(pp_element, "ttf_S", ttf_S);
+            pp_element.queryAdd("driven", driven);
+
+            m_lattice.emplace_back( RFGap(V, freq, phase, ttf_T, ttf_S, driven, a["dx"], a["dy"], a["rotation_degree"], b["aperture_x"], b["aperture_y"], element_name) );
+        } else if (element_type == "onaxis_fieldmap")
+        {
+            auto const [ds, nslice] = detail::query_ds(pp_element, nslice_default);
+            auto a = detail::query_alignment<OnAxisFieldMap>(pp_element);
+            auto b = detail::query_aperture<OnAxisFieldMap>(pp_element);
+
+            amrex::ParticleReal escale = OnAxisFieldMap::DEFAULT_scale;
+            amrex::ParticleReal freq = OnAxisFieldMap::DEFAULT_freq;
+            amrex::ParticleReal phase = OnAxisFieldMap::DEFAULT_phase;
+            amrex::ParticleReal bscale = OnAxisFieldMap::DEFAULT_scale;
+            amrex::ParticleReal gscale = OnAxisFieldMap::DEFAULT_scale;
+            int mapsteps = OnAxisFieldMap::DEFAULT_mapsteps;
+            std::vector<amrex::ParticleReal> ez;
+            std::vector<amrex::ParticleReal> bz;
+            std::vector<amrex::ParticleReal> gradient;
+            detail::queryAddResize(pp_element, "ez", ez);
+            pp_element.queryAddWithParser("escale", escale);
+            pp_element.queryAddWithParser("freq", freq);
+            pp_element.queryAddWithParser("phase", phase);
+            detail::queryAddResize(pp_element, "bz", bz);
+            pp_element.queryAddWithParser("bscale", bscale);
+            detail::queryAddResize(pp_element, "gradient", gradient);
+            pp_element.queryAddWithParser("gscale", gscale);
+            pp_element.queryAddWithParser("mapsteps", mapsteps);
+
+            m_lattice.emplace_back( OnAxisFieldMap(ds, ez, escale, freq, phase, bz, bscale, gradient, gscale, a["dx"], a["dy"], a["rotation_degree"], b["aperture_x"], b["aperture_y"], mapsteps, nslice, element_name) );
+        } else if (element_type == "longitudinal_aperture")
+        {
+            amrex::ParticleReal aperture_t = LongitudinalAperture::DEFAULT_aperture;
+            amrex::ParticleReal aperture_pt = LongitudinalAperture::DEFAULT_aperture;
+            amrex::ParticleReal offset_t = LongitudinalAperture::DEFAULT_offset;
+            amrex::ParticleReal offset_pt = LongitudinalAperture::DEFAULT_offset;
+            pp_element.queryAddWithParser("aperture_t", aperture_t);
+            pp_element.queryAddWithParser("aperture_pt", aperture_pt);
+            pp_element.queryAddWithParser("offset_t", offset_t);
+            pp_element.queryAddWithParser("offset_pt", offset_pt);
+
+            m_lattice.emplace_back( LongitudinalAperture(aperture_t, aperture_pt, offset_t, offset_pt, element_name) );
         } else if (element_type == "multipole")
         {
             auto a = detail::query_alignment<Multipole>(pp_element);

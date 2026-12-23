@@ -755,6 +755,44 @@ def test_RFCavity(sim, mapsteps):
     )
 
 
+@pytest.mark.parametrize("driven", [False, True], ids=["synchronous", "driven"])
+def test_RFGap(sim, driven):
+    roundtrip(
+        elements.RFGap(
+            V=1000.0,
+            freq=1.3e9,
+            phase=-89.5,
+            ttf_T=[1.0, 0.0, -2.0e-4],
+            ttf_S=[0.0, 1.0e-3],
+            driven=driven,
+            **ALIGNMENT_KWARGS,
+        ),
+        sim,
+    )
+
+
+def test_OnAxisFieldMap(sim):
+    # overlapping fields: an RF gap, a solenoid and a quadrupole
+    z = np.linspace(-1.0, 1.0, 41)
+    roundtrip(
+        elements.OnAxisFieldMap(
+            ds=1.31879807,
+            ez=np.exp(-8.0 * z**2),
+            escale=62.0,
+            freq=1.3e9,
+            phase=85.5,
+            bz=np.exp(-6.0 * (z + 0.2) ** 2),
+            bscale=0.5,
+            gradient=np.exp(-6.0 * (z - 0.2) ** 2),
+            gscale=2.0,
+            mapsteps=mapsteps,
+            nslice=nslice,
+            **PIPE_KWARGS,
+        ),
+        sim,
+    )
+
+
 # =============================================================================
 # Edge elements
 # =============================================================================
