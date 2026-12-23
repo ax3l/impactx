@@ -69,7 +69,9 @@ def _envelope_sim(space_charge, intensity=BUNCH_CHARGE_C, lattice=None):
     return sim
 
 
-@pytest.mark.parametrize("space_charge", ["Gauss3D", "Gauss2p5D", "2p5D"])
+@pytest.mark.parametrize(
+    "space_charge", ["Gauss3D", "Ellipsoid3D", "Gauss2p5D", "2p5D"]
+)
 def test_particle_only_space_charge_models_are_rejected(space_charge):
     """Envelope tracking implements the 2D and 3D models only.
 

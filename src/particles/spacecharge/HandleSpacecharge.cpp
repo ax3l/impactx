@@ -12,6 +12,7 @@
 #include "initialization/Algorithms.H"
 #include "initialization/AmrCoreData.H"
 #include "particles/ImpactXParticleContainer.H"
+#include "particles/spacecharge/Ellipsoid3dPush.H"
 #include "particles/spacecharge/ForceFromSelfFields.H"
 #include "particles/spacecharge/GatherAndPush.H"
 #include "particles/spacecharge/Gauss3dPush.H"
@@ -58,6 +59,10 @@ namespace impactx::particles::spacecharge
         if (space_charge == SpaceChargeAlgo::Gauss3D)
         {
             Gauss3dPush(*amr_data->track_particles.m_particle_container, slice_ds);
+        }
+        else if (space_charge == SpaceChargeAlgo::Ellipsoid3D)
+        {
+            Ellipsoid3dPush(*amr_data->track_particles.m_particle_container, slice_ds);
         }
         else if (space_charge == SpaceChargeAlgo::Gauss2p5D)
         {

@@ -118,6 +118,7 @@ namespace impactx
         // envelope tracking models space charge as the linear field of the rms-equivalent
         //   uniform beam ellipse (2D) or ellipsoid (3D); the other models are particle-only
         if (space_charge == SpaceChargeAlgo::Gauss3D ||
+            space_charge == SpaceChargeAlgo::Ellipsoid3D ||
             space_charge == SpaceChargeAlgo::Gauss2p5D ||
             space_charge == SpaceChargeAlgo::True_2p5D)
         {

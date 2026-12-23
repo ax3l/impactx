@@ -66,6 +66,10 @@ namespace impactx
         {
             return SpaceChargeAlgo::Gauss3D;
         }
+        else if (space_charge == "Ellipsoid3D")
+        {
+            return SpaceChargeAlgo::Ellipsoid3D;
+        }
         else if (space_charge == "Gauss2p5D")
         {
             return SpaceChargeAlgo::Gauss2p5D;

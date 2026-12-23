@@ -452,7 +452,8 @@ namespace impactx::elements
                     auto const e1 = m_ez(u1);
                     amrex::ParticleReal const il = 1_prt / length;
                     amrex::ParticleReal const k2 = m_k * m_k;
-                    amrex::ParticleReal const A0 = m_escale * h * mean(m_ez, u0 * length, u1 * length);
+                    amrex::ParticleReal const A0 =
+                        m_escale * h * mean(m_ez, u0 * length, u1 * length);
                     amrex::ParticleReal const D0 = m_escale * (e1.f - e0.f);
                     amrex::ParticleReal const D1 = m_escale * (e1.df - e0.df) * il;
                     amrex::ParticleReal const D2 = m_escale * (e1.ddf - e0.ddf) * il * il;

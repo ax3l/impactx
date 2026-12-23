@@ -101,7 +101,7 @@ def _kicks(model, charge_qe):
         df = sim.beam.to_df(local=True).reset_index(drop=True).sort_values("idcpu")
         if model == "CSR":
             momenta = ["momentum_t"]
-        elif model in ("Gauss3D", "3D"):
+        elif model in ("Gauss3D", "Ellipsoid3D", "3D"):
             # kicked at fixed t: back at fixed s, pt = -(gamma - gamma_0) / (beta_0 gamma_0)
             # also contains the squared transverse kicks, which scale with q^4
             momenta = ["momentum_x", "momentum_y"]
@@ -113,7 +113,7 @@ def _kicks(model, charge_qe):
 
 
 @pytest.mark.parametrize("charge_qe", [carbon_charge_qe, -1.0, -carbon_charge_qe])
-@pytest.mark.parametrize("model", ["Gauss3D", "3D", "Gauss2p5D", "2p5D", "CSR"])
+@pytest.mark.parametrize("model", ["Gauss3D", "Ellipsoid3D", "3D", "Gauss2p5D", "2p5D", "CSR"])
 def test_collective_kick_scales_with_charge_squared(model, charge_qe):
     """
     Collective kicks scale with the square of the ion charge, for either sign.

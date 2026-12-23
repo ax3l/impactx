@@ -58,7 +58,7 @@ def _kicks(model, shift):
         sim.finalize()
 
 
-@pytest.mark.parametrize("model", ["Gauss3D", "Gauss2p5D"])
+@pytest.mark.parametrize("model", ["Gauss3D", "Ellipsoid3D", "Gauss2p5D"])
 def test_gauss_space_charge_follows_the_bunch(model):
     """The analytic Gaussian space-charge fields are centered on the bunch centroid
 
@@ -75,8 +75,8 @@ def test_gauss_space_charge_follows_the_bunch(model):
         rms = np.sqrt(np.mean(kick**2))
         assert rms > 0.0, f"{model}: no {p} kick"
         atol = rtol * rms
-        if Config.precision == "SINGLE" and model == "Gauss3D" and p == "momentum_t":
-            # FIXME: Gauss3D kicks at fixed t, and the transformation back to fixed s
+        if Config.precision == "SINGLE" and model.endswith("3D") and p == "momentum_t":
+            # FIXME: the 3D models kick at fixed t, and the transformation back to fixed s
             # rounds pt to multiples of ulp(gamma) / beta_gamma, here 1.5e-7 or 1.7e-3
             # of the rms kick. A particle of the shifted bunch can round to the
             # neighboring multiple.

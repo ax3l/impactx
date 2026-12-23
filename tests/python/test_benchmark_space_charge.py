@@ -92,6 +92,14 @@ SC_CASES = [
         fft=False,
     ),
     dict(
+        id="Ellipsoid3D",
+        space_charge="Ellipsoid3D",
+        n_cell=[64, 64, 32],
+        blocking_factor=[32, 32, 16],
+        prob_relative=[3.0],
+        fft=False,
+    ),
+    dict(
         id="Gauss2p5D",
         space_charge="Gauss2p5D",
         n_cell=[256, 256, 1],
