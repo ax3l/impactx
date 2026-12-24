@@ -73,14 +73,19 @@ We found these by reading the source. They are **not** demonstrated to be wrong 
   `Sliced2D` model of ImpactX within 2%. With `Boundary2D`, this needs a fine mesh: in a pipe with 5 times
   the radius of the beam, the transverse kicks are 12% too small with 64 x 64 cells, 3% with 128 x 128, and below 1% with
   256 x 256.
+- `Boundary2D` with the shapes `Circle`, `Ellipse` and `Rectangle`, for a round beam that is not in the center of the
+  pipe, with `SpaceChargeCalc2p5D` and `SpaceChargeCalcSliceBySlice2D`: the transverse kicks agree with exact
+  solutions and with the walls of ImpactX (`space_charge_pipe_shape`). With 32 modes and 256 x 256 cells, the kicks are
+  less than 1% too small. With 10 modes, as in some of the examples, and 128 x 128 cells, they are about 2% too small, and
+  the mean kick of the beam was off by up to 6% in a rectangular pipe.
 
 ## Still to check
 
 We did not examine these parts, or only used them without a detailed comparison:
 
-- space charge solvers other than the longitudinal and the slice-by-slice ones (2.5D, 3D, ellipsoids, envelope),
-  including MPI
-- `Boundary2D`, except for its effect on the slice-by-slice solver for a beam near the axis of a round pipe
+- space charge solvers other than the longitudinal and the slice-by-slice ones (3D, ellipsoids, envelope, and 2.5D
+  except for its transverse kicks), and all of them with MPI
+- `Boundary2D` with user-defined points, and its calculation of impact points, which no other code in PyORBIT uses
 - error nodes (`py/orbit/errors`, `py/orbit/py_linac/errors`), except for reading some of them
 - matrix lattices and the Twiss analysis with coupling or acceleration
 - laser stripping, field sources and trackers for general 3D fields
