@@ -39,3 +39,42 @@ We run the following script to analyze correctness:
    .. literalinclude:: analysis_essnusb_barrier_rf.py
       :language: python3
       :caption: You can copy this file from ``examples/essnusb_ring/analysis_essnusb_barrier_rf.py``.
+
+
+.. _examples-essnusb-space-charge:
+
+ESSnuSB Accumulator Ring: Space Charge Tune Shift
+=================================================
+
+The beam in the ESSnuSB accumulator ring is painted to a large and uniform cross section, which limits the change of the betatron tunes by space charge.
+This example calculates the tune shift of the particles in the full beam of :math:`2.2 \times 10^{14}` protons at the end of the accumulation, with a gap of 100 ns for the extraction.
+
+The parameters are from the `ESSnuSB conceptual design report <https://arxiv.org/abs/2206.01208>`__, Section 4.2, which also uses a slice-by-slice 2D space charge model.
+See the ``"Sliced2D"`` model of :py:attr:`impactx.ImpactX.space_charge`.
+The ring is a channel with constant focusing and the tunes of the lattice.
+All particles are within an emittance of 70 mm mrad, as in the report.
+The K-V distribution of the beam, and ends of the beam with a length of 100 ns, are assumptions of this example.
+
+In this test, the tune shift must agree with the analytical value for the local line density, -0.020 in the center of the beam, and must be lower at the ends.
+As in the report, the tune spread must be less than 0.05.
+
+Run
+---
+
+This example can be run as a **Python** script: ``python3 run_essnusb_space_charge.py``.
+
+.. literalinclude:: run_essnusb_space_charge.py
+   :language: python3
+   :caption: You can copy this file from ``examples/essnusb_ring/run_essnusb_space_charge.py``.
+
+
+Analyze
+-------
+
+We run the following script to analyze correctness:
+
+.. dropdown:: Script ``analysis_essnusb_space_charge.py``
+
+   .. literalinclude:: analysis_essnusb_space_charge.py
+      :language: python3
+      :caption: You can copy this file from ``examples/essnusb_ring/analysis_essnusb_space_charge.py``.

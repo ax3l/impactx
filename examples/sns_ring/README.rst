@@ -164,7 +164,7 @@ See :py:class:`impactx.elements.TransverseImpedance` and the :ref:`theory of rin
 A beam without energy spread is unstable.
 A beam with an energy spread of 0.5 MeV (rms) is stable, because particles with a different revolution period lose their common phase (Landau damping).
 The beam in the experiment was unstable with this energy spread.
-This example does not include space charge, which changes the tunes of the particles and can reduce the Landau damping.
+This example does not include space charge, which removes the Landau damping, see :ref:`examples-sns-ring-instability-space-charge`.
 
 In this test, the growth time of the beam without energy spread must agree with the published value of 640 turns for a beta function of 12.9 m.
 For both beams, the amplitude in every turn must agree with the solution of the linearized Vlasov equation.
@@ -189,3 +189,52 @@ We run the following script to analyze correctness:
    .. literalinclude:: analysis_sns_instability.py
       :language: python3
       :caption: You can copy this file from ``examples/sns_ring/analysis_sns_instability.py``.
+
+
+.. _examples-sns-ring-instability-space-charge:
+
+SNS Accumulator Ring: Instability With Space Charge
+===================================================
+
+This example adds direct space charge to the :ref:`instability from the extraction kickers <examples-sns-ring-instability>`.
+All parameters are the same, with an energy spread of 0.5 MeV (rms) as in the experiment.
+
+Without space charge, the energy spread stabilizes the beam.
+The space charge force acts from the local center of the beam and moves together with an oscillation of the beam.
+It shifts the tunes of the particles by -0.037, but not the frequency of the oscillation.
+This shift is much larger than the spread from the energy of the particles, so there are no particles with the frequency of the oscillation, which could damp it.
+The beam is thus unstable, as in the experiment, and the instability grows nearly as fast as without energy spread.
+References for this effect:
+
+* J. A. Holmes, V. Danilov, and L. Jain, *Transverse Stability Studies of the SNS Ring*, Proc. Particle Accelerator Conference (PAC05), Knoxville, TPAT032 (2005)
+* J. A. Holmes, S. Cousineau, V. Danilov, and Z. Liu, *ORBIT Benchmark of Extraction Kicker Instability Observed in SNS*, PAC09, `FR5PFP041 <https://accelconf.web.cern.ch/pac2009/papers/fr5pfp041.pdf>`__ (2009)
+
+The oscillation has 5.8 periods along the beam, so the space charge model must resolve the local center of the beam: this example uses the ``"Sliced2D"`` model of :py:attr:`impactx.ImpactX.space_charge` with 30 slices per period.
+The ``"2p5D"`` model uses the average transverse distribution of the whole beam, and gives a wrong growth rate.
+
+The beam has a K-V distribution with an edge emittance of 100 mm mrad in both planes, which is an assumption of this example.
+In a K-V distribution, the space charge force is linear, and the linearized Vlasov equation has a simple solution.
+
+In this test, the amplitude in every turn must agree with this solution, with and without space charge.
+The growth time with space charge, about 670 turns, must agree within 10% with the 640 turns that are expected for a beam without energy spread.
+
+Run
+---
+
+This example can be run as a **Python** script: ``python3 run_sns_instability_space_charge.py``.
+
+.. literalinclude:: run_sns_instability_space_charge.py
+   :language: python3
+   :caption: You can copy this file from ``examples/sns_ring/run_sns_instability_space_charge.py``.
+
+
+Analyze
+-------
+
+We run the following script to analyze correctness:
+
+.. dropdown:: Script ``analysis_sns_instability_space_charge.py``
+
+   .. literalinclude:: analysis_sns_instability_space_charge.py
+      :language: python3
+      :caption: You can copy this file from ``examples/sns_ring/analysis_sns_instability_space_charge.py``.

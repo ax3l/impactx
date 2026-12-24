@@ -2399,6 +2399,18 @@ add_impactx_test(sns-ring-instability.py
     OFF  # no plot script yet
 )
 
+# SNS Accumulator Ring: Instability With Space Charge ###########
+if(ImpactX_FFT)
+    file(COPY ${ImpactX_SOURCE_DIR}/examples/sns_ring/sns_ring.madx
+         DESTINATION ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/sns-ring-instability-space-charge.py)
+    add_impactx_test(sns-ring-instability-space-charge.py
+        examples/sns_ring/run_sns_instability_space_charge.py
+        OFF  # ImpactX MPI-parallel
+        examples/sns_ring/analysis_sns_instability_space_charge.py
+        OFF  # no plot script yet
+    )
+endif()
+
 # ESSnuSB Accumulator Ring: Barrier RF ###########
 add_impactx_test(essnusb-barrier-rf.py
     examples/essnusb_ring/run_essnusb_barrier_rf.py
@@ -2406,6 +2418,16 @@ add_impactx_test(essnusb-barrier-rf.py
     examples/essnusb_ring/analysis_essnusb_barrier_rf.py
     OFF  # no plot script yet
 )
+
+# ESSnuSB Accumulator Ring: Space Charge Tune Shift ###########
+if(ImpactX_FFT)
+    add_impactx_test(essnusb-space-charge.py
+        examples/essnusb_ring/run_essnusb_space_charge.py
+        OFF  # ImpactX MPI-parallel
+        examples/essnusb_ring/analysis_essnusb_space_charge.py
+        OFF  # no plot script yet
+    )
+endif()
 
 # ESS Linac: MEBT and DTL with 3D Space Charge ###########
 if(ImpactX_FFT)
