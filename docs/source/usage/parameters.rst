@@ -3052,6 +3052,25 @@ See there ``nslice`` option on lattice elements for slicing.
           the rest frame is significantly larger than the pipe radius, it is recommended
           to set the longitudinal scale length to the pipe radius in the input file.
 
+    * ``Sliced2D``: Space charge forces are computed in the plane ``(x,y)`` transverse to the reference particle velocity, separately for every slice of the beam along ``t`` (slice-by-slice 2D or 2.5D model).
+      The transverse kick of a particle is interpolated linearly between the next two slices, and the longitudinal kick is the slope of the potential along the beam.
+
+      Use this model for long beams in rings, if the center, size or shape of the beam changes along the beam, e.g., for painted beams and for transverse instabilities.
+      If the beam has the same transverse distribution everywhere, ``2p5D`` gives the same result with less numerical noise and at lower costs.
+
+      The number of slices is the third number in :pp:param:`amr.n_cell`.
+      The slices must resolve all changes along the beam: use about 30 slices for the wavelength of an oscillation along the beam.
+      With fewer slices, the numerical error differs between particles in and between the slices, which can damp an instability.
+
+      For a beam that fills a ring, set :pp:param:`algo.particle_bc` to ``periodic`` and :pp:param:`beam.bucket_length` to the circumference of the ring.
+      The slices then cover one period, and the beam has no ends.
+
+      This model needs the ``fft`` :pp:param:`algo.poisson_solver` and does not support mesh refinement.
+      It is supported only in particle tracking mode (when :pp:param:`algo.track = particles`).
+      The walls of the beam pipe are not included in the transverse forces.
+
+      This model supports the sub-options :pp:param:`algo.space_charge.apply_longitudinal_kick` and :pp:param:`algo.space_charge.gauss_long_scale`.
+
     * ``3D``: Space charge forces are computed in three dimensions, assuming the beam is bunched.
 
       When running in envelope mode (when :pp:param:`algo.track = envelope`), this model currently assumes that ``<xy> = <yt> = <tx> = 0``.
@@ -3222,8 +3241,7 @@ See there ``nslice`` option on lattice elements for slicing.
     :default: ``fft``
 
     The numerical solver to solve the Poisson equation when calculating space charge effects.
-    Currently, the multigrid solver supports only 3D space charge.  The fft solver supports either 2D or 3D space charge.
-    An additional `2.5D solver <https://github.com/BLAST-ImpactX/impactx/issues/401>`__ will be added in the near future.
+    Currently, the multigrid solver supports only 3D space charge.  The fft solver supports 2D, 2.5D or 3D space charge.
 
     Options:
 

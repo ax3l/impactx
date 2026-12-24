@@ -11,6 +11,7 @@
 #include "initialization/Algorithms.H"
 #include "initialization/InitAmrCore.H"
 #include "particles/ImpactXParticleContainer.H"
+#include "particles/ParticleBoundary.H"
 #include "particles/distribution/Waterbag.H"
 
 #include <ablastr/warn_manager/WarnManager.H>
@@ -145,6 +146,24 @@ namespace detail
                 amrex::Abort("Did not implement ResizeMesh for static domains and >1 MR levels.");
         }
 
+        // A beam that fills a ring: the slices cover one revolution period and repeat with it
+        auto const space_charge = get_space_charge_algo();
+        bool const is_periodic_in_t =
+            space_charge == SpaceChargeAlgo::Sliced2D &&
+            particles::get_particle_boundary_condition() == particles::ParticleBC::periodic;
+        if (is_periodic_in_t)
+        {
+            auto & pc = *amr_data->track_particles.m_particle_container;
+            amrex::ParticleReal const bucket_length = pc.GetBucketLength();
+            if (!(bucket_length > 0.0_prt)) {
+                throw std::runtime_error(
+                    "ResizeMesh: Bucket length must be set >0 for particle boundary conditions.");
+            }
+            amrex::Real const half_period = 0.5_rt * bucket_length / pc.GetRefParticle().beta();
+            rb[0].setLo(2, -half_period);
+            rb[0].setHi(2, half_period);
+        }
+
         // updating geometry.prob_lo/hi for consistency
         amrex::Vector<amrex::Real> const prob_lo = {rb[0].lo()[0], rb[0].lo()[1], rb[0].lo()[2]};
         amrex::Vector<amrex::Real> const prob_hi = {rb[0].hi()[0], rb[0].hi()[1], rb[0].hi()[2]};
@@ -158,6 +177,9 @@ namespace detail
         {
             amrex::Geometry g = amr_data->Geom(lev);
             g.ProbDomain(rb[lev]);
+            if (space_charge == SpaceChargeAlgo::Sliced2D) {
+                g.setPeriodicity({AMREX_D_DECL(0, 0, is_periodic_in_t ? 1 : 0)});
+            }
             amr_data->SetGeometry(lev, g);
 
             amr_data->track_particles.m_particle_container->SetParticleGeometry(lev, g);

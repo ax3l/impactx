@@ -11,11 +11,15 @@
 
 #include "initialization/Algorithms.H"
 #include "particles/ChargeDeposition.H"
+#include "particles/spacecharge/GatherAndPush.H"
 
+#include <ablastr/constant.H>
 #include <ablastr/fields/MLMGOptions.H>
 #include <ablastr/fields/PoissonSolver.H>
 
 #include <AMReX_BLProfiler.H>
+#include <AMReX_GpuContainers.H>
+#include <AMReX_iMultiFab.H>
 #include <AMReX_Math.H>
 #include <AMReX_MultiFabUtil.H>
 #include <AMReX_ParmParse.H>
@@ -26,6 +30,64 @@
 
 namespace impactx::particles::spacecharge
 {
+namespace detail
+{
+    /** Set the distance to the charge at which the 2D potential of every slice is zero
+     *
+     * The 2D Green's function is zero at a distance of 1 m. A different distance adds a constant to
+     * the potential of a slice, proportional to its line density. This has no influence on the
+     * transverse force, but on the slope of the potential along the beam.
+     *
+     * @param[inout] phi potential
+     * @param[in] rho charge density
+     * @param[in] geom geometry
+     * @param[in] distance distance to the charge with zero potential, in m
+     */
+    void shift_potential_of_slices (
+        amrex::MultiFab & phi,
+        amrex::MultiFab const & rho,
+        amrex::Geometry const & geom,
+        amrex::Real distance
+    )
+    {
+        using namespace amrex::literals;
+        using ablastr::constant::math::pi;
+        using ablastr::constant::SI::epsilon_0;
+
+        // charge per length of each slice: count the nodes that are shared between boxes only once
+        amrex::MultiFab unique_rho(rho.boxArray(), rho.DistributionMap(), 1, 0);
+        auto const owner_mask = amrex::OwnerMask(rho, amrex::Periodicity::NonPeriodic());
+        auto const & unique_rho_arr = unique_rho.arrays();
+        auto const & rho_arr = rho.const_arrays();
+        auto const & mask_arr = owner_mask->const_arrays();
+        amrex::ParallelFor(unique_rho, [=] AMREX_GPU_DEVICE (int b, int i, int j, int k) noexcept
+        {
+            unique_rho_arr[b](i, j, k) = mask_arr[b](i, j, k) ? rho_arr[b](i, j, k) : 0.0_rt;
+        });
+        amrex::Gpu::streamSynchronize();
+
+        amrex::Gpu::HostVector<amrex::Real> const line_density =
+            amrex::sumToLine(unique_rho, 0, 1, geom.Domain(), 2);
+        amrex::Gpu::DeviceVector<amrex::Real> line_density_d(line_density.size());
+        amrex::Gpu::copy(
+            amrex::Gpu::hostToDevice,
+            line_density.begin(), line_density.end(), line_density_d.begin());
+
+        amrex::Real const * const line_density_ptr = line_density_d.data();
+        amrex::Real const factor =
+            geom.CellSize(0) * geom.CellSize(1) * std::log(distance) / (2.0_rt * pi * epsilon_0);
+        int const k_lo = geom.Domain().smallEnd(2);
+
+        auto const & phi_arr = phi.arrays();
+        amrex::ParallelFor(phi, amrex::IntVect(AMREX_D_DECL(1, 1, 0)),
+            [=] AMREX_GPU_DEVICE (int b, int i, int j, int k) noexcept
+        {
+            phi_arr[b](i, j, k) += factor * line_density_ptr[k - k_lo];
+        });
+        amrex::Gpu::streamSynchronize();
+    }
+} // namespace detail
+
     void PoissonSolve (
         ImpactXParticleContainer const & pc,
         std::unordered_map<int, amrex::MultiFab> & rho,
@@ -74,6 +136,13 @@ namespace impactx::particles::spacecharge
         if (space_charge == SpaceChargeAlgo::True_2p5D && poisson_solver != "fft") {
             throw std::runtime_error("algo.poisson_solver must be fft for SpaceChargeAlgo::True_2p5D");
         }
+        if (space_charge == SpaceChargeAlgo::Sliced2D && poisson_solver != "fft") {
+            throw std::runtime_error(
+                "algo.poisson_solver must be fft for SpaceChargeAlgo::Sliced2D");
+        }
+        if (space_charge == SpaceChargeAlgo::Sliced2D && finest_level > 0) {
+            throw std::runtime_error("SpaceChargeAlgo::Sliced2D does not support mesh refinement");
+        }
 
         // MLMG options
         ablastr::fields::MLMGOptions mlmg_options;
@@ -107,6 +176,19 @@ namespace impactx::particles::spacecharge
 
         amrex::Vector<amrex::MultiFab> phi_2d(finest_level+1);
 
+        // Sliced2D: solve on the charge density and potential, but with shifted indices in t.
+        //   ABLASTR keeps its FFT solver for the next solve in the same index space. A solver for
+        //   2D slices must not be used for a 3D solve on the same mesh, e.g., in another
+        //   simulation of the same process, and vice versa.
+        amrex::MultiFab rho_slices, phi_slices;
+        if (space_charge == SpaceChargeAlgo::Sliced2D) {
+            amrex::IntVect const shift(AMREX_D_DECL(0, 0, 1));
+            rho_slices = amrex::MultiFab(rho.at(0), amrex::make_alias, 0, 1);
+            phi_slices = amrex::MultiFab(phi.at(0), amrex::make_alias, 0, 1);
+            rho_slices.shift(shift);
+            phi_slices.shift(shift);
+        }
+
         // create phi_2d and sort rho/phi pointers
         for (int lev = 0; lev <= finest_level; ++lev) {
             if (space_charge == SpaceChargeAlgo::True_2D || space_charge == SpaceChargeAlgo::True_2p5D) {
@@ -128,9 +210,17 @@ namespace impactx::particles::spacecharge
                 sorted_rho.emplace_back(&rho[lev]);
                 sorted_phi.emplace_back(&phi[lev]);
             }
+            else if (space_charge == SpaceChargeAlgo::Sliced2D) {
+                sorted_rho.emplace_back(&rho_slices);
+                sorted_phi.emplace_back(&phi_slices);
+            }
         }
 
-        const bool is_igf_2d = (space_charge == SpaceChargeAlgo::True_2D || space_charge == SpaceChargeAlgo::True_2p5D);
+        // Sliced2D: one 2D solve for every slice in t
+        const bool is_igf_2d =
+            (space_charge == SpaceChargeAlgo::True_2D ||
+             space_charge == SpaceChargeAlgo::True_2p5D ||
+             space_charge == SpaceChargeAlgo::Sliced2D);
         const bool do_single_precision_comms = false;
         const bool eb_enabled = false;
         ablastr::fields::computePhi(
@@ -161,6 +251,14 @@ namespace impactx::particles::spacecharge
                 if (&(phi[lev]) != sorted_phi[lev]) {
                     phi[lev].ParallelCopy(*sorted_phi[lev]);
                 }
+            }
+        }
+
+        if (space_charge == SpaceChargeAlgo::Sliced2D) {
+            auto const kick = get_longitudinal_kick(pc);
+            if (kick.apply) {
+                detail::shift_potential_of_slices(
+                    phi.at(0), rho.at(0), pc.GetParGDB()->Geom(0), kick.scale);
             }
         }
 

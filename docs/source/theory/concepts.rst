@@ -30,7 +30,4 @@ Collective Effects
 Collective effects from space charge of the particle beam are solved between steps in :math:`s`.
 One can set the number of slice steps through each lattice element for the application of the space charge push.
 
-.. note::
-
-   Currently, space charge kicks are calculated in 3D.
-   A 2D space-charge solver for purely transversal effects will be added in the future.
+The space charge models solve for the fields of a bunch in 3D, of a long beam in 2D, or of the transverse slices of a long beam (2.5D), see :py:attr:`impactx.ImpactX.space_charge`.

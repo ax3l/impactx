@@ -22,6 +22,25 @@
 
 namespace impactx::particles::spacecharge
 {
+    /** Options for the longitudinal kick of the 2.5D models */
+    struct LongitudinalKick
+    {
+        bool apply = true;  //! apply the longitudinal kick
+        /** distance to the beam (m) at which the 2D potential of a slice is zero, e.g., the radius
+         *  of the beam pipe */
+        amrex::Real scale = 1.0;
+    };
+
+    /** Read the options for the longitudinal kick of the 2.5D models
+     *
+     * Without a user-defined length scale, the scale is set from the length of the beam.
+     *
+     * @param[in] pc container of the beam particles, at a fixed s
+     * @return the options
+     */
+    LongitudinalKick
+    get_longitudinal_kick (ImpactXParticleContainer const & pc);
+
     /** Gather force fields and push particles in x,y,z
      *
      * This gathers the space charge field with respect to particle position

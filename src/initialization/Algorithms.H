@@ -25,7 +25,8 @@ namespace impactx
         Ellipsoid3D,  /**< Assume a uniformly charged 3D ellipsoid */
         Gauss2p5D,  /**< Assume a transverse 2D Gaussian beam distribution */
         True_2D,   /**< Averaged 2D transverse beam distribution */
-        True_2p5D   /**< Averaged 2D transverse beam distribution with a current along s */
+        True_2p5D,  /**< Averaged 2D transverse beam distribution with a current along s */
+        Sliced2D    /**< 2D transverse beam distribution of each longitudinal slice of the beam */
     );
 
     /** Return the currently active space charge algorithm */

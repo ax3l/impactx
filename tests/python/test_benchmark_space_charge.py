@@ -44,8 +44,8 @@ bunch_charge_C = 1.0e-8
 
 # Distinct space-charge solver code paths to benchmark. Each entry carries the
 # configuration that must be set before ``init_grids()``. The ``fft`` flag marks
-# cases that require ImpactX to be built with FFT support (IGF / 2D / 2p5D); on
-# builds without it, those cases skip instead of erroring.
+# cases that require ImpactX to be built with FFT support (IGF / 2D / 2p5D / Sliced2D);
+# on builds without it, those cases skip instead of erroring.
 SC_CASES = [
     dict(
         id="3D_mlmg",
@@ -84,6 +84,15 @@ SC_CASES = [
         fft=True,
     ),
     dict(
+        id="Sliced2D_fft",
+        space_charge="Sliced2D",
+        poisson_solver="fft",
+        n_cell=[32, 32, 32],
+        blocking_factor=[16, 16, 16],
+        prob_relative=[1.1],
+        fft=True,
+    ),
+    dict(
         id="Gauss3D",
         space_charge="Gauss3D",
         n_cell=[64, 64, 32],
@@ -114,7 +123,7 @@ SC_CASES = [
 def sim(request):
     case = request.param
 
-    # FFT-based solvers (IGF / 2D / 2p5D) only exist in an FFT-enabled build.
+    # FFT-based solvers (IGF / 2D / 2p5D / Sliced2D) only exist in an FFT-enabled build.
     # Probe this statically via Config so we can skip without a warm-up track.
     if case["fft"] and not Config.have_fft:
         pytest.skip("ImpactX built without FFT support; skipping FFT-only solver")

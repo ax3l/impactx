@@ -27,6 +27,35 @@
 
 namespace impactx::particles::spacecharge
 {
+    LongitudinalKick
+    get_longitudinal_kick (ImpactXParticleContainer const & pc)
+    {
+        using namespace amrex::literals;
+
+        LongitudinalKick kick;
+
+        amrex::ParmParse pp_algo("algo.space_charge");
+        pp_algo.queryAdd("apply_longitudinal_kick", kick.apply);
+        if (kick.apply && !pp_algo.contains("gauss_long_scale")) {
+            // set the default value of the scale.
+            // note: the default value below is the optimal value minimizing the L2-norm
+            // of the error in the on-axis longitudinal field Ez for a 3D Gaussian bunch
+            std::unordered_map<std::string, amrex::ParticleReal> const rbc =
+                diagnostics::reduced_beam_characteristics(pc);
+            amrex::ParticleReal const sigt = rbc.at("sig_t");
+            amrex::ParticleReal const beta_gamma = pc.GetRefParticle().beta_gamma();
+            kick.scale = (rbc.at("charge_C") == 0.0_prt)? 1.0_rt : 1.103_rt * beta_gamma * sigt;
+        }
+
+        pp_algo.queryWithParser("gauss_long_scale", kick.scale);
+        if (!(kick.scale > 0.0_rt)) {
+            throw std::runtime_error(
+                "algo.space_charge.gauss_long_scale must be strictly positive");
+        }
+
+        return kick;
+    }
+
     void GatherAndPush (
         ImpactXParticleContainer & pc,
         std::unordered_map<int, std::unordered_map<std::string, amrex::MultiFab> > const & space_charge_field,
@@ -70,22 +99,9 @@ namespace impactx::particles::spacecharge
                     "algo.space_charge.num_longitudinal_bins must be at least 2");
             }
 
-            pp_algo.queryAdd("apply_longitudinal_kick", apply_longitudinal_kick);
-            if (apply_longitudinal_kick && !pp_algo.contains("gauss_long_scale")) {
-                // set the default value of long_scale.
-                // note: the default value below is the optimal value minimizing the L2-norm
-                // of the error in the on-axis longitudinal field Ez for a 3D Gaussian bunch
-                std::unordered_map<std::string, amrex::ParticleReal> const rbc = diagnostics::reduced_beam_characteristics(pc);
-                amrex::ParticleReal const sigt = rbc.at("sig_t");
-                amrex::ParticleReal const beta_gamma = pc.GetRefParticle().beta_gamma();
-                long_scale = (rbc.at("charge_C") == 0.0_prt)? 1.0_rt : 1.103_rt * beta_gamma * sigt;
-            }
-
-            pp_algo.queryWithParser("gauss_long_scale", long_scale);
-            if (!(long_scale > 0.0_rt)) {
-                 throw std::runtime_error(
-                     "algo.space_charge.gauss_long_scale must be strictly positive");
-             }
+            auto const longitudinal_kick = get_longitudinal_kick(pc);
+            apply_longitudinal_kick = longitudinal_kick.apply;
+            long_scale = longitudinal_kick.scale;
 
             [[maybe_unused]] auto const [x_min, y_min, t_min, x_max, y_max, t_max] =
                 pc.MinAndMaxPositions();
@@ -99,6 +115,10 @@ namespace impactx::particles::spacecharge
             Qb = bin_size * amrex::Reduce::Sum(charge_distribution.size(), charge_distribution.data());
 
             DensityAndSlope1D(charge_distribution, line_density, line_density_slope, bin_size);
+        }
+
+        if (space_charge == SpaceChargeAlgo::Sliced2D) {
+            pp_algo.query("apply_longitudinal_kick", apply_longitudinal_kick);
         }
 
         amrex::Real const * const line_density_ptr = line_density.data();
@@ -253,6 +273,33 @@ namespace impactx::particles::spacecharge
                        pz -= potential_interp * Fz * push_consts * dr[2] / beta;
 
                     // push position is done in the lattice elements
+                    });
+                }
+                if (space_charge == SpaceChargeAlgo::Sliced2D) {
+                    // The charge density per length in t instead of z: rho_z = rho_t / beta.
+                    // The longitudinal force has the same factor as the transverse force: at a
+                    // fixed s, the change of pt is the change of -E, and the slope of the
+                    // potential in t is the one in z times -beta.
+                    amrex::ParticleReal const slice_push_consts = push_consts / beta;
+
+                    amrex::ParallelFor(np, [=] AMREX_GPU_DEVICE (int i) {
+                        // force gather: linear interpolation in and between the slices
+                        amrex::GpuArray<amrex::Real, 3> const field_interp =
+                            ablastr::particles::doGatherVectorFieldNodal(
+                                part_x[i], part_y[i], part_z[i],
+                                scf_arr_x, scf_arr_y, scf_arr_z,
+                                invdr,
+                                prob_lo
+                            );
+
+                        // push momentum
+                        part_px[i] += field_interp[0] * slice_push_consts;
+                        part_py[i] += field_interp[1] * slice_push_consts;
+                        if (apply_longitudinal_kick) {
+                            part_pz[i] += field_interp[2] * slice_push_consts;
+                        }
+
+                        // push position is done in the lattice elements
                     });
                 }
                 if (space_charge == SpaceChargeAlgo::True_3D) {

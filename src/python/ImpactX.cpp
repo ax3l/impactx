@@ -448,14 +448,14 @@ void init_ImpactX (py::module& m)
                 else
                 {
                     std::string const space_charge = std::get<std::string>(space_charge_v);
-                    if (space_charge != "false" && space_charge != "off" && space_charge != "2D" && space_charge != "3D" && space_charge != "Gauss3D" && space_charge != "Ellipsoid3D" && space_charge != "Gauss2p5D"  && space_charge != "2p5D") {
-                        throw std::runtime_error("Space charge model must be 2D, 3D, Gauss3D, Ellipsoid3D, Gauss2p5D, or 2p5D but is: " + space_charge);
+                    if (space_charge != "false" && space_charge != "off" && space_charge != "2D" && space_charge != "3D" && space_charge != "Gauss3D" && space_charge != "Ellipsoid3D" && space_charge != "Gauss2p5D"  && space_charge != "2p5D" && space_charge != "Sliced2D") {
+                        throw std::runtime_error("Space charge model must be 2D, 3D, Gauss3D, Ellipsoid3D, Gauss2p5D, 2p5D, or Sliced2D but is: " + space_charge);
                     }
                     amrex::ParmParse pp_algo("algo");
                     pp_algo.add("space_charge", space_charge);
                 }
             },
-            "The model to be used when calculating space charge effects. Either off, 2D, 3D, Gauss3D, Ellipsoid3D, Gauss2p5D, or 2p5D."
+            "The model to be used when calculating space charge effects. Either off, 2D, 3D, Gauss3D, Ellipsoid3D, Gauss2p5D, 2p5D, or Sliced2D."
         )
         .def_property("space_charge_gauss_nint",
             [](ImpactX & /* ix */) {
@@ -512,7 +512,7 @@ void init_ImpactX (py::module& m)
                 amrex::ParmParse pp_algo("algo.space_charge");
                 pp_algo.add("gauss_long_scale", gauss_long_scale);
             },
-            "Longitudinal space charge scale for the Gauss2p5D space charge model. "
+            "Longitudinal space charge scale for the Gauss2p5D, 2p5D and Sliced2D space charge models. "
             "Approximation affecting only the longitudinal momentum (``pt``) kick. "
             "If not set, it defaults to ``1.103 * gamma * sigma_z``, estimated in-situ from the current "
             "reduced beam characteristics, which is a typical value when comparing to a 3D model."
@@ -538,7 +538,7 @@ void init_ImpactX (py::module& m)
                  amrex::ParmParse pp_algo("algo.space_charge");
                  pp_algo.add("apply_longitudinal_kick", enable);
              },
-             "Enable or disable longitudinal space charge kick in 2.5D space charge solver (default: enabled).\n"
+             "Enable or disable the longitudinal space charge kick of the 2p5D, Gauss2p5D and Sliced2D space charge models (default: enabled).\n"
          )
         .def_property("poisson_solver",
             [](ImpactX & /* ix */) {
@@ -789,10 +789,16 @@ void init_ImpactX (py::module& m)
 
         .def("deposit_charge",
             [](ImpactX & ix) {
+                auto const space_charge = get_space_charge_algo();
+
                 // transform from x',y',t to x,y,z
-                transformation::CoordinateTransformation(
-                        *(ix.amr_data)->track_particles.m_particle_container,
-                        CoordSystem::t);
+                //   the slices of the Sliced2D model are in t
+                bool const is_fixed_s = space_charge == SpaceChargeAlgo::Sliced2D;
+                if (!is_fixed_s) {
+                    transformation::CoordinateTransformation(
+                            *(ix.amr_data)->track_particles.m_particle_container,
+                            CoordSystem::t);
+                }
 
                 // Note: The following operation assume that
                 // the particles are in x, y, z coordinates.
@@ -811,7 +817,6 @@ void init_ImpactX (py::module& m)
                 // for the 2D models, also produce the x-y projected (charge-
                 // conserving) density, so it is available via sim.rho without a
                 // Poisson solve
-                auto const space_charge = get_space_charge_algo();
                 if (space_charge == SpaceChargeAlgo::True_2D ||
                     space_charge == SpaceChargeAlgo::True_2p5D)
                 {
@@ -823,12 +828,14 @@ void init_ImpactX (py::module& m)
                 }
 
                 // transform from x,y,z to x',y',t
-                transformation::CoordinateTransformation(
-                    *(ix.amr_data)->track_particles.m_particle_container,
-            CoordSystem::s
-                );
+                if (!is_fixed_s) {
+                    transformation::CoordinateTransformation(
+                        *(ix.amr_data)->track_particles.m_particle_container,
+                        CoordSystem::s
+                    );
+                }
             },
-            "Deposit charge in x,y,z."
+            "Deposit charge in x,y,z. For the Sliced2D space charge model: in x,y,t."
         )
 
         .def("finalize", &ImpactX::finalize,

@@ -120,7 +120,8 @@ namespace impactx
         if (space_charge == SpaceChargeAlgo::Gauss3D ||
             space_charge == SpaceChargeAlgo::Ellipsoid3D ||
             space_charge == SpaceChargeAlgo::Gauss2p5D ||
-            space_charge == SpaceChargeAlgo::True_2p5D)
+            space_charge == SpaceChargeAlgo::True_2p5D ||
+            space_charge == SpaceChargeAlgo::Sliced2D)
         {
             throw std::runtime_error(
                 to_string(space_charge) + " space charge force calculation is only supported "

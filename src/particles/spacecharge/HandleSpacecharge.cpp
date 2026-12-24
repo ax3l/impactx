@@ -47,7 +47,14 @@ namespace impactx::particles::spacecharge
         // turn off if less than 2 particles
         if (amr_data->track_particles.m_particle_container->TotalNumberOfParticles(true, false) < 2) { return; }
 
-        if (space_charge != SpaceChargeAlgo::True_2D && space_charge != SpaceChargeAlgo::True_2p5D && space_charge != SpaceChargeAlgo::Gauss2p5D)
+        // the 2D and 2.5D models use the particles at a fixed s: x',y',t
+        bool const is_fixed_s =
+            space_charge == SpaceChargeAlgo::True_2D ||
+            space_charge == SpaceChargeAlgo::True_2p5D ||
+            space_charge == SpaceChargeAlgo::Sliced2D ||
+            space_charge == SpaceChargeAlgo::Gauss2p5D;
+
+        if (!is_fixed_s)
         {
             // transform from x',y',t to x,y,z
             transformation::CoordinateTransformation(
@@ -68,17 +75,21 @@ namespace impactx::particles::spacecharge
         {
             Gauss2p5dPush(*amr_data->track_particles.m_particle_container, slice_ds);
         }
-        else if (space_charge == SpaceChargeAlgo::True_3D || space_charge == SpaceChargeAlgo::True_2D || space_charge == SpaceChargeAlgo::True_2p5D)
+        else if (space_charge == SpaceChargeAlgo::True_3D ||
+                 space_charge == SpaceChargeAlgo::True_2D ||
+                 space_charge == SpaceChargeAlgo::True_2p5D ||
+                 space_charge == SpaceChargeAlgo::Sliced2D)
         {
             // Note: The following operations assume that
             // the particles are in x, y, z coordinates.
+            // 2D and 2.5D models: x, y, t
 
             // Resize the mesh, based on `amr_data->track_particles.m_particle_container` extent
             ResizeMesh();
 
             // Redistribute particles in the new mesh in:
             // 3D: x, y, z
-            // 2D: x, y, t
+            // 2D and 2.5D models: x, y, t
             amr_data->track_particles.m_particle_container->Redistribute();
 
             // optionally sort particles within their tiles, for deposition memory locality
@@ -118,7 +129,7 @@ namespace impactx::particles::spacecharge
             );
         }
 
-        if (space_charge != SpaceChargeAlgo::True_2D && space_charge != SpaceChargeAlgo::True_2p5D && space_charge != SpaceChargeAlgo::Gauss2p5D)
+        if (!is_fixed_s)
         {
             // transform from x,y,z to x',y',t
             transformation::CoordinateTransformation(

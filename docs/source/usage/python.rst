@@ -106,6 +106,23 @@ Collective Effects & Overall Simulation Parameters
       * ``"2p5D"``: Space charge forces are computed in the plane ``(x,y)`` transverse to the reference particle velocity, while the transverse space charge kicks are weighted by the
         longitudinal line density determined by charge deposition (2.5D model).  Longitudinal space charge kicks are determined by the derivative of the line charge density.
 
+      * ``"Sliced2D"``: Space charge forces are computed in the plane ``(x,y)`` transverse to the reference particle velocity, separately for every slice of the beam along ``t`` (slice-by-slice 2D or 2.5D model).
+        The transverse kick of a particle is interpolated linearly between the next two slices, and the longitudinal kick is the slope of the potential along the beam.
+
+        Use this model for long beams in rings, if the center, size or shape of the beam changes along the beam, e.g., for painted beams and for transverse instabilities.
+        If the beam has the same transverse distribution everywhere, ``"2p5D"`` gives the same result with less numerical noise and at lower costs.
+
+        The number of slices is the third number in :py:attr:`~n_cell`.
+        The slices must resolve all changes along the beam: use about 30 slices for the wavelength of an oscillation along the beam.
+        With fewer slices, the numerical error differs between particles in and between the slices, which can damp an instability.
+
+        For a beam that fills a ring, set :py:attr:`~particle_bc` to ``"periodic"`` and the circumference of the ring with :py:meth:`~impactx.ParticleContainer.set_bucket_length`.
+        The slices then cover one period, and the beam has no ends.
+
+        This model needs the ``"fft"`` :py:attr:`~poisson_solver` and does not support mesh refinement.
+        It is supported only in particle tracking mode (when :pp:param:`algo.track = particles`).
+        The walls of the beam pipe are not included in the transverse forces.
+
       * ``"3D"``: Space charge forces are computed in three dimensions, assuming the beam is bunched.
 
         When running in envelope mode (when :pp:param:`algo.track = envelope`), this model currently assumes that ``<xy> = <yt> = <tx> = 0``.
@@ -137,7 +154,7 @@ Collective Effects & Overall Simulation Parameters
 
    .. py:property:: space_charge_gauss_long_scale
 
-      Longitudinal space charge scale for the Gauss2p5D and 2p5D space charge models.
+      Longitudinal space charge scale for the Gauss2p5D, 2p5D and Sliced2D space charge models.
       This is an approximation that only influences the longitudinal momentum (``pt``) kick.
       If not set, it defaults to :math:`1.103 \cdot \gamma \cdot \sigma_z`, estimated in-situ from the
       current reduced beam characteristics (with :math:`\sigma_z` the RMS bunch length), which is a
@@ -153,7 +170,7 @@ Collective Effects & Overall Simulation Parameters
 
    .. py:property:: space_charge_apply_longitudinal_kick
 
-      Enable or disable the longitudinal space charge kick (default: ``True``).
+      Enable or disable the longitudinal space charge kick of the Gauss2p5D, 2p5D and Sliced2D space charge models (default: ``True``).
 
    .. py:property:: poisson_solver
 

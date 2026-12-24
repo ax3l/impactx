@@ -67,7 +67,10 @@ namespace impactx::particles::spacecharge
                     });
                 }
 
-                if (space_charge == SpaceChargeAlgo::True_3D) {
+                // Sliced2D: the third direction is t
+                if (space_charge == SpaceChargeAlgo::True_3D ||
+                    space_charge == SpaceChargeAlgo::Sliced2D)
+                {
                     amrex::ParallelFor(bx, [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept {
                         scf_arr_x(i, j, k) = inv2dr[0] * (phi_arr(i-1, j, k) - phi_arr(i+1, j, k));
                         scf_arr_y(i, j, k) = inv2dr[1] * (phi_arr(i, j-1, k) - phi_arr(i, j+1, k));
