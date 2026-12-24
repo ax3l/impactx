@@ -49,6 +49,11 @@ Each of these is demonstrated by a reproducer.
 | **Time-dependent lattices** | | | |
 | [23](23-time-dependent-strength.md) Strength accumulates | `py/orbit/time_dep/time_dep.py:97` | the factor is applied again in every turn | `TIME_DEP_Lattice` |
 | [24](24-time-dependent-waveforms.md) Waveform classes | `py/orbit/time_dep/waveform.py` | exceptions, wrong ramps | 15 classes |
+| **3D fields** | | | |
+| [29](29-field-source-rotation.md) Rotation of field sources | `src/utils/field_sources/ShiftedFieldSource.cc:164` | the direction of the field is not rotated | field sources with a rotation |
+| [30](30-rk4-tilted-entrance.md) Tilted entrance plane | `src/trackerrk4/RungeKuttaTracker.cc:367` | wrong time of flight to the plane, wrong z | `RungeKuttaTracker` with a tilted entrance |
+| [31](31-field-tracker-momentum.md) Momentum, charge and units | `src/orbit/FieldTracker/FieldTracker.cc:177, 182, 186` | wrong deflection, wrong sign for protons | `FieldTracker` |
+| [32](32-field-tracker-node.md) Node of the field tracker | `py/orbit/fieldtracker/TeapotFieldTrackerNode.py:18` | ModuleNotFoundError | `TeapotFieldTrackerNode` |
 | **Virtual accelerator** | | | |
 | [25](25-virtaccl-bpm-phase.md) BPM phase | `virtaccl/PyORBIT_Model/pyorbit_va_nodes.py:116` | wrong sign of the response to energy errors | phase scans, time of flight |
 | [26](26-virtaccl-wire-scanner-limits.md) Wire scanner limits | `virtaccl/PyORBIT_Model/pyorbit_va_nodes.py:182` | profile cut off | beams completely on one side of the axis |
@@ -79,6 +84,13 @@ We found these by reading the source. They are **not** demonstrated to be wrong 
   less than 1% too small. With 10 modes, as in some of the examples, and 128 x 128 cells, they are about 2% too small, and
   the mean kick of the beam was off by up to 6% in a rectangular pipe.
 
+- `RungeKuttaTracker` with `MagnetFieldSourceGrid3D`, without a rotation and with entrance and exit planes that are
+  perpendicular to the axis: protons at 2.5 MeV in a field without symmetries agree with an accurate integration of the
+  equations of motion, with errors of 2e-6 m and 6e-6 rad for a grid with 1 mm x 1 mm x 2 mm, and four times more with
+  twice the grid spacing. These errors come from the interpolation: `Grid3D` uses the weights of the charge
+  deposition, which smooth the field and do not reproduce the values on the grid. The symmetries of the field source
+  work.
+
 ## Still to check
 
 We did not examine these parts, or only used them without a detailed comparison:
@@ -88,7 +100,8 @@ We did not examine these parts, or only used them without a detailed comparison:
 - `Boundary2D` with user-defined points, and its calculation of impact points, which no other code in PyORBIT uses
 - error nodes (`py/orbit/errors`, `py/orbit/py_linac/errors`), except for reading some of them
 - matrix lattices and the Twiss analysis with coupling or acceleration
-- laser stripping, field sources and trackers for general 3D fields
+- laser stripping, `LoopFieldSource`, and `RungeKuttaTracker` with electric fields or external effects
+- the parsers for 3D fields (`py/orbit/parsers/field_parser.py`)
 - MPI in modules other than the impedances
 
 To add a bug, copy the structure of one of the files, use the next free number, and add a line to the table. Add
