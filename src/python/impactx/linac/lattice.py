@@ -25,6 +25,18 @@ C0 = 299792458.0  # speed of light, m/s
 # positions closer than this are the same, in m
 TOLERANCE = 1.0e-5
 
+# materials of vacuum windows in linac XML files, all others are black absorbers
+WINDOW_MATERIALS = {
+    0: "carbon",
+    1: "aluminum",
+    2: "iron",
+    3: "copper",
+    4: "tantalum",
+    5: "tungsten",
+    6: "platinum",
+    7: "lead",
+}
+
 
 def _push_ref(ref, element):
     """Push a reference particle through all slices of an element"""
@@ -49,7 +61,8 @@ class LinacElement:
       ``mode``, the phase relative to the cavity in units of 180 degrees; ``field_file``
     * ``hcorrector``, ``vcorrector``: ``field`` [T], ``effective_length`` [m]
     * ``kicker``: ``field_x``, ``field_y`` [T]
-    * ``window``: ``material_index``, ``density_factor``
+    * ``window``: ``material``, see :py:class:`impactx.elements.Collimator`; ``density_factor``,
+      relative to the default density of the material
     * ``marker``: ``type``, the type in the lattice file, e.g., of the instrument at this position
 
     Magnets and gaps also have ``aperture_x``, ``aperture_y``, the half-apertures [m], and
@@ -277,7 +290,9 @@ class LinacLattice:
         elif xml_type == "VACWIN":
             kind = "window"
             settings = {
-                "material_index": int(number("material_index")),
+                "material": WINDOW_MATERIALS.get(
+                    int(number("material_index")), "black"
+                ),
                 "density_factor": number("density_factor", 1.0),
             }
         length = float(node.get("length", 0.0))
@@ -370,7 +385,7 @@ class LinacLattice:
             include the apertures of the magnets and gaps
         insert : dict, optional
             ImpactX elements, or lists of these, that replace the markers of the given names, e.g.,
-            for beam instrumentation, scrapers and vacuum windows
+            for beam instrumentation and scrapers
 
         Returns
         -------
@@ -664,10 +679,18 @@ class _Builder:
             self.append_kick(e, e.settings["field_x"], e.settings["field_y"], ds / n)
             self.append_drift(0.5 * ds / n, name=e.name, **self.pipe(e))
 
-    def append_window(self, e, *_):
-        raise NotImplementedError(
-            f"{e.name}: there is no model for scattering in vacuum windows. Remove the element or "
-            f"change its kind to 'marker' and replace it with the argument insert."
+    def append_window(self, e, ds, first, last):
+        material = e.settings["material"]
+        density = elements.Collimator.default_density(material)
+        self.append(
+            elements.Collimator(
+                ds=ds,
+                material=material,
+                action="absorb",
+                density=e.settings.get("density_factor", 1.0) * density,
+                nslice=self.nslice(ds),
+                name=e.name,
+            )
         )
 
     # -- thin elements ----------------------------------------------------------------------------
@@ -692,7 +715,7 @@ class _Builder:
         elif e.kind == "marker":
             self.append(elements.Marker(e.name))
         elif e.kind == "window":
-            self.append_window(e)
+            raise ValueError(f"{e.name}: a vacuum window needs a length")
 
     def append_kick(self, e, field_x, field_y, length):
         self.append(

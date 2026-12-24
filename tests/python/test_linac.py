@@ -233,6 +233,35 @@ def test_insert(sim, linac):
         linac.build(ref, insert={"unknown": slit})
 
 
+def test_window(sim, tmp_path):
+    """Vacuum windows are slabs of material"""
+
+    def build(index, length):
+        window = f'''<accElement name="WIN" type="VACWIN" pos="0.7" length="{length}">
+   <parameters material_index="{index}" density_factor="0.5"/></accElement>'''
+        marker = """<accElement name="BPM1" type="MARKER" pos="0.7" length="0.0"><parameters/></accElement>"""
+        assert marker in LATTICE
+        file = tmp_path / f"window_{index}.xml"
+        file.write_text(LATTICE.replace(marker, window))
+        return LinacLattice.from_xml(file).build(sim.beam.ref)
+
+    for index, material in [(1, "aluminum"), (8, "black")]:
+        lattice = build(index, 0.002)
+        (window,) = [e for e in lattice if isinstance(e, elements.Collimator)]
+        assert window.name == "WIN"
+        assert window.ds == pytest.approx(0.002)
+        assert window.material == material
+        assert window.action == "absorb"
+        assert window.aperture_x == 0.0 and window.aperture_y == 0.0
+        assert window.density == pytest.approx(
+            0.5 * elements.Collimator.default_density(material)
+        )
+        assert sum(e.ds for e in lattice) == pytest.approx(2.0)
+
+    with pytest.raises(ValueError, match="needs a length"):
+        build(0, 0.0)
+
+
 def test_invalid_options(sim, linac):
     ref = sim.beam.ref
     with pytest.raises(ValueError, match="gap_model"):
