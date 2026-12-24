@@ -3018,6 +3018,45 @@ See there ``nslice`` option on lattice elements for slicing.
 
     * ``2D``: Space charge forces are computed in the plane ``(x,y)`` transverse to the reference particle velocity, assuming the beam is long and unbunched.
 
+      In particle tracking mode (when :pp:param:`algo.track = particles`), the models ``2D``, ``2p5D`` and ``Sliced2D`` support the walls of a beam pipe:
+
+      .. pp:param:: algo.space_charge.pipe_shape
+          :type: ``string``
+          :default: ``none``
+
+          Cross section of a beam pipe with conducting walls, centered on the reference trajectory:
+
+          * ``none``: no walls. The electric field of the beam extends to infinity.
+          * ``elliptical``: an ellipse, or a circle for equal apertures.
+          * ``rectangular``: a rectangle.
+
+          The image charges on the walls act on the particles, and the image currents reduce this force to :math:`1/\gamma^2` of its electric part, as for the direct space charge force.
+          This describes a pipe with a perfect conductivity.
+          Fields that leave the pipe are not included, e.g., the constant part of the magnetic field of the beam in the poles of the magnets.
+
+          The potential is zero on the walls.
+          The longitudinal kick of the ``2p5D`` and ``Sliced2D`` models thus does not use :pp:param:`algo.space_charge.gauss_long_scale`.
+
+          The field mesh covers the beam as without a pipe, see :pp:param:`geometry.prob_relative`, and does not need to cover the pipe.
+          The force of the walls has an error of more than 1% if one aperture is more than 6 times larger than the other one.
+
+          The walls do not remove particles.
+          Use the aperture of the lattice elements to remove particles that hit the pipe, since the image charges are not calculated for particles outside of the pipe.
+
+          Walls are not supported with mesh refinement.
+
+      .. pp:param:: algo.space_charge.pipe_aperture_x
+          :type: ``float``, in meters
+
+          Horizontal half aperture (elliptical or rectangular) of the beam pipe.
+          This is required for all shapes other than ``none``.
+
+      .. pp:param:: algo.space_charge.pipe_aperture_y
+          :type: ``float``, in meters
+
+          Vertical half aperture (elliptical or rectangular) of the beam pipe.
+          This is required for all shapes other than ``none``.
+
     * ``2p5D``: Space charge forces are computed in the plane ``(x,y)`` transverse to the reference particle velocity, while the transverse space charge kicks are weighted by the
       longitudinal line density determined by charge deposition (2.5D model).  Longitudinal space charge kicks are determined by the derivative of the line charge density.
 
@@ -3050,7 +3089,8 @@ See there ``nslice`` option on lattice elements for slicing.
           the on-axis field Ez in the case of a long 3D Gaussian bunch.
           In a perfectly conducting pipe with a long bunch, where the bunch length in
           the rest frame is significantly larger than the pipe radius, it is recommended
-          to set the longitudinal scale length to the pipe radius in the input file.
+          to set the longitudinal scale length to the pipe radius in the input file, or to
+          include the walls of the pipe with :pp:param:`algo.space_charge.pipe_shape`.
 
     * ``Sliced2D``: Space charge forces are computed in the plane ``(x,y)`` transverse to the reference particle velocity, separately for every slice of the beam along ``t`` (slice-by-slice 2D or 2.5D model).
       The transverse kick of a particle is interpolated linearly between the next two slices, and the longitudinal kick is the slope of the potential along the beam.
@@ -3067,9 +3107,8 @@ See there ``nslice`` option on lattice elements for slicing.
 
       This model needs the ``fft`` :pp:param:`algo.poisson_solver` and does not support mesh refinement.
       It is supported only in particle tracking mode (when :pp:param:`algo.track = particles`).
-      The walls of the beam pipe are not included in the transverse forces.
 
-      This model supports the sub-options :pp:param:`algo.space_charge.apply_longitudinal_kick` and :pp:param:`algo.space_charge.gauss_long_scale`.
+      This model supports the sub-options :pp:param:`algo.space_charge.apply_longitudinal_kick`, :pp:param:`algo.space_charge.gauss_long_scale` and :pp:param:`algo.space_charge.pipe_shape`.
 
     * ``3D``: Space charge forces are computed in three dimensions, assuming the beam is bunched.
 

@@ -12,6 +12,7 @@
 #include "initialization/Algorithms.H"
 #include "initialization/AmrCoreData.H"
 #include "particles/ImpactXParticleContainer.H"
+#include "particles/spacecharge/BeamPipe.H"
 #include "particles/spacecharge/Ellipsoid3dPush.H"
 #include "particles/spacecharge/ForceFromSelfFields.H"
 #include "particles/spacecharge/GatherAndPush.H"
@@ -53,6 +54,20 @@ namespace impactx::particles::spacecharge
             space_charge == SpaceChargeAlgo::True_2p5D ||
             space_charge == SpaceChargeAlgo::Sliced2D ||
             space_charge == SpaceChargeAlgo::Gauss2p5D;
+
+        // the walls of a beam pipe are only part of the 2D particle-in-cell models
+        if (get_beam_pipe().has_walls())
+        {
+            if (!is_fixed_s || space_charge == SpaceChargeAlgo::Gauss2p5D) {
+                throw std::runtime_error(
+                    "algo.space_charge.pipe_shape is not supported for the space charge model "
+                    + to_string(space_charge) + ". Use: 2D, 2p5D or Sliced2D");
+            }
+            if (amr_data->finestLevel() > 0) {
+                throw std::runtime_error(
+                    "algo.space_charge.pipe_shape does not support mesh refinement");
+            }
+        }
 
         if (!is_fixed_s)
         {

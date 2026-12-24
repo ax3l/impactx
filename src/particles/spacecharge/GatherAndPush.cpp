@@ -11,6 +11,7 @@
 
 #include "initialization/Algorithms.H"
 #include "particles/wakefields/InterpolateLinear1D.H"
+#include "particles/spacecharge/BeamPipe.H"
 #include "particles/spacecharge/Deposit1D.H"
 #include "diagnostics/ReducedBeamCharacteristics.H"
 
@@ -36,6 +37,10 @@ namespace impactx::particles::spacecharge
 
         amrex::ParmParse pp_algo("algo.space_charge");
         pp_algo.queryAdd("apply_longitudinal_kick", kick.apply);
+
+        // The potential is zero on the walls of a beam pipe. A scale of 1 m adds nothing to it.
+        if (get_beam_pipe().has_walls()) { return kick; }
+
         if (kick.apply && !pp_algo.contains("gauss_long_scale")) {
             // set the default value of the scale.
             // note: the default value below is the optimal value minimizing the L2-norm

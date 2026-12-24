@@ -11,6 +11,7 @@
 
 #include "initialization/Algorithms.H"
 #include "particles/ChargeDeposition.H"
+#include "particles/spacecharge/BeamPipe.H"
 #include "particles/spacecharge/GatherAndPush.H"
 
 #include <ablastr/constant.H>
@@ -245,6 +246,12 @@ namespace detail
             */
         );
 
+        // walls of a beam pipe: only for the 2D and 2.5D models
+        BeamPipe const pipe = get_beam_pipe();
+        if (pipe.has_walls()) {
+            add_wall_potential(*sorted_phi[0], *sorted_rho[0], pc.GetParGDB()->Geom(0), pipe);
+        }
+
         // We may need to copy phi from phi_2d
         if (space_charge == SpaceChargeAlgo::True_2D || space_charge == SpaceChargeAlgo::True_2p5D) {
             for (int lev=0; lev<=finest_level; lev++) {
@@ -254,7 +261,7 @@ namespace detail
             }
         }
 
-        if (space_charge == SpaceChargeAlgo::Sliced2D) {
+        if (space_charge == SpaceChargeAlgo::Sliced2D && !pipe.has_walls()) {
             auto const kick = get_longitudinal_kick(pc);
             if (kick.apply) {
                 detail::shift_potential_of_slices(

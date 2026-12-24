@@ -1,5 +1,6 @@
 target_sources(lib
   PRIVATE
+    BeamPipe.cpp
     Ellipsoid3dPush.cpp
     ForceFromSelfFields.cpp
     Gauss3dPush.cpp

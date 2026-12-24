@@ -14,6 +14,7 @@
 #include "initialization/InitAmrCore.H"
 #include "particles/ImpactXParticleContainer.H"
 #include "particles/Push.H"
+#include "particles/spacecharge/BeamPipe.H"
 #include "tracking/common.H"
 
 #include <ablastr/warn_manager/WarnManager.H>
@@ -127,6 +128,13 @@ namespace impactx
                 to_string(space_charge) + " space charge force calculation is only supported "
                 "with particle tracking. For envelope tracking, use: 2D or 3D"
             );
+        }
+
+        if (space_charge != SpaceChargeAlgo::False &&
+            particles::spacecharge::get_beam_pipe().has_walls())
+        {
+            throw std::runtime_error(
+                "algo.space_charge.pipe_shape is only supported with particle tracking");
         }
 
         bool csr = false;

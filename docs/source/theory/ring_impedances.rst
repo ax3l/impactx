@@ -68,6 +68,8 @@ The oscillations with :math:`n + Q < 0` (slow waves) are unstable, because a pas
 A spread of the tunes or of the revolution frequencies can stabilize them (Landau damping).
 Direct space charge shifts the tunes of the particles, but not the frequency of the oscillation, and can thus remove this damping.
 This needs a space charge model that follows the local center of the beam, see the ``"Sliced2D"`` model of :py:attr:`impactx.ImpactX.space_charge` and the :ref:`example for the SNS ring <examples-sns-ring-instability-space-charge>`.
+The image charges on the walls of the beam pipe shift the frequency of the oscillation.
+They are either part of :math:`\mathrm{Im} \, Z_\perp`, or of the space charge model with :py:attr:`impactx.ImpactX.space_charge_pipe_shape`: do not include them in both.
 
 
 Numerics

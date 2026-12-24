@@ -517,6 +517,52 @@ void init_ImpactX (py::module& m)
             "If not set, it defaults to ``1.103 * gamma * sigma_z``, estimated in-situ from the current "
             "reduced beam characteristics, which is a typical value when comparing to a 3D model."
         )
+        .def_property("space_charge_pipe_shape",
+            [](ImpactX & /* ix */) {
+                return detail::get_or_throw<std::string>("algo.space_charge", "pipe_shape");
+            },
+            [](ImpactX & /* ix */, std::string const & shape) {
+                if (shape != "none" && shape != "elliptical" && shape != "rectangular") {
+                    throw std::runtime_error(
+                        "space_charge_pipe_shape must be none, elliptical or rectangular but is: "
+                        + shape);
+                }
+                amrex::ParmParse pp_algo("algo.space_charge");
+                pp_algo.add("pipe_shape", shape);
+            },
+            "Conducting walls of a beam pipe for the 2D, 2p5D and Sliced2D space charge models. "
+            "Either ``\"none\"`` (default), ``\"elliptical\"`` or ``\"rectangular\"``."
+        )
+        .def_property("space_charge_pipe_aperture_x",
+            [](ImpactX & /* ix */) {
+                return detail::get_or_throw<amrex::Real>("algo.space_charge", "pipe_aperture_x");
+            },
+            [](ImpactX & /* ix */, amrex::Real const aperture) {
+                if (!(aperture > 0)) {
+                    throw std::runtime_error(
+                        "space_charge_pipe_aperture_x must be strictly positive");
+                }
+                amrex::ParmParse pp_algo("algo.space_charge");
+                pp_algo.add("pipe_aperture_x", aperture);
+            },
+            "Horizontal half aperture of the beam pipe of the 2D, 2p5D and Sliced2D space charge "
+            "models, in m."
+        )
+        .def_property("space_charge_pipe_aperture_y",
+            [](ImpactX & /* ix */) {
+                return detail::get_or_throw<amrex::Real>("algo.space_charge", "pipe_aperture_y");
+            },
+            [](ImpactX & /* ix */, amrex::Real const aperture) {
+                if (!(aperture > 0)) {
+                    throw std::runtime_error(
+                        "space_charge_pipe_aperture_y must be strictly positive");
+                }
+                amrex::ParmParse pp_algo("algo.space_charge");
+                pp_algo.add("pipe_aperture_y", aperture);
+            },
+            "Vertical half aperture of the beam pipe of the 2D, 2p5D and Sliced2D space charge "
+            "models, in m."
+        )
         .def_property("space_charge_num_longitudinal_bins",
             [](ImpactX & /* ix */) {
                 return detail::get_or_throw<int>("algo.space_charge", "num_longitudinal_bins");

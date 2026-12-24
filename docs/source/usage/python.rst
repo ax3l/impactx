@@ -121,7 +121,6 @@ Collective Effects & Overall Simulation Parameters
 
         This model needs the ``"fft"`` :py:attr:`~poisson_solver` and does not support mesh refinement.
         It is supported only in particle tracking mode (when :pp:param:`algo.track = particles`).
-        The walls of the beam pipe are not included in the transverse forces.
 
       * ``"3D"``: Space charge forces are computed in three dimensions, assuming the beam is bunched.
 
@@ -162,7 +161,51 @@ Collective Effects & Overall Simulation Parameters
       the on-axis field Ez in the case of a long 3D Gaussian bunch.
       In a perfectly conducting pipe with a long bunch, where the bunch length in the
       rest frame is significantly larger than the pipe radius, it is recommended to set
-      the longitudinal scale length to the pipe radius in the input file.
+      the longitudinal scale length to the pipe radius in the input file, or to include the
+      walls of the pipe with :py:attr:`~space_charge_pipe_shape`.
+
+   .. py:property:: space_charge_pipe_shape
+
+      Cross section of a beam pipe with conducting walls, centered on the reference trajectory, for the 2D, 2p5D and Sliced2D space charge models in particle tracking.
+
+      * ``"none"`` (default): no walls. The electric field of the beam extends to infinity.
+      * ``"elliptical"``: an ellipse, or a circle for equal apertures.
+      * ``"rectangular"``: a rectangle.
+
+      The image charges on the walls act on the particles, and the image currents reduce this force to :math:`1/\gamma^2` of its electric part, as for the direct space charge force.
+      This describes a pipe with a perfect conductivity.
+      Fields that leave the pipe are not included, e.g., the constant part of the magnetic field of the beam in the poles of the magnets.
+
+      The potential is zero on the walls.
+      The longitudinal kick of the 2p5D and Sliced2D models thus does not use :py:attr:`~space_charge_gauss_long_scale`.
+
+      The field mesh covers the beam as without a pipe, see :py:attr:`~prob_relative`, and does not need to cover the pipe.
+      The force of the walls has an error of more than 1% if one aperture is more than 6 times larger than the other one.
+
+      The walls do not remove particles.
+      Use the aperture of the lattice elements to remove particles that hit the pipe, since the image charges are not calculated for particles outside of the pipe.
+
+      Walls are not supported with mesh refinement.
+
+      .. code-block:: python
+
+         # a round beam pipe with a diameter of 20 cm
+         sim.space_charge = "Sliced2D"
+         sim.space_charge_pipe_shape = "elliptical"
+         sim.space_charge_pipe_aperture_x = 0.1
+         sim.space_charge_pipe_aperture_y = 0.1
+
+      For a pipe that changes along the lattice, set these properties in a :py:attr:`~hook`, e.g., ``"before_element"``.
+
+   .. py:property:: space_charge_pipe_aperture_x
+
+      Horizontal half aperture (elliptical or rectangular) of the beam pipe, in meters.
+      This is required for all shapes other than ``"none"``.
+
+   .. py:property:: space_charge_pipe_aperture_y
+
+      Vertical half aperture (elliptical or rectangular) of the beam pipe, in meters.
+      This is required for all shapes other than ``"none"``.
 
    .. py:property:: space_charge_num_longitudinal_bins
 
