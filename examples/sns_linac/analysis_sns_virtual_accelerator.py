@@ -9,6 +9,8 @@ import json
 
 import numpy as np
 
+from impactx import Config
+
 with open("virtual_accelerator.json") as f:
     r = json.load(f)
 
@@ -20,7 +22,9 @@ positions = np.array(r["bpm_positions"])
 
 # the beam arrives with the design energy and without losses
 print(f"energy: {r['energy']} MeV, current: {r['current']} A")
-assert np.isclose(r["energy"], 7.521073, rtol=1.0e-6)
+# In single precision, the reference energy (gamma) is rounded by up to 0.1 keV in every gap.
+rtol = 1.0e-6 if Config.precision == "DOUBLE" else 3.0e-4
+assert np.isclose(r["energy"], 7.521073, rtol=rtol)
 assert np.isclose(r["current"], 38.0e-3, rtol=5.0e-3)
 
 # a corrector does not change the orbit in front of it

@@ -11,6 +11,8 @@ import re
 import numpy as np
 import pandas as pd
 
+from impactx import Config
+
 
 def read_time_series(file_pattern):
     """Read in all CSV files from each MPI rank (and potentially OpenMP
@@ -65,7 +67,9 @@ measured = {
 last = np.searchsorted(ref["s"], s, side="right") - 1
 Ekin = (ref["gamma"].to_numpy()[last] - 1.0) * mc2
 print("kinetic energy [MeV]:", Ekin)
-assert np.allclose(Ekin, energy, rtol=1.0e-6, atol=0.0)
+# In single precision, the reference energy (gamma) is rounded by up to 0.1 keV in each of the 153 gaps.
+rtol = 1.0e-6 if Config.precision == "DOUBLE" else 3.0e-4
+assert np.allclose(Ekin, energy, rtol=rtol, atol=0.0)
 
 # rms sizes along the linac
 for name, expected in (

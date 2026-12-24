@@ -11,6 +11,8 @@ import re
 import numpy as np
 import pandas as pd
 
+from impactx import Config
+
 
 def read_time_series(file_pattern):
     """Read in all CSV files from each MPI rank (and potentially OpenMP
@@ -62,7 +64,9 @@ for i, (name, unit) in enumerate(
 # the bunchers do not change the energy of the reference particle, but see its oscillation in time
 Ekin = (ref["gamma"] - 1.0) * mc2
 print(f"kinetic energy: {Ekin.iloc[-1]} MeV, minimum in a buncher: {Ekin.min()} MeV")
-assert np.isclose(Ekin.iloc[-1], 3.62, rtol=1.0e-4, atol=0.0)
+# In single precision, the reference energy (gamma) is rounded by up to 0.1 keV in every slice.
+rtol = 1.0e-4 if Config.precision == "DOUBLE" else 1.0e-3
+assert np.isclose(Ekin.iloc[-1], 3.62, rtol=rtol, atol=0.0)
 
 # all particles arrive
 assert np.isclose(beam["charge_C"].iloc[-1], beam["charge_C"].iloc[0])
