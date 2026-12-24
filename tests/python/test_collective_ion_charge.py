@@ -113,7 +113,9 @@ def _kicks(model, charge_qe):
 
 
 @pytest.mark.parametrize("charge_qe", [carbon_charge_qe, -1.0, -carbon_charge_qe])
-@pytest.mark.parametrize("model", ["Gauss3D", "Ellipsoid3D", "3D", "Gauss2p5D", "2p5D", "CSR"])
+@pytest.mark.parametrize(
+    "model", ["Gauss3D", "Ellipsoid3D", "3D", "Gauss2p5D", "2p5D", "CSR"]
+)
 def test_collective_kick_scales_with_charge_squared(model, charge_qe):
     """
     Collective kicks scale with the square of the ion charge, for either sign.
