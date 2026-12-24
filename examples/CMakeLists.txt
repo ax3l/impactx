@@ -2425,6 +2425,14 @@ add_impactx_test(sns-ring-detuning.py
     OFF  # no plot script yet
 )
 
+# SNS Accumulator Ring: Beam Loading of the RF Cavities ###########
+add_impactx_test(sns-ring-beam-loading.py
+    examples/sns_ring/run_sns_beam_loading.py
+    OFF  # ImpactX MPI-parallel
+    examples/sns_ring/analysis_sns_beam_loading.py
+    OFF  # no plot script yet
+)
+
 # SNS Accumulator Ring: Instability With Space Charge ###########
 if(ImpactX_FFT)
     file(COPY ${ImpactX_SOURCE_DIR}/examples/sns_ring/sns_ring.madx

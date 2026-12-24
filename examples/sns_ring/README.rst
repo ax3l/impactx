@@ -360,3 +360,55 @@ We run the following script to analyze correctness:
    .. literalinclude:: analysis_sns_detuning.py
       :language: python3
       :caption: You can copy this file from ``examples/sns_ring/analysis_sns_detuning.py``.
+
+
+.. _examples-sns-ring-beam-loading:
+
+SNS Accumulator Ring: Beam Loading of the RF Cavities
+=====================================================
+
+The bunch in the ring induces a voltage in the RF cavities, which rings for several turns.
+If the bunch oscillates in its RF bucket, the voltage arrives with a delay and lets the oscillation grow or decay (Robinson instability).
+See :py:class:`impactx.elements.LongitudinalResonator` and the :ref:`theory of ring impedances <theory-ring-impedances>`.
+
+The three cavities for the first harmonic have two gaps each, with a shunt impedance of 2 kΩ and :math:`R/Q = 50` Ω per gap, see the first reference.
+Their quality factor is 40, and the voltage decays within 13 turns, which is short compared to a synchrotron period of about 1100 turns.
+The generator supplies a voltage of 40 kV for the bunch and compensates the voltage that a bunch without an oscillation induces.
+This is a simplified model for the feedforward system of the accelerator, which also has feedback loops and the additional load of the power amplifiers.
+
+In this example, a bunch with :math:`10^{13}` protons, an energy of 1 GeV, and an rms length of 30 ns starts with an offset of 6 ns, and passes the cavities in 5000 turns.
+This is a short bunch with less charge and more turns than in the operation of the ring, to see the slow growth of the oscillation without the damping by the spread of the synchrotron tunes.
+There is no space charge, and the ring is a linear map without the transverse motion.
+The oscillation grows for cavities that are tuned below the RF frequency, and decays for cavities that are tuned above it, because the energy is below the transition energy of the ring.
+The same impedance in :py:class:`impactx.elements.LongitudinalImpedance`, which assumes the same current in all previous turns, does not change the amplitude.
+
+In this test, the center of the bunch in every turn and the voltage of the cavities must agree with an independent tracking, which sums the wakefields of all particles without a grid.
+The growth rates must agree with the theory for the synchrotron sidebands.
+
+Run
+---
+
+This example can be run as a **Python** script: ``python3 run_sns_beam_loading.py``.
+For `MPI-parallel <https://www.mpi-forum.org>`__ runs, prefix this line with ``mpiexec -n 4 ...`` or ``srun -n 4 ...``, depending on the system.
+
+.. literalinclude:: run_sns_beam_loading.py
+   :language: python3
+   :caption: You can copy this file from ``examples/sns_ring/run_sns_beam_loading.py``.
+
+
+Analyze
+-------
+
+We run the following script to analyze correctness:
+
+.. dropdown:: Script ``analysis_sns_beam_loading.py``
+
+   .. literalinclude:: analysis_sns_beam_loading.py
+      :language: python3
+      :caption: You can copy this file from ``examples/sns_ring/analysis_sns_beam_loading.py``.
+
+
+References:
+
+* M. Blaskiewicz et al., *Ring RF and Longitudinal Dynamics in the SNS*, Proc. EPAC 2000, `TUP3B03 <https://accelconf.web.cern.ch/e00/PAPERS/TUP3B03.pdf>`__
+* M. Blaskiewicz et al., *RF System for the SNS Accumulator Ring*, Proc. PAC 2001, `ROAA007 <https://jacow.org/p01/papers/ROAA007.pdf>`__
