@@ -35,6 +35,7 @@
 #include "LinearMap.H"
 #include "LongitudinalAperture.H"
 #include "LongitudinalImpedance.H"
+#include "LongitudinalResonator.H"
 #include "Marker.H"
 #include "Multipole.H"
 #include "NonlinearLens.H"
@@ -91,6 +92,7 @@ namespace impactx::elements
         LinearMap,
         LongitudinalAperture,
         LongitudinalImpedance,
+        LongitudinalResonator,
         Marker,
         Multipole,
         NonlinearLens,

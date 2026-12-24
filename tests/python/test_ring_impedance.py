@@ -6,8 +6,9 @@
 # License: BSD-3-Clause-LBNL
 #
 # This set of tests verifies the elements for the impedance of a ring, LongitudinalImpedance,
-# TransverseImpedance, and DetuningImpedance, against the wakefields of all previous turns in the time domain and against
-# the theory of space charge and of coasting beams.
+# LongitudinalResonator, TransverseImpedance, and DetuningImpedance, against the wakefields of all
+# previous turns in the time domain and against the theory of space charge, of coasting beams, and
+# of the synchrotron oscillation of a bunch.
 #
 # -*- coding: utf-8 -*-
 
@@ -170,6 +171,199 @@ def test_longitudinal_resonator(sim, Q):
     np.testing.assert_allclose(
         pt, expected, rtol=0.0, atol=2.0 * rtol * np.ptp(expected)
     )
+
+
+def wake_of_turns(tau, R, Q, f_r):
+    """Wake function of a resonator in V/C, with half of its value at tau = 0"""
+    alpha = np.pi * f_r / Q
+    omega = np.sqrt((2.0 * np.pi * f_r) ** 2 - alpha**2)
+    phasor = np.exp((-alpha + 1j * omega) * np.maximum(tau, 0.0))
+    wake = 2.0 * alpha * R * (phasor.real - alpha / omega * phasor.imag)
+    return np.heaviside(tau, 0.5) * wake
+
+
+@pytest.mark.parametrize("Q, harmonic", [(1.0, 6.3), (40.0, 1.02), (500.0, 6.3)])
+def test_resonator_turns(sim, Q, harmonic):
+    """The voltage is the sum over the wakefields of a beam that changes from turn to turn"""
+    ref = sim.beam.ref
+    T = period(ref) / c0
+    R, f_r = 200.0, harmonic / T
+    el = elements.LongitudinalResonator(
+        circumference=circumference, shunt_impedance=R, quality_factor=Q, resonance=f_r
+    )
+    assert el.voltage is None
+
+    npart, turns = 1001, 6
+    u = np.linspace(-0.4, 0.4, npart)
+    beams = []
+    errors, scale = [], 0.0
+    for turn in range(turns):
+        # the bunch oscillates, and changes its length and its charge
+        center, sigma = 0.1 * np.cos(0.9 * turn), 0.05 + 0.01 * np.sin(turn)
+        w = np.exp(-0.5 * ((u - center) / sigma) ** 2)
+        w *= 1.0e14 * (1.0 + 0.5 * np.sin(2.0 * turn)) / w.sum()
+        beams.append(w)
+
+        sim.beam.clear(keep_mass=True, keep_charge=True)
+        ref.set_kin_energy_MeV(1000.0)
+        add_beam(sim, u * T * c0, w)
+        el.push(sim.beam)
+
+        voltage = np.zeros(npart)
+        for previous, w_previous in enumerate(beams):
+            tau = (turn - previous + u[:, None] - u[None, :]) * T
+            voltage -= e_SI * wake_of_turns(tau, R, Q, f_r) @ w_previous
+        expected = energy_change(ref, voltage)
+        errors.append(np.abs(get_beam(sim)["pt"] - expected).max())
+        scale = max(scale, np.ptp(expected))
+
+        # the reference particle passes one revolution period later
+        voltage = sum(
+            -e_SI * wake_of_turns((turn + 1 - previous - u) * T, R, Q, f_r) @ w_previous
+            for previous, w_previous in enumerate(beams)
+        )
+        assert el.voltage.real == pytest.approx(
+            voltage, abs=rtol * scale * mass_eV * ref.beta_gamma
+        )
+    assert max(errors) < 2.0 * rtol * scale
+
+
+def test_resonator_steady_state(sim):
+    """After many turns with the same beam, the voltage is the one of the periodic current"""
+    ref = sim.beam.ref
+    t, w, _, _ = smooth_bunch(ref)
+    T = period(ref) / c0
+    resonator = dict(shunt_impedance=200.0, quality_factor=60.0, resonance=3.02 / T)
+
+    def last_kick(el, turns):
+        """Change of pt in the last turn"""
+        for _ in range(turns):
+            sim.beam.clear(keep_mass=True, keep_charge=True)
+            ref.set_kin_energy_MeV(1000.0)
+            add_beam(sim, t, w)
+            el.push(sim.beam)
+        return get_beam(sim)["pt"]
+
+    f = np.linspace(0.0, 70.0 / T, 70001)
+    periodic = last_kick(
+        elements.LongitudinalImpedance(
+            circumference=circumference,
+            **impedance.table(f, impedance.resonator(f, **resonator)),
+        ),
+        turns=1,
+    )
+    atol = 2.0 * rtol * np.ptp(periodic)
+
+    el = elements.LongitudinalResonator(circumference=circumference, **resonator)
+    steady = el.copy(steady_state=True)
+    first = last_kick(el, 1)
+    assert np.abs(first - periodic).max() > 0.2 * np.ptp(periodic)
+    np.testing.assert_allclose(last_kick(el, 80), periodic, rtol=0.0, atol=atol)
+
+    np.testing.assert_allclose(last_kick(steady, 1), periodic, rtol=0.0, atol=atol)
+    # voltage of the average current and its harmonics
+    assert steady.voltage == pytest.approx(el.voltage, rel=2.0 * rtol)
+
+    # start again
+    el.voltage = None
+    np.testing.assert_allclose(last_kick(el, 1), first, rtol=0.0, atol=1.0e-2 * atol)
+    # without a beam, the voltage oscillates and decays
+    s = np.pi * 3.02 / T / 60.0 * (-1.0 - 1j * np.sqrt(4.0 * 60.0**2 - 1.0))
+    el.voltage = 3.0 + 4.0j
+    sim.beam.clear(keep_mass=True, keep_charge=True)
+    ref.set_kin_energy_MeV(1000.0)
+    el.push(sim.beam)
+    assert el.voltage == pytest.approx((3.0 + 4.0j) * np.exp(s * T), rel=2.0 * rtol)
+
+
+@pytest.mark.parametrize("sideband", [-1, 1])
+@pytest.mark.parametrize("transition", ["below", "above"])
+def test_synchrotron_sidebands(sim, sideband, transition):
+    """Growth rate and tune shift of a synchrotron oscillation (Robinson instability)"""
+    ref = sim.beam.ref
+    T = period(ref) / c0
+    protons, turns = 2.0e11, 700
+    tune, harmonic, sigma_t = 0.01, 4, 0.01 * T
+    # the resonance is one synchrotron frequency below or above the revolution harmonic
+    resonator = dict(
+        shunt_impedance=1.0e4,
+        quality_factor=harmonic / (2.0 * tune),
+        resonance=(harmonic + sideband * tune) / T,
+    )
+
+    # Particles with a higher energy arrive earlier below the transition energy and later above
+    # it: pt changes t with the opposite sign.
+    phase = 2.0 * np.pi * tune
+    beta_t = 2.0e4 * (1.0 if transition == "below" else -1.0)
+    R = Map6x6.identity()
+    R[5, 5] = R[6, 6] = np.cos(phase)
+    R[5, 6], R[6, 5] = beta_t * np.sin(phase), -np.sin(phase) / beta_t
+
+    def oscillation(el):
+        """Growth rate and tune of the center of a matched Gaussian bunch"""
+        rng = np.random.default_rng(3)
+        a = rng.normal(size=(2, 1000)) * sigma_t * c0
+        a = np.concatenate([a, -a], axis=1)
+        sim.beam.clear(keep_mass=True, keep_charge=True)
+        ref.set_kin_energy_MeV(1000.0)
+        npart = a.shape[1]
+        sim.beam.add_n_particles(
+            *np.zeros((2, npart)),
+            a[0] + 0.5 * sigma_t * c0,
+            *np.zeros((2, npart)),
+            a[1] / beta_t,
+            ref.qm_ratio_SI,
+            w=np.full(npart, protons / npart),
+        )
+        centers = []
+
+        def record(sim):
+            moments = sim.beam.beam_moments()
+            centers.append([moments["mean_t"], beta_t * moments["mean_pt"], 1.0])
+
+        sim.lattice.clear()
+        sim.lattice.extend([elements.LinearMap(R=R), el])
+        sim.periods = turns
+        sim.hook["after_period"] = record
+        sim.track_particles()
+
+        # Linear map from turn to turn around the closed orbit. In the first turns, the voltage
+        # still depends on the assumption for the beam before the first turn.
+        centers = np.array(centers[100:])
+        M = np.linalg.lstsq(centers[:-1], centers[1:], rcond=None)[0].T[:2, :2]
+        eigenvalue = np.linalg.eigvals(M)[0]
+        return np.log(abs(eigenvalue)), abs(np.angle(eigenvalue)) / (2.0 * np.pi)
+
+    def spectrum(omega):
+        """Impedance times the frequency and the spectrum of a Gaussian bunch"""
+        f = np.abs(omega) / (2.0 * np.pi)
+        Z = impedance.resonator(f, **resonator)
+        Z = np.where(omega < 0.0, np.conj(Z), Z)
+        return omega * Z * np.exp(-((omega * sigma_t) ** 2))
+
+    # complex shift of the phase advance per turn, from the wakefields of all previous turns
+    omega = 2.0 * np.pi / T * np.arange(-60, 61)
+    difference = np.sum(spectrum(omega) - spectrum(omega + phase / T))
+    current = protons * e_SI / T
+    shift = 0.5j * beta_t / c0 * current * difference / (mass_eV * ref.beta_gamma)
+    growth, tune_shift = shift.imag, shift.real / (2.0 * np.pi)
+
+    el = elements.LongitudinalResonator(
+        circumference=circumference, steady_state=True, **resonator
+    )
+    simulated = oscillation(el)
+    assert simulated[0] == pytest.approx(growth, rel=0.015)
+    assert simulated[1] - tune == pytest.approx(tune_shift, rel=0.015)
+    # below the transition energy, the beam is unstable for a resonance below the harmonic
+    assert (simulated[0] > 0.0) == ((sideband < 0) == (transition == "below"))
+
+    # without the memory of the previous turns, the amplitude is constant
+    f = np.linspace(0.0, 70.0 / T, 70001)
+    el = elements.LongitudinalImpedance(
+        circumference=circumference,
+        **impedance.table(f, impedance.resonator(f, **resonator)),
+    )
+    assert abs(oscillation(el)[0]) < 0.015 * abs(growth)
 
 
 @pytest.mark.parametrize("plane", ["x", "y"])
@@ -479,6 +673,32 @@ def test_invalid_arguments():
     assert (el.frequency, el.real, el.imag) == ([4.0], [5.0], [6.0])
 
 
+def test_invalid_resonator(sim):
+    """Wrong parameters of a resonator are rejected"""
+    valid = dict(
+        circumference=248.0, shunt_impedance=1.0e3, quality_factor=10.0, resonance=1.0e6
+    )
+    for change in (
+        dict(circumference=0.0),
+        dict(quality_factor=0.5),
+        dict(resonance=0.0),
+        dict(num_harmonics=0),
+    ):
+        with pytest.raises(ValueError):
+            elements.LongitudinalResonator(**{**valid, **change})
+        el = elements.LongitudinalResonator(**valid)
+        with pytest.raises(ValueError):
+            el.copy(**change)
+    with pytest.raises(RuntimeError, match="reverse"):
+        el.reverse()
+    # the grid does not resolve the resonance
+    with pytest.raises(RuntimeError, match="num_harmonics"):
+        el.copy(resonance=1.0e8).push(sim.beam)
+    # no memory of the previous turns
+    with pytest.raises(RuntimeError, match="LongitudinalImpedance"):
+        el.copy(resonance=1.0e9, quality_factor=1.0, num_harmonics=2000).push(sim.beam)
+
+
 def test_impedance_functions():
     """Resonators and the resistive wall"""
     f_r, R, Q = 2.0e8, 40.0, 3.0
@@ -547,7 +767,7 @@ def test_inputs_file(tmp_path):
     inputs = tmp_path / "input_ring"
     inputs.write_text(
         """
-lattice.elements = long trans detuning wave
+lattice.elements = long resonator trans detuning wave
 long.type = longitudinal_impedance
 long.circumference = 248.0
 long.frequency = 0.0 1.0e6 2.0e6
@@ -555,6 +775,13 @@ long.real = 1.0 2.0 3.0
 long.imag = -1.0 -2.0 -3.0
 long.geometry_factor = 2.5
 long.num_harmonics = 16
+resonator.type = longitudinal_resonator
+resonator.circumference = 248.0
+resonator.shunt_impedance = 2.0e3
+resonator.quality_factor = 40.0
+resonator.resonance = 1.0e6
+resonator.steady_state = true
+resonator.num_harmonics = 16
 trans.type = transverse_impedance
 trans.plane = y
 trans.circumference = 248.0
@@ -581,12 +808,17 @@ wave.aperture_x = 0.25
     sim = ImpactX()
     sim.load_inputs_file(str(inputs))
     sim.init_lattice_elements_from_inputs()
-    long, trans, detuning, wave = (el.to_dict() for el in sim.lattice)
+    long, resonator, trans, detuning, wave = (el.to_dict() for el in sim.lattice)
 
     assert long["type"] == "LongitudinalImpedance"
     assert long["frequency"] == [0.0, 1.0e6, 2.0e6]
     assert (long["real"], long["imag"]) == ([1.0, 2.0, 3.0], [-1.0, -2.0, -3.0])
     assert (long["geometry_factor"], long["num_harmonics"]) == (2.5, 16)
+
+    assert resonator["type"] == "LongitudinalResonator"
+    assert (resonator["shunt_impedance"], resonator["quality_factor"]) == (2.0e3, 40.0)
+    assert (resonator["circumference"], resonator["resonance"]) == (248.0, 1.0e6)
+    assert (resonator["steady_state"], resonator["num_harmonics"]) == (True, 16)
 
     assert trans["type"] == "TransverseImpedance"
     assert (trans["plane"], trans["tune"]) == ("y", 6.25)

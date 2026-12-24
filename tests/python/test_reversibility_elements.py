@@ -30,7 +30,8 @@ nslice = 1
 mapsteps = 4
 
 # Aperture-style elements lose particles, and the scattering in Collimator and Foil is random:
-# neither can be reversed. TransverseImpedance depends on the momenta that it changes.
+# neither can be reversed. TransverseImpedance depends on the momenta that it changes, and
+# LongitudinalResonator on the beam in the previous turns.
 
 ALIGNMENT_KWARGS = dict(dx=1.0e-3, dy=-2.0e-3, rotation=0.5)
 PIPE_KWARGS = dict(ALIGNMENT_KWARGS, aperture_x=0.03, aperture_y=0.04)

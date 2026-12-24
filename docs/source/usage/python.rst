@@ -3155,6 +3155,45 @@ The aperture is disabled entirely only if both planes are zero or less, which is
 
       Replace the impedance, e.g., in a hook if the impedance depends on the energy of the beam.
 
+.. py:class:: impactx.elements.LongitudinalResonator(*, circumference, shunt_impedance, quality_factor, resonance, steady_state=False, num_harmonics=64, name=None)
+
+   A resonator in a ring that remembers its voltage from turn to turn, e.g., a mode of an RF cavity with a high quality factor.
+   See :ref:`Impedances of Rings <theory-ring-impedances>` for the model.
+
+   The beam can change from turn to turn: in contrast to :py:class:`impactx.elements.LongitudinalImpedance`, this includes the synchrotron sidebands (Robinson instability) and the filling of the cavity during an injection.
+   It is the voltage of the beam only: add the voltage of the RF generator with :py:class:`impactx.elements.ShortRF` or :py:class:`impactx.elements.RFWaveform`.
+
+   Place the element once per turn.
+   Use one element for each mode, and a separate ``copy()`` for each cavity: a copy has its own voltage.
+   The voltage stays in the element after the tracking, and a further call of :py:meth:`impactx.ImpactX.track_particles` continues with it.
+   The reference particle does not lose energy.
+   This element cannot be reversed.
+
+   .. code-block:: python
+
+      from impactx import elements
+
+      cavity = elements.LongitudinalResonator(
+          circumference=248.0, shunt_impedance=4.0e3, quality_factor=40.0, resonance=1.07e6
+      )
+
+   :param circumference: circumference of the ring in m
+   :param shunt_impedance: shunt impedance :math:`R` in Ohm, which is the impedance at the resonance, as in :py:func:`impactx.impedance.resonator`
+   :param quality_factor: quality factor :math:`Q`, larger than 0.5.
+      It must be large enough for a voltage that lasts for a part of a turn, otherwise use :py:class:`impactx.elements.LongitudinalImpedance`.
+   :param resonance: resonance frequency :math:`f_r` in Hz
+   :param steady_state: if ``True``, the beam had the same line density in all turns before its first passage.
+      Otherwise, the resonator is empty before the first passage.
+   :param num_harmonics: number of harmonics of the revolution frequency that are resolved, which must include the resonance.
+      The voltage is most accurate if the resonance is well below the highest harmonic.
+   :param name: an optional name for the element
+
+   .. py:property:: voltage
+
+      Complex voltage in V that the beam induced in all previous turns, at the next passage of the reference particle, or ``None`` before the first passage.
+      Its real part changes the energy of the particles.
+      Set a value to start with this voltage, or ``None`` to start again.
+
 .. py:class:: impactx.elements.PolygonAperture(*, vertices_x, vertices_y, min_radius2=0.0, repeat_x=0, repeat_y=0, shift_odd_x=False, action="transmit", dx=0, dy=0, rotation=0, name=None)
 
    This element defines a thin collimator element applying a transverse polygon aperture boundary defined by :math:`(x,y)` coordinates

@@ -331,6 +331,19 @@ namespace detail
             pp_element.queryAddWithParser("num_harmonics", num_harmonics);
 
             m_lattice.emplace_back( LongitudinalImpedance(circumference, detail::query_impedance(pp_element), geometry_factor, num_harmonics, element_name) );
+        } else if (element_type == "longitudinal_resonator")
+        {
+            amrex::ParticleReal circumference, shunt_impedance, quality_factor, resonance;
+            bool steady_state = LongitudinalResonator::DEFAULT_steady_state;
+            int num_harmonics = LongitudinalResonator::DEFAULT_num_harmonics;
+            pp_element.getWithParser("circumference", circumference);
+            pp_element.getWithParser("shunt_impedance", shunt_impedance);
+            pp_element.getWithParser("quality_factor", quality_factor);
+            pp_element.getWithParser("resonance", resonance);
+            pp_element.queryAdd("steady_state", steady_state);
+            pp_element.queryAddWithParser("num_harmonics", num_harmonics);
+
+            m_lattice.emplace_back( LongitudinalResonator(circumference, shunt_impedance, quality_factor, resonance, steady_state, num_harmonics, element_name) );
         } else if (element_type == "transverse_impedance")
         {
             std::string plane;

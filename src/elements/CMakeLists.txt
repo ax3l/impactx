@@ -24,6 +24,7 @@ target_sources(lib
     LinearMap.cpp
     LongitudinalAperture.cpp
     LongitudinalImpedance.cpp
+    LongitudinalResonator.cpp
     Multipole.cpp
     NonlinearLens.cpp
     OnAxisFieldMap.cpp

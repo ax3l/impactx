@@ -1467,6 +1467,52 @@ This requires these additional parameters:
     Number of harmonics of the revolution frequency.
 
 
+``longitudinal_resonator``
+^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+``longitudinal_resonator`` for a resonator in a ring that remembers its voltage from turn to turn, e.g., a mode of an RF cavity, see :py:class:`impactx.elements.LongitudinalResonator`,
+e.g. for an element ``<resonator_name>.type = longitudinal_resonator``.
+See :ref:`Impedances of Rings <theory-ring-impedances>` for the model.
+
+This requires these additional parameters:
+
+.. pp:param:: <resonator_name>.circumference
+    :type: ``float``
+    :unit: m
+
+    Circumference of the ring.
+
+.. pp:param:: <resonator_name>.shunt_impedance
+    :type: ``float``
+    :unit: Ohm
+
+    Shunt impedance, the impedance at the resonance.
+
+.. pp:param:: <resonator_name>.quality_factor
+    :type: ``float``
+
+    Quality factor, larger than 0.5.
+
+.. pp:param:: <resonator_name>.resonance
+    :type: ``float``
+    :unit: Hz
+
+    Resonance frequency.
+
+.. pp:param:: <resonator_name>.steady_state
+    :type: ``bool``
+    :default: ``false``
+
+    If ``true``, the beam had the same line density in all turns before its first passage.
+    Otherwise, the resonator is empty before the first passage.
+
+.. pp:param:: <resonator_name>.num_harmonics
+    :type: ``integer``
+    :default: ``64``
+
+    Number of harmonics of the revolution frequency that are resolved, which must include the resonance.
+
+
 ``multipole``
 ^^^^^^^^^^^^^
 

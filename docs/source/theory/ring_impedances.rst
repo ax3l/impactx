@@ -3,7 +3,7 @@
 Impedances of Rings
 ===================
 
-The elements :py:class:`impactx.elements.LongitudinalImpedance`, :py:class:`impactx.elements.TransverseImpedance`, and :py:class:`impactx.elements.DetuningImpedance` apply the wakefields of a whole ring at one position, once per turn.
+The elements :py:class:`impactx.elements.LongitudinalImpedance`, :py:class:`impactx.elements.LongitudinalResonator`, :py:class:`impactx.elements.TransverseImpedance`, and :py:class:`impactx.elements.DetuningImpedance` apply the wakefields of a whole ring at one position, once per turn.
 In contrast to the wakefields for bends, which act within one passage of the beam, the wakefields of a ring can last for many turns.
 All of them use the revolution period :math:`T_0 = C / (\beta c)` of the reference particle for a ring with the circumference :math:`C`, and :math:`\omega_0 = 2 \pi / T_0`.
 The line density is periodic with :math:`T_0`: the beam can fill the whole ring, and particles that are more than half a period behind or ahead of the reference particle act at the corresponding position in the ring.
@@ -30,6 +30,47 @@ The average current (:math:`n = 0`) does not change the energy.
 
 The current is the one in this turn: the wakefields of a synchrotron oscillation, i.e., the sidebands of the revolution harmonics, are not included.
 This is valid if the impedance does not change within the synchrotron frequency around the harmonics.
+For the narrow resonances of RF cavities, use the element in the next section, and add both elements for the sum of their impedances.
+
+
+Longitudinal Resonators
+-----------------------
+
+A resonator with the impedance
+
+.. math::
+
+   Z_\parallel(\omega) = \frac{R}{1 + i Q \left( \omega_r / \omega - \omega / \omega_r \right)}
+
+rings for about :math:`Q / (\pi \omega_r / \omega_0)` turns after the passage of a bunch.
+:py:class:`impactx.elements.LongitudinalResonator` remembers its voltage from turn to turn, and makes no assumption about the beam in the previous turns.
+The voltage is the real part of a complex number :math:`\tilde{V}`, which oscillates and decays without a beam,
+
+.. math::
+
+   \tilde{V}(t) = \tilde{V}(0) \exp\left[ -(\alpha + i \bar\omega) t \right]
+   \quad \text{with} \quad
+   \alpha = \frac{\omega_r}{2 Q}, \quad
+   \bar\omega = \sqrt{\omega_r^2 - \alpha^2},
+
+and changes by :math:`-2 \alpha R \, (1 - i \alpha / \bar\omega) \, q` when a charge :math:`q` passes, which itself sees half of this change.
+This is exact for a resonator.
+It includes the filling of an empty cavity during the injection, changes of the current, different bunches in a ring, and the sidebands of synchrotron oscillations.
+
+**Synchrotron sidebands.**
+The center of a bunch oscillates with the frequency :math:`\Omega = Q_s \omega_0`, and the voltage of the previous turns arrives with a delay.
+The amplitude of a short bunch in a linear RF bucket grows or decays exponentially with the rate per turn
+
+.. math::
+
+   \frac{1}{\tau} = \frac{q \, \eta \, C \, I}{4 \pi \beta^3 c \, E \, Q_s} \sum_{n = -\infty}^{\infty} (n \omega_0 + \Omega) \, \mathrm{Re} \, Z_\parallel(n \omega_0 + \Omega),
+
+where :math:`I` is the average current, :math:`E` the total energy, and :math:`\eta = 1/\gamma_t^2 - 1/\gamma^2` the slip factor.
+Each harmonic contributes the difference of the resistances of its two sidebands: the oscillation is stable below the transition energy (:math:`\eta < 0`) if the resonance is above the harmonic, and above the transition energy if it is below the harmonic (Robinson criterion).
+
+The voltage of the beam does not include the one of the RF generator, see :py:class:`impactx.elements.ShortRF` and :py:class:`impactx.elements.RFWaveform`.
+The sum of both acts on the beam.
+A generator that is controlled by feedback loops can be modeled in a :py:attr:`hook <impactx.ImpactX.hook>`, which reads the voltage of the resonator.
 
 
 Transverse Impedance
@@ -125,11 +166,16 @@ Particles are deposited with linear weights on a grid over one revolution period
 The voltage is interpolated in the same way, and both filter functions are compensated in the sum over the harmonics.
 Choose :math:`M` such that the bunch or the unstable oscillation is resolved, and not larger than needed: noise of the particles is also amplified by the impedance.
 
+:py:class:`impactx.elements.LongitudinalResonator` uses the same grid, from half a period before the reference particle to half a period behind it, and sums the wakefields in time from point to point.
+Its effort is only proportional to :math:`M`.
+The error of the linear interpolation is largest for a resonance close to the highest harmonic: choose :math:`M` a few times larger than :math:`\omega_r / \omega_0`.
+
 
 References:
 
 * A. W. Chao, *Physics of Collective Beam Instabilities in High Energy Accelerators*, Wiley (1993)
 * K. Yokoya, *Resistive Wall Impedance of Beam Pipes of General Cross Section*, Part. Accel. 41, 221 (1993)
+* K. W. Robinson, *Stability of Beam in Radiofrequency System*, Cambridge Electron Accelerator Report CEAL-1010 (1964)
 * A. Burov and V. Danilov, *Suppression of Transverse Bunch Instabilities by Asymmetries in the Chamber Geometry*, Phys. Rev. Lett. 82, 2286 (1999), `DOI:10.1103/PhysRevLett.82.2286 <https://doi.org/10.1103/PhysRevLett.82.2286>`__
 * A. Chao, S. Heifets, and B. Zotter, *Tune Shifts of Bunch Trains Due to Resistive Vacuum Chambers Without Circular Symmetry*, Phys. Rev. ST Accel. Beams 5, 111001 (2002), `DOI:10.1103/PhysRevSTAB.5.111001 <https://doi.org/10.1103/PhysRevSTAB.5.111001>`__
 * K. Y. Ng, *Physics of Intensity Dependent Beam Instabilities*, World Scientific (2006), `DOI:10.1142/5835 <https://doi.org/10.1142/5835>`__

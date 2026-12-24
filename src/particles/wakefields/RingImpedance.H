@@ -15,6 +15,7 @@
 #include <AMReX_REAL.H>
 
 #include <complex>
+#include <optional>
 #include <vector>
 
 
@@ -71,6 +72,43 @@ namespace impactx::particles::wakefields
         ImpedanceTable const & impedance,
         amrex::ParticleReal geometry_factor,
         int num_harmonics
+    );
+
+    /** Parameters of a resonator, e.g., of a mode of an RF cavity
+     *
+     * The impedance is R / (1 + i Q (f_r / f - f / f_r)).
+     */
+    struct Resonator
+    {
+        amrex::ParticleReal m_shunt_impedance; //! shunt impedance R in Ohm
+        amrex::ParticleReal m_quality_factor; //! quality factor Q, larger than 0.5
+        amrex::ParticleReal m_resonance; //! resonance frequency f_r in Hz
+    };
+
+    /** Change the energy of the particles in a resonator of a ring, which remembers its voltage
+     *
+     * In contrast to @see LongitudinalImpedancePush, the line density can change from turn to
+     * turn. The voltage is the real part of a complex number that rotates with the frequency of
+     * the resonator and decays between the passages, and to which each particle adds its wake.
+     *
+     * @param[in,out] pc particle container to push
+     * @param[in] circumference circumference of the ring in m
+     * @param[in] resonator parameters of the resonator
+     * @param[in] num_harmonics number of harmonics of the revolution frequency, which the grid
+     *            in time resolves
+     * @param[in] steady_state without a voltage: the beam had the same line density in all
+     *            previous turns, otherwise there was no beam
+     * @param[in,out] voltage complex voltage in V that the beam induced in all previous turns, at
+     *                the passage of the reference particle. This is advanced to its next passage,
+     *                one revolution period later. It has no value before the first turn.
+     */
+    void LongitudinalResonatorPush (
+        ImpactXParticleContainer & pc,
+        amrex::ParticleReal circumference,
+        Resonator const & resonator,
+        int num_harmonics,
+        bool steady_state,
+        std::optional<std::complex<double>> & voltage
     );
 
     /** Deflect the particles in the transverse (dipole) impedance of a ring

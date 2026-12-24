@@ -26,6 +26,7 @@
 #include <cmath>
 #include <cstddef>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 
@@ -160,6 +161,80 @@ namespace
         }
         return sum_to_host(d_number);
     }
+
+    /** Correct periodic values on the grid for the linear weights in deposition and gather
+     *
+     * This is the correction of @see Harmonics::weight_correction for all harmonics, as a series
+     * in the second difference d of the values: 1 - d / 6 + 7 d^2 / 240.
+     */
+    std::vector<double>
+    compensate_weights (std::vector<double> const & values)
+    {
+        std::size_t const n = values.size();
+        auto const second_difference = [n](std::vector<double> const & v) {
+            std::vector<double> d(n);
+            for (std::size_t j = 0; j < n; ++j) {
+                d[j] = (v[(j + 1) % n] - v[j]) - (v[j] - v[(j + n - 1) % n]);
+            }
+            return d;
+        };
+        std::vector<double> const d2 = second_difference(values);
+        std::vector<double> const d4 = second_difference(d2);
+
+        std::vector<double> result(n);
+        for (std::size_t j = 0; j < n; ++j) {
+            result[j] = values[j] - d2[j] / 6.0 + 7.0 / 240.0 * d4[j];
+        }
+        return result;
+    }
+
+    /** Change the energy of the particles
+     *
+     * @param[in,out] pc particle container
+     * @param[in] inv_period inverse of the revolution period, for the coordinate t
+     * @param[in] voltage voltage in V at the points of a grid over one revolution period
+     */
+    void
+    apply_voltage (
+        ImpactXParticleContainer & pc,
+        amrex::Real inv_period,
+        std::vector<double> const & voltage
+    )
+    {
+        RefPart const & ref = pc.GetRefParticle();
+        double const mc2_eV = 1.0e6 * static_cast<double>(ref.mass_MeV());
+        double const pt_per_volt = -static_cast<double>(ref.charge_qe()) /
+            (mc2_eV * static_cast<double>(ref.beta_gamma()));
+        std::vector<double> dpt(voltage.size());
+        std::transform(voltage.begin(), voltage.end(), dpt.begin(),
+                       [pt_per_volt](double v) { return v * pt_per_volt; });
+
+        int const num_points = static_cast<int>(dpt.size());
+        auto const d_dpt = to_device(dpt);
+        amrex::Real const * const dpt_ptr = d_dpt.data();
+        for (int lev = 0; lev <= pc.finestLevel(); ++lev)
+        {
+#ifdef AMREX_USE_OMP
+#pragma omp parallel if (amrex::Gpu::notInLaunchRegion())
+#endif
+            for (ParIterSoA pti(pc, lev); pti.isValid(); ++pti)
+            {
+                auto & soa = pti.GetStructOfArrays();
+                amrex::ParticleReal const * const AMREX_RESTRICT part_t =
+                    soa.GetRealData(RealSoA::t).dataPtr();
+                amrex::ParticleReal * const AMREX_RESTRICT part_pt =
+                    soa.GetRealData(RealSoA::pt).dataPtr();
+
+                amrex::ParallelFor(pti.numParticles(), [=] AMREX_GPU_DEVICE (long i)
+                {
+                    part_pt[i] += static_cast<amrex::ParticleReal>(
+                        InterpolatePeriodicLinear1D(part_t[i] * inv_period, dpt_ptr, num_points));
+                });
+            }
+        }
+        // the voltage must exist until the kernels on the device are done
+        amrex::Gpu::streamSynchronize();
+    }
 } // namespace
 
     ImpedanceTable::ImpedanceTable (
@@ -236,7 +311,6 @@ namespace
         // complex conjugate for -n.
         double const f0 = revolution_frequency(ref, circumference);
         double const beta = ref.beta();
-        double const beta_gamma = ref.beta_gamma();
         double const gamma = ref.gamma();
         constexpr double Z0 =
             ablastr::constant::SI::mu0_v<double> * ablastr::constant::SI::c_v<double>;
@@ -254,43 +328,103 @@ namespace
             voltage_n[n] = -Z * current_n * harmonics.weight_correction(n);
         }
 
-        // change of pt for the induced voltage at the grid points
-        double const mc2_eV = 1.0e6 * static_cast<double>(ref.mass_MeV());
-        double const pt_per_volt = -static_cast<double>(ref.charge_qe()) / (mc2_eV * beta_gamma);
-        std::vector<double> dpt(num_points, 0.0);
+        // induced voltage at the grid points
+        std::vector<double> voltage(num_points, 0.0);
+        for (int j = 0; j < num_points; ++j) {
+            for (int n = 1; n <= num_harmonics; ++n) {
+                voltage[j] +=
+                    2.0 * (voltage_n[n] * std::conj(harmonics.phase_factor(n, j))).real();
+            }
+        }
+        apply_voltage(pc, inv_period, voltage);
+    }
+
+    void
+    LongitudinalResonatorPush (
+        ImpactXParticleContainer & pc,
+        amrex::ParticleReal circumference,
+        Resonator const & resonator,
+        int num_harmonics,
+        bool steady_state,
+        std::optional<std::complex<double>> & voltage
+    )
+    {
+        BL_PROFILE("impactx::particles::wakefields::LongitudinalResonatorPush");
+
+        using amrex::Math::powi;
+
+        RefPart const & ref = pc.GetRefParticle();
+        double const f0 = revolution_frequency(ref, circumference);
+        double const resonance = resonator.m_resonance;
+
+        // rounding: the resonance can be meant as a harmonic of the revolution frequency
+        constexpr double tolerance = 1.0e-6;
+        if (resonance > (1.0 + tolerance) * num_harmonics * f0) {
+            throw std::runtime_error(
+                "LongitudinalResonator: num_harmonics is too small for the resonance, which is the "
+                "harmonic " + std::to_string(resonance / f0) + " of the revolution frequency!");
+        }
+
+        // Wake function of a unit charge: the real part of 2 alpha R (1 - i alpha / omega)
+        // exp(rate t), with half of its value at t = 0.
+        constexpr double pi = ablastr::constant::math::pi_v<double>;
+        double const omega_r = 2.0 * pi * resonance;
+        double const alpha = omega_r / (2.0 * static_cast<double>(resonator.m_quality_factor));
+        double const omega = std::sqrt((omega_r - alpha) * (omega_r + alpha));
+        Complex const rate(-alpha, -omega);
+
+        // the numbers exp(alpha / f0) and their inverse must be finite
+        if (alpha > 500.0 * f0) {
+            throw std::runtime_error(
+                "LongitudinalResonator: the voltage decays in a small part of a turn. Use "
+                "LongitudinalImpedance for a resonator with this quality factor!");
+        }
+
+        int const num_points = points_per_harmonic * num_harmonics;
+        auto const inv_period = static_cast<amrex::Real>(inverse_period(ref, circumference));
+        std::vector<double> const number =
+            compensate_weights(deposit_number(pc, inv_period, num_points));
+
+        double const dt = 1.0 / (f0 * num_points);
+        Complex const half_step = 0.5 * rate * dt;
+        Complex const step = std::exp(rate * dt);
+        Complex const half_turn = std::exp(0.5 * rate / f0);
+        // change of the amplitude of the voltage in the linear interpolation to the particles
+        Complex const interpolation = powi<2>(std::sinh(half_step) / half_step);
+        // voltage of one real particle
+        Complex const amplitude = Complex(1.0, -alpha / omega) *
+            (-2.0 * alpha * resonator.m_shunt_impedance * static_cast<double>(ref.charge));
+
+        // The turn starts half a period before the passage of the reference particle.
+        auto const index = [num_points](int j) {
+            return (j + num_points + num_points / 2) % num_points;
+        };
+
+        // voltage at the start of the turn
+        Complex v = 0.0;
+        if (voltage) {
+            v = *voltage / (half_turn * interpolation);
+        } else if (steady_state) {
+            for (int j = 0; j < num_points; ++j) {
+                v = (v + amplitude * number[index(j)]) * step;
+            }
+            v /= 1.0 - powi<2>(half_turn);
+        }
+
+        std::vector<double> voltage_j(num_points);
         for (int j = 0; j < num_points; ++j)
         {
-            double voltage = 0.0;
-            for (int n = 1; n <= num_harmonics; ++n) {
-                voltage += 2.0 * (voltage_n[n] * std::conj(harmonics.phase_factor(n, j))).real();
-            }
-            dpt[j] = voltage * pt_per_volt;
+            double const n = number[index(j)];
+            // Integral up to this time: trapezoidal rule and its first correction for the
+            // derivative of the integrand at the end (Euler-Maclaurin formula).
+            Complex const self = n * (0.5 + half_step / 6.0) -
+                (number[index(j + 1)] - number[index(j - 1)]) / 24.0;
+            voltage_j[index(j)] = (v + amplitude * self).real();
+            v = (v + amplitude * n) * step;
         }
+        voltage = v * half_turn * interpolation;
 
-        auto const d_dpt = to_device(dpt);
-        amrex::Real const * const dpt_ptr = d_dpt.data();
-        for (int lev = 0; lev <= pc.finestLevel(); ++lev)
-        {
-#ifdef AMREX_USE_OMP
-#pragma omp parallel if (amrex::Gpu::notInLaunchRegion())
-#endif
-            for (ParIterSoA pti(pc, lev); pti.isValid(); ++pti)
-            {
-                auto & soa = pti.GetStructOfArrays();
-                amrex::ParticleReal const * const AMREX_RESTRICT part_t =
-                    soa.GetRealData(RealSoA::t).dataPtr();
-                amrex::ParticleReal * const AMREX_RESTRICT part_pt =
-                    soa.GetRealData(RealSoA::pt).dataPtr();
-
-                amrex::ParallelFor(pti.numParticles(), [=] AMREX_GPU_DEVICE (long i)
-                {
-                    part_pt[i] += static_cast<amrex::ParticleReal>(
-                        InterpolatePeriodicLinear1D(part_t[i] * inv_period, dpt_ptr, num_points));
-                });
-            }
-        }
-        // the voltage must exist until the kernels on the device are done
-        amrex::Gpu::streamSynchronize();
+        apply_voltage(pc, inv_period, voltage_j);
     }
 
     void

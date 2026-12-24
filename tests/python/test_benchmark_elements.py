@@ -388,6 +388,18 @@ def test_LongitudinalImpedance(benchmark, sim):
     benchmark.pedantic(el.push, setup=partial(pc_setup, sim), rounds=rounds)
 
 
+def test_LongitudinalResonator(benchmark, sim):
+    el = elements.LongitudinalResonator(
+        name="cavity",
+        circumference=248.0,
+        shunt_impedance=2.0e3,
+        quality_factor=40.0,
+        resonance=1.05e6,
+        num_harmonics=64,
+    )
+    benchmark.pedantic(el.push, setup=partial(pc_setup, sim), rounds=rounds)
+
+
 @pytest.mark.parametrize("sim", [True, False], indirect=True, ids=["spin", "nospin"])
 def test_NonlinearLens(benchmark, sim):
     el = elements.NonlinearLens(name="nllens", knll=4.0e-6, cnll=0.01)

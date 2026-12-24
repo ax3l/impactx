@@ -508,6 +508,18 @@ def all_elements():
     )
 
     lattice.append(
+        elements.LongitudinalResonator(
+            circumference=248.0,
+            shunt_impedance=2.0e3,
+            quality_factor=40.0,
+            resonance=1.05e6,
+            steady_state=True,
+            num_harmonics=32,
+            name="test_longitudinalresonator",
+        )
+    )
+
+    lattice.append(
         elements.Multipole(
             multipole=2,
             K_normal=0.1,

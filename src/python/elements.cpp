@@ -15,6 +15,9 @@
 #include <AMReX_Enum.H>
 #include <AMReX_REAL.H>
 
+#include <pybind11/complex.h>
+
+#include <complex>
 #include <map>
 #include <memory>
 #include <optional>
@@ -1084,6 +1087,93 @@ void init_elements(py::module& m)
     register_push(py_LongitudinalImpedance);
     register_reverse(py_LongitudinalImpedance);
     register_copy(py_LongitudinalImpedance);
+
+    py::class_<LongitudinalResonator, elements::mixin::Named, elements::mixin::Thin, py::smart_holder> py_LongitudinalResonator(me, "LongitudinalResonator");
+    py_LongitudinalResonator
+        .def("__repr__",
+             [](LongitudinalResonator const & el) {
+                 return element_name(
+                     el,
+                     std::make_pair("circumference", el.m_circumference),
+                     std::make_pair("shunt_impedance", el.m_resonator.m_shunt_impedance),
+                     std::make_pair("quality_factor", el.m_resonator.m_quality_factor),
+                     std::make_pair("resonance", el.m_resonator.m_resonance)
+                 );
+             }
+        )
+        .def("to_dict",
+             [](LongitudinalResonator const & el) {
+                 return element_dict(
+                     el,
+                     std::make_pair("circumference", el.m_circumference),
+                     std::make_pair("shunt_impedance", el.m_resonator.m_shunt_impedance),
+                     std::make_pair("quality_factor", el.m_resonator.m_quality_factor),
+                     std::make_pair("resonance", el.m_resonator.m_resonance),
+                     std::make_pair("steady_state", el.m_steady_state),
+                     std::make_pair("num_harmonics", el.m_num_harmonics)
+                 );
+             }
+        )
+        .def(py::init<
+                 amrex::ParticleReal,
+                 amrex::ParticleReal,
+                 amrex::ParticleReal,
+                 amrex::ParticleReal,
+                 bool,
+                 int,
+                 std::optional<std::string>
+             >(),
+             py::kw_only(),
+             py::arg("circumference"),
+             py::arg("shunt_impedance"),
+             py::arg("quality_factor"),
+             py::arg("resonance"),
+             py::arg("steady_state") = LongitudinalResonator::DEFAULT_steady_state,
+             py::arg("num_harmonics") = LongitudinalResonator::DEFAULT_num_harmonics,
+             py::arg("name") = py::none(),
+             "A resonator in a ring that remembers its voltage from turn to turn."
+        )
+        .def_property("circumference",
+            [](LongitudinalResonator & el) { return el.m_circumference; },
+            [](LongitudinalResonator & el, amrex::ParticleReal circumference) { el.set_circumference(circumference); },
+            "circumference of the ring in m"
+        )
+        .def_property("shunt_impedance",
+            [](LongitudinalResonator & el) { return el.m_resonator.m_shunt_impedance; },
+            [](LongitudinalResonator & el, amrex::ParticleReal R) { el.m_resonator.m_shunt_impedance = R; },
+            "shunt impedance in Ohm"
+        )
+        .def_property("quality_factor",
+            [](LongitudinalResonator & el) { return el.m_resonator.m_quality_factor; },
+            [](LongitudinalResonator & el, amrex::ParticleReal Q) { el.set_quality_factor(Q); },
+            "quality factor, larger than 0.5"
+        )
+        .def_property("resonance",
+            [](LongitudinalResonator & el) { return el.m_resonator.m_resonance; },
+            [](LongitudinalResonator & el, amrex::ParticleReal resonance) { el.set_resonance(resonance); },
+            "resonance frequency in Hz"
+        )
+        .def_property("steady_state",
+            [](LongitudinalResonator & el) { return el.m_steady_state; },
+            [](LongitudinalResonator & el, bool steady_state) { el.m_steady_state = steady_state; },
+            "the beam had the same line density in all turns before its first passage"
+        )
+        .def_property("num_harmonics",
+            [](LongitudinalResonator & el) { return el.m_num_harmonics; },
+            [](LongitudinalResonator & el, int num_harmonics) { el.set_num_harmonics(num_harmonics); },
+            "number of harmonics of the revolution frequency"
+        )
+        .def_property("voltage",
+            [](LongitudinalResonator & el) { return el.m_voltage; },
+            [](LongitudinalResonator & el, std::optional<std::complex<double>> voltage) { el.m_voltage = voltage; },
+            "Complex voltage in V that the beam induced in all previous turns, at the next passage\n"
+            "of the reference particle, or None before the first passage. The real part changes\n"
+            "the energy of the particles. Set it to None to start again."
+        )
+    ;
+    register_push(py_LongitudinalResonator);
+    register_reverse(py_LongitudinalResonator);
+    register_copy(py_LongitudinalResonator);
 
     py::class_<ChrDrift, elements::mixin::Named, elements::mixin::Thick, elements::mixin::Alignment, elements::mixin::PipeAperture, py::smart_holder> py_ChrDrift(me, "ChrDrift");
     py_ChrDrift
