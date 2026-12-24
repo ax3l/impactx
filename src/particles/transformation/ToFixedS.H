@@ -70,6 +70,11 @@ namespace impactx::transformation
             py = py * m_pzd;
             pz = pz * m_pzd;
 
+            // the difference to the squared reference energy: calculated without subtracting two
+            // nearly equal numbers, which would remove small pz in single precision
+            amrex::ParticleReal const pt2_diff =
+                pz * (2.0_prt * m_pzd + pz) + powi<2>(px) + powi<2>(py);
+
             // compute value of particle pt = -gamma
             amrex::ParticleReal const arg = 1.0_prt + powi<2>(m_pzd + pz) + powi<2>(px) + powi<2>(py);
             AMREX_ASSERT_WITH_MESSAGE(arg > 0.0_prt, "invalid pt arg (<=0)");
@@ -83,7 +88,7 @@ namespace impactx::transformation
             auto & t = z;    // We store t in the same memory slot as z.
             t = ptf * z / (m_pzd + pz);
             auto & pt = pz;  // We store pt in the same memory slot as pz.
-            pt = ptf - ptdf;
+            pt = pt2_diff / (ptf + ptdf);
 
             // transform momenta to static units (eg, so that momenta are
             // normalized by pzd):

@@ -228,3 +228,47 @@ def test_names_follow_coord_system():
     monitor.finalize()
 
     sim.finalize()
+
+
+def test_small_momenta_at_low_energy():
+    """
+    The transformations keep small deviations from the reference momentum
+    of a beam at low energy, as they are added by space charge kicks.
+    """
+    sim = ImpactX()
+    sim.space_charge = False
+    sim.verbose = 0
+    sim.init_grids()
+
+    # 2.5 MeV H- beam of a linac
+    beam = sim.beam
+    ref = beam.ref
+    ref.set_charge_qe(-1.0).set_mass_MeV(939.294).set_kin_energy_MeV(2.5)
+    beta = ref.beta
+
+    pt = np.linspace(-1.0e-7, 1.0e-7, 101)
+    zero = np.zeros_like(pt)
+    beam.add_n_particles(
+        zero, zero, zero, zero, zero, pt, ref.qm_ratio_SI, bunch_charge=1.0e-12
+    )
+    rtol = 1.0e-5 if Config.precision == "SINGLE" else 1.0e-8
+
+    def momentum(name):
+        df = beam.to_df(local=True).reset_index(drop=True).sort_values("idcpu")
+        return df[name].to_numpy()
+
+    # from (pz0 + pz)^2 = (gamma - pt)^2 - 1, relative to the reference momentum pz0;
+    # approximately, pz = -pt / beta
+    bg = ref.beta_gamma
+    ptd = pt * bg
+    pzd2 = ptd * (ptd - 2.0 * ref.gamma)
+    pz_expected = pzd2 / (np.sqrt(bg**2 + pzd2) + bg) / bg
+    coordinate_transformation(beam, direction=CoordSystem.t)
+    pz = momentum("momentum_z")
+    np.testing.assert_allclose(pz, pz_expected, rtol=0.0, atol=rtol * 1.0e-7 / beta)
+
+    coordinate_transformation(beam, direction=CoordSystem.s)
+    pt_s = momentum("momentum_t")
+    np.testing.assert_allclose(pt_s, pt, rtol=0.0, atol=rtol * 1.0e-7)
+
+    sim.finalize()

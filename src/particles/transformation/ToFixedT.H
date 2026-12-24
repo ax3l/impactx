@@ -78,6 +78,11 @@ namespace impactx::transformation
             py = py * pzdf;
             pt = pt * pzdf;
 
+            // the difference to the squared reference momentum: calculated without subtracting two
+            // nearly equal numbers, which would remove small pt in single precision
+            amrex::ParticleReal const pz2_diff =
+                pt * (2.0_prt * m_ptd + pt) - powi<2>(px) - powi<2>(py);
+
             // compute value of particle pz = beta*gamma
             amrex::ParticleReal const arg = -1.0_prt + powi<2>(m_ptd+pt) - powi<2>(px) - powi<2>(py);
             // AMREX_ASSERT_WITH_MESSAGE(arg > 0.0_prt, "invalid pz arg (<=0)");
@@ -91,7 +96,7 @@ namespace impactx::transformation
             auto & z = t;    // We store z in the same memory slot as t.
             z = pzf * t / (m_ptd + pt);
             auto & pz = pt;  // We store pz in the same memory slot as pt.
-            pz = pzf - pzdf;
+            pz = arg > 0.0_prt ? pz2_diff / (pzf + pzdf) : pzf - pzdf;
 
             // transform momenta to static units (eg, so that momenta are
             // normalized by pzdf):
