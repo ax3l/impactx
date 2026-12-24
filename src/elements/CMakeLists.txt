@@ -8,6 +8,7 @@ target_sources(lib
     ChrQuad.cpp
     ChrSoftQuad.cpp
     ChrUniformAcc.cpp
+    Collimator.cpp
     ConstF.cpp
     DipEdge.cpp
     Drift.cpp
@@ -16,6 +17,7 @@ target_sources(lib
     ExactMultipole.cpp
     ExactQuad.cpp
     ExactSbend.cpp
+    Foil.cpp
     Kicker.cpp
     LinearMap.cpp
     LongitudinalAperture.cpp

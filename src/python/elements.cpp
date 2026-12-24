@@ -10,6 +10,7 @@
 #include <elements/helper/Copy.H>
 #include <elements/helper/Accessors.H>
 #include <particles/CovarianceMatrix.H>
+#include <particles/material/Material.H>
 
 #include <AMReX_Enum.H>
 #include <AMReX_REAL.H>
@@ -1122,6 +1123,118 @@ void init_elements(py::module& m)
     register_reverse(py_ChrAcc);
     register_copy(py_ChrAcc);
 
+    py::class_<Collimator, elements::mixin::Named, elements::mixin::Thick, elements::mixin::Alignment, py::smart_holder> py_Collimator(me, "Collimator");
+    py_Collimator
+        .def("__repr__",
+             [](Collimator const & col) {
+                 return element_name(
+                     col,
+                     std::make_pair("material", amrex::getEnumNameString(col.m_material)),
+                     std::make_pair("shape", amrex::getEnumNameString(col.m_shape)),
+                     std::make_pair("action", amrex::getEnumNameString(col.m_action))
+                 );
+             }
+        )
+        .def("to_dict",
+             [](Collimator const & col) {
+                 return element_dict(
+                     col,
+                     std::make_pair("material", amrex::getEnumNameString(col.m_material)),
+                     std::make_pair("aperture_x", col.m_aperture_x),
+                     std::make_pair("aperture_y", col.m_aperture_y),
+                     std::make_pair("shape", amrex::getEnumNameString(col.m_shape)),
+                     std::make_pair("action", amrex::getEnumNameString(col.m_action)),
+                     std::make_pair("density", col.m_density)
+                 );
+             }
+        )
+        .def(py::init([](
+                 amrex::ParticleReal ds,
+                 std::string const & material,
+                 amrex::ParticleReal aperture_x,
+                 amrex::ParticleReal aperture_y,
+                 std::string const & shape,
+                 std::string const & action,
+                 amrex::ParticleReal density,
+                 amrex::ParticleReal dx,
+                 amrex::ParticleReal dy,
+                 amrex::ParticleReal rotation_degree,
+                 int nslice,
+                 std::optional<std::string> name
+             )
+             {
+                 return new Collimator(
+                     ds,
+                     amrex::getEnum<Collimator::Material>(material),
+                     aperture_x, aperture_y,
+                     amrex::getEnum<Collimator::Shape>(shape),
+                     amrex::getEnum<Collimator::Action>(action),
+                     density, dx, dy, rotation_degree, nslice, name);
+             }),
+             py::kw_only(),
+             py::arg("ds"),
+             py::arg("material"),
+             py::arg("aperture_x") = Collimator::DEFAULT_aperture,
+             py::arg("aperture_y") = Collimator::DEFAULT_aperture,
+             py::arg("shape") = amrex::getEnumNameString(Collimator::DEFAULT_shape),
+             py::arg("action") = amrex::getEnumNameString(Collimator::DEFAULT_action),
+             py::arg("density") = Collimator::DEFAULT_density,
+             py::arg("dx") = Collimator::DEFAULT_dx,
+             py::arg("dy") = Collimator::DEFAULT_dy,
+             py::arg("rotation") = Collimator::DEFAULT_rotation_degree,
+             py::arg("nslice") = Collimator::DEFAULT_nslice,
+             py::arg("name") = py::none(),
+             "A collimator of finite length, in which protons scatter and lose energy."
+        )
+        .def_property("material",
+            [](Collimator & col) { return amrex::getEnumNameString(col.m_material); },
+            [](Collimator & col, std::string const & material) {
+                col.m_material = amrex::getEnum<Collimator::Material>(material);
+            },
+            "material (black, carbon, aluminum, iron, copper, tantalum, tungsten, platinum, lead)"
+        )
+        .def_property("aperture_x",
+            [](Collimator & col) { return col.m_aperture_x; },
+            [](Collimator & col, amrex::ParticleReal aperture_x) { col.m_aperture_x = aperture_x; },
+            "horizontal half-aperture in m; zero or less removes the horizontal boundary"
+        )
+        .def_property("aperture_y",
+            [](Collimator & col) { return col.m_aperture_y; },
+            [](Collimator & col, amrex::ParticleReal aperture_y) { col.m_aperture_y = aperture_y; },
+            "vertical half-aperture in m; zero or less removes the vertical boundary"
+        )
+        .def_property("shape",
+            [](Collimator & col) { return amrex::getEnumNameString(col.m_shape); },
+            [](Collimator & col, std::string const & shape) {
+                col.m_shape = amrex::getEnum<Collimator::Shape>(shape);
+            },
+            "shape of the boundary (rectangular, elliptical)"
+        )
+        .def_property("action",
+            [](Collimator & col) { return amrex::getEnumNameString(col.m_action); },
+            [](Collimator & col, std::string const & action) {
+                col.m_action = amrex::getEnum<Collimator::Action>(action);
+            },
+            "opening in the material (transmit) or material inside of the boundary (absorb)"
+        )
+        .def_property("density",
+            [](Collimator & col) { return col.m_density; },
+            [](Collimator & col, amrex::ParticleReal density) { col.set_density(density); },
+            "density of the material in kg/m^3; zero for the default of the material"
+        )
+        .def_static("default_density",
+            [](std::string const & material) {
+                return particles::material::get_properties(
+                    amrex::getEnum<Collimator::Material>(material)).density;
+            },
+            py::arg("material"),
+            "Default density of a material in kg/m^3"
+        )
+    ;
+    register_push(py_Collimator);
+    register_reverse(py_Collimator);
+    register_copy(py_Collimator);
+
     py::class_<ConstF, elements::mixin::Named, elements::mixin::Thick, elements::mixin::Alignment, elements::mixin::PipeAperture, py::smart_holder> py_ConstF(me, "ConstF");
     py_ConstF
         .def("__repr__",
@@ -1900,6 +2013,94 @@ void init_elements(py::module& m)
     register_push(py_ExactSbend);
     register_reverse(py_ExactSbend);
     register_copy(py_ExactSbend);
+
+    py::class_<Foil, elements::mixin::Named, elements::mixin::Thin, elements::mixin::Alignment, py::smart_holder> py_Foil(me, "Foil");
+    py_Foil
+        .def("__repr__",
+             [](Foil const & foil) {
+                 return element_name(
+                     foil,
+                     std::make_pair("material", amrex::getEnumNameString(foil.m_material)),
+                     std::make_pair("areal_density", foil.m_areal_density)
+                 );
+             }
+        )
+        .def("to_dict",
+             [](Foil const & foil) {
+                 return element_dict(
+                     foil,
+                     std::make_pair("areal_density", foil.m_areal_density),
+                     std::make_pair("material", amrex::getEnumNameString(foil.m_material)),
+                     std::make_pair("half_size_x", foil.m_half_size_x),
+                     std::make_pair("half_size_y", foil.m_half_size_y)
+                 );
+             }
+        )
+        .def(py::init([](
+                 amrex::ParticleReal areal_density,
+                 std::string const & material,
+                 amrex::ParticleReal half_size_x,
+                 amrex::ParticleReal half_size_y,
+                 amrex::ParticleReal dx,
+                 amrex::ParticleReal dy,
+                 amrex::ParticleReal rotation_degree,
+                 std::optional<std::string> name
+             )
+             {
+                 return new Foil(
+                     areal_density,
+                     amrex::getEnum<Foil::Material>(material),
+                     half_size_x, half_size_y, dx, dy, rotation_degree, name);
+             }),
+             py::kw_only(),
+             py::arg("areal_density"),
+             py::arg("material") = amrex::getEnumNameString(Foil::DEFAULT_material),
+             py::arg("half_size_x") = Foil::DEFAULT_half_size,
+             py::arg("half_size_y") = Foil::DEFAULT_half_size,
+             py::arg("dx") = Foil::DEFAULT_dx,
+             py::arg("dy") = Foil::DEFAULT_dy,
+             py::arg("rotation") = Foil::DEFAULT_rotation_degree,
+             py::arg("name") = py::none(),
+             "A thin foil, in which protons scatter and lose energy."
+        )
+        .def_property("areal_density",
+            [](Foil & foil) { return foil.m_areal_density; },
+            [](Foil & foil, amrex::ParticleReal areal_density) { foil.set_areal_density(areal_density); },
+            "mass per area in kg/m^2 (1 ug/cm^2 = 1e-5 kg/m^2)"
+        )
+        .def_property("material",
+            [](Foil & foil) { return amrex::getEnumNameString(foil.m_material); },
+            [](Foil & foil, std::string const & material) {
+                foil.m_material = amrex::getEnum<Foil::Material>(material);
+            },
+            "material (black, carbon, aluminum, iron, copper, tantalum, tungsten, platinum, lead)"
+        )
+        .def_property("half_size_x",
+            [](Foil & foil) { return foil.m_half_size_x; },
+            [](Foil & foil, amrex::ParticleReal half_size_x) { foil.m_half_size_x = half_size_x; },
+            "horizontal half-size in m; zero or less for an unlimited foil"
+        )
+        .def_property("half_size_y",
+            [](Foil & foil) { return foil.m_half_size_y; },
+            [](Foil & foil, amrex::ParticleReal half_size_y) { foil.m_half_size_y = half_size_y; },
+            "vertical half-size in m; zero or less for an unlimited foil"
+        )
+        .def("hits",
+            [](Foil const & foil, bool only_local) { return foil.hits(only_local); },
+            py::arg("only_local") = false,
+            "Number of real particles that hit the foil since the last reset.\n\n"
+            "A particle that hits the foil several times, e.g., in several turns, counts\n"
+            "several times.\n\n"
+            ":param only_local: count only the particles of this MPI rank. Otherwise, this is\n"
+            "    a collective operation."
+        )
+        .def("reset_hits", &Foil::reset_hits,
+            "Set the number of hits to zero."
+        )
+    ;
+    register_push(py_Foil);
+    register_reverse(py_Foil);
+    register_copy(py_Foil);
 
     py::class_<Kicker, elements::mixin::Named, elements::mixin::Thin, elements::mixin::Alignment, elements::mixin::PipeAperture, py::smart_holder> py_Kicker(me, "Kicker");
     py_Kicker

@@ -18,6 +18,7 @@
 #include "ChrQuad.H"
 #include "ChrSoftQuad.H"
 #include "ChrUniformAcc.H"
+#include "Collimator.H"
 #include "ConstF.H"
 #include "DipEdge.H"
 #include "Drift.H"
@@ -27,6 +28,7 @@
 #include "ExactMultipole.H"
 #include "ExactQuad.H"
 #include "ExactSbend.H"
+#include "Foil.H"
 #include "Kicker.H"
 #include "LinearMap.H"
 #include "LongitudinalAperture.H"
@@ -67,6 +69,7 @@ namespace impactx::elements
         ChrPlasmaLens,
         ChrQuad,
         ChrSoftQuadrupole,
+        Collimator,
         ConstF,
         diagnostics::BeamMonitor,
         DipEdge,
@@ -76,6 +79,7 @@ namespace impactx::elements
         ExactMultipole,
         ExactQuad,
         ExactSbend,
+        Foil,
         Kicker,
         LinearMap,
         LongitudinalAperture,

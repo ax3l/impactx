@@ -318,6 +318,39 @@ namespace detail
             pp_element.queryAddWithParser("mapsteps", mapsteps);
 
             m_lattice.emplace_back( OnAxisFieldMap(ds, ez, escale, freq, phase, bz, bscale, gradient, gscale, a["dx"], a["dy"], a["rotation_degree"], b["aperture_x"], b["aperture_y"], mapsteps, nslice, element_name) );
+        } else if (element_type == "foil")
+        {
+            auto a = detail::query_alignment<Foil>(pp_element);
+
+            amrex::ParticleReal areal_density;
+            std::string material = amrex::getEnumNameString(Foil::DEFAULT_material);
+            amrex::ParticleReal half_size_x = Foil::DEFAULT_half_size;
+            amrex::ParticleReal half_size_y = Foil::DEFAULT_half_size;
+            pp_element.getWithParser("areal_density", areal_density);
+            pp_element.queryAdd("material", material);
+            pp_element.queryAddWithParser("half_size_x", half_size_x);
+            pp_element.queryAddWithParser("half_size_y", half_size_y);
+
+            m_lattice.emplace_back( Foil(areal_density, amrex::getEnum<Foil::Material>(material), half_size_x, half_size_y, a["dx"], a["dy"], a["rotation_degree"], element_name) );
+        } else if (element_type == "collimator")
+        {
+            auto const [ds, nslice] = detail::query_ds(pp_element, nslice_default);
+            auto a = detail::query_alignment<Collimator>(pp_element);
+
+            std::string material;
+            amrex::ParticleReal aperture_x = Collimator::DEFAULT_aperture;
+            amrex::ParticleReal aperture_y = Collimator::DEFAULT_aperture;
+            std::string shape = amrex::getEnumNameString(Collimator::DEFAULT_shape);
+            std::string action = amrex::getEnumNameString(Collimator::DEFAULT_action);
+            amrex::ParticleReal density = Collimator::DEFAULT_density;
+            pp_element.get("material", material);
+            pp_element.queryAddWithParser("aperture_x", aperture_x);
+            pp_element.queryAddWithParser("aperture_y", aperture_y);
+            pp_element.queryAdd("shape", shape);
+            pp_element.queryAdd("action", action);
+            pp_element.queryAddWithParser("density", density);
+
+            m_lattice.emplace_back( Collimator(ds, amrex::getEnum<Collimator::Material>(material), aperture_x, aperture_y, amrex::getEnum<Collimator::Shape>(shape), amrex::getEnum<Collimator::Action>(action), density, a["dx"], a["dy"], a["rotation_degree"], nslice, element_name) );
         } else if (element_type == "longitudinal_aperture")
         {
             amrex::ParticleReal aperture_t = LongitudinalAperture::DEFAULT_aperture;

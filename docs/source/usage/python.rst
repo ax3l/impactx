@@ -2955,6 +2955,69 @@ The aperture is disabled entirely only if both planes are zero or less, which is
 
       aperture type (transmit, absorb)
 
+.. py:class:: impactx.elements.Collimator(*, ds, material, aperture_x=0, aperture_y=0, shape="rectangular", action="transmit", density=0, dx=0, dy=0, rotation=0, nslice=1, name=None)
+
+   A collimator or a vacuum window of finite length, in which protons scatter and lose energy.
+   See :ref:`Protons in Material <theory-protons-in-material>` for the model.
+
+   The space without material is an exact drift.
+   The reference particle and the beam envelope do not see the material.
+
+   For example:
+
+   .. code-block:: python
+
+      # a copper collimator with a round opening
+      elements.Collimator(ds=0.5, material="copper", aperture_x=0.03, aperture_y=0.03, shape="elliptical")
+
+      # a tungsten jaw that covers x > 20 mm
+      elements.Collimator(ds=5e-3, material="tungsten", aperture_x=0.05, dx=0.07, action="absorb")
+
+      # a vacuum window
+      elements.Collimator(ds=5e-3, material="carbon", action="absorb")
+
+   :param ds: Segment length in m.
+   :param material: ``"carbon"``, ``"aluminum"``, ``"iron"``, ``"copper"``, ``"tantalum"``, ``"tungsten"``, ``"platinum"``, ``"lead"`` for protons and negative hydrogen ions, or ``"black"`` for all particles. Particles that touch ``"black"`` material are lost.
+   :param aperture_x: horizontal half-aperture in m; zero or less removes the horizontal boundary
+   :param aperture_y: vertical half-aperture in m; zero or less removes the vertical boundary
+   :param shape: shape of the boundary: ``"rectangular"`` (default) or ``"elliptical"``
+   :param action: ``"transmit"`` (default) for an opening in the material, or ``"absorb"`` for material inside of the boundary; the material fills the whole plane if there is no boundary
+   :param density: density of the material in kg/m^3, or zero for the default of the material
+   :param dx: horizontal translation error in m
+   :param dy: vertical translation error in m
+   :param rotation: rotation error in the transverse plane [degrees]
+   :param nslice: number of slices used for the application of space charge
+   :param name: an optional name for the element
+
+   .. py:staticmethod:: default_density(material)
+
+      Default density of a material in kg/m^3.
+
+.. py:class:: impactx.elements.Foil(*, areal_density, material="carbon", half_size_x=0, half_size_y=0, dx=0, dy=0, rotation=0, name=None)
+
+   A thin foil, in which protons scatter and lose energy, e.g., to strip the electrons of injected negative hydrogen ions, see :ref:`usage-python-injection`.
+   See :ref:`Protons in Material <theory-protons-in-material>` for the model.
+
+   :param areal_density: mass per area in kg/m^2, 1 µg/cm² is 1e-5 kg/m^2
+   :param material: material of the foil, see :py:class:`~impactx.elements.Collimator`
+   :param half_size_x: horizontal half-size in m; zero or less for an unlimited foil
+   :param half_size_y: vertical half-size in m; zero or less for an unlimited foil
+   :param dx: horizontal position of the center in m
+   :param dy: vertical position of the center in m
+   :param rotation: rotation in the transverse plane [degrees]
+   :param name: an optional name for the element
+
+   .. py:method:: hits(only_local=False)
+
+      Number of real particles that hit the foil since the last reset.
+      A particle that hits the foil several times, e.g., in several turns, counts several times.
+
+      :param only_local: count only the particles of this MPI rank. Otherwise, this is a collective operation.
+
+   .. py:method:: reset_hits()
+
+      Set the number of hits to zero.
+
 .. py:class:: impactx.elements.SoftQuadrupole(*, ds, gscale, cos_coefficients=None, sin_coefficients=None, z=None, gradient_on_axis=None, ncoef=None, dx=0, dy=0, rotation=0, aperture_x=0, aperture_y=0, mapsteps=10, nslice=1, name=None)
 
    A soft-edge quadrupole.  See :ref:`Models of Soft-Edge Elements <theory-softedge-elements>`.
@@ -3233,6 +3296,7 @@ See the :ref:`SNS <examples-sns-linac>` and :ref:`ESS <examples-ess-linac>` exam
    * ``"gap"``: ``cavity`` (name); ``voltage`` [V]; ``effective_voltage`` [V], including the transit time factor; ``ttf_T``, ``ttf_S``; ``mode``; ``field_file``
    * ``"hcorrector"``, ``"vcorrector"``: ``field`` [T], ``effective_length`` [m]
    * ``"kicker"``: ``field_x``, ``field_y`` [T]
+   * ``"window"``: ``material``, see :py:class:`impactx.elements.Collimator`; ``density_factor``, relative to the default density of the material
    * ``"marker"``: ``type``
 
    Magnets and gaps can also have ``aperture_x``, ``aperture_y`` (half-apertures in m) and ``aperture_shape``, and the alignment errors ``dx``, ``dy`` [m] and ``rotation`` [degrees].

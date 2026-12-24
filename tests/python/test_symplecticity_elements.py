@@ -24,6 +24,9 @@ from impactx import Config, ImpactX, Map6x6, RefPart, elements
 nslice = 1
 mapsteps = 4
 
+# Aperture-style elements do not change the phase space of the particles that they keep, and the
+# scattering in Collimator and Foil is random: no test here.
+
 # no apertures: the particles are far off axis
 ALIGNMENT_KWARGS = dict(dx=1.0e-3, dy=-2.0e-3, rotation=0.5)
 

@@ -249,6 +249,23 @@ def all_elements():
     )
 
     lattice.append(
+        elements.Collimator(
+            ds=0.5,
+            material="copper",
+            aperture_x=0.02,
+            aperture_y=0.03,
+            shape="elliptical",
+            action="absorb",
+            density=8000.0,
+            dx=0.001,
+            dy=0.002,
+            rotation=0.05,
+            nslice=2,
+            name="test_collimator",
+        )
+    )
+
+    lattice.append(
         elements.ConstF(
             ds=0.5,
             kx=1.0,
@@ -370,6 +387,19 @@ def all_elements():
             aperture_y=0.04,
             nslice=2,
             name="test_exactsbend",
+        )
+    )
+
+    lattice.append(
+        elements.Foil(
+            areal_density=0.004,
+            material="aluminum",
+            half_size_x=0.01,
+            half_size_y=0.02,
+            dx=0.001,
+            dy=0.002,
+            rotation=0.05,
+            name="test_foil",
         )
     )
 

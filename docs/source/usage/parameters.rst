@@ -668,6 +668,81 @@ This element is defined via ``<cfbend_exact_name>.type = cfbend_exact`` and requ
     Number of slices used for the application of space charge.
 
 
+``collimator``
+^^^^^^^^^^^^^^
+
+``collimator`` for a collimator or a vacuum window of finite length, in which protons scatter and lose energy,
+e.g. for an element ``<collimator_name>.type = collimator``.
+See :ref:`Protons in Material <theory-protons-in-material>` for the model.
+
+The space without material is an exact drift.
+The reference particle and the beam envelope do not see the material.
+
+This requires these additional parameters:
+
+.. pp:param:: <collimator_name>.ds
+    :type: ``float``
+    :unit: m
+
+    Length of the collimator.
+
+.. pp:param:: <collimator_name>.material
+    :type: ``string``
+
+    One of ``carbon``, ``aluminum``, ``iron``, ``copper``, ``tantalum``, ``tungsten``, ``platinum``, ``lead`` for protons and negative hydrogen ions, or ``black`` for all particles.
+    Particles that touch ``black`` material are lost.
+
+.. pp:param:: <collimator_name>.aperture_x/y
+    :link_aliases: <collimator_name>.aperture_x <collimator_name>.aperture_y
+    :type: ``float``
+    :unit: m
+    :default: ``0``
+
+    Horizontal / vertical half-aperture (elliptical or rectangular), see the :ref:`convention <running-cpp-parameters-aperture-convention>`.
+
+.. pp:param:: <collimator_name>.shape
+    :type: ``string``
+    :default: ``rectangular``
+
+    Shape of the aperture boundary: ``rectangular`` or ``elliptical``.
+
+.. pp:param:: <collimator_name>.action
+    :type: ``string``
+    :default: ``transmit``
+
+    ``transmit`` for an opening in the material, or ``absorb`` for material inside of the boundary.
+    With ``absorb`` and no boundary, the material fills the whole plane, e.g., for a vacuum window.
+    A single jaw is a boundary with ``absorb`` and an offset.
+
+.. pp:param:: <collimator_name>.density
+    :type: ``float``
+    :unit: kg/m^3
+    :default: ``0``
+
+    Density of the material, or zero for the default of the material.
+
+.. pp:param:: <collimator_name>.dx/dy
+    :link_aliases: <collimator_name>.dx <collimator_name>.dy
+    :type: ``float``
+    :unit: m
+    :default: ``0``
+
+    Horizontal / vertical translation error.
+
+.. pp:param:: <collimator_name>.rotation
+    :type: ``float``
+    :unit: degrees
+    :default: ``0``
+
+    Rotation error in the transverse plane.
+
+.. pp:param:: <collimator_name>.nslice
+    :type: ``integer``
+    :default: ``1``
+
+    Number of slices used for the application of space charge.
+
+
 ``constf``
 ^^^^^^^^^^
 
@@ -997,6 +1072,51 @@ This requires these additional parameters:
     :default: ``1``
 
     Number of slices used for the application of space charge.
+
+
+``foil``
+^^^^^^^^
+
+``foil`` for a thin foil, in which protons scatter and lose energy, e.g., to strip the electrons of injected negative hydrogen ions,
+e.g. for an element ``<foil_name>.type = foil``.
+See :ref:`Protons in Material <theory-protons-in-material>` for the model.
+
+This requires these additional parameters:
+
+.. pp:param:: <foil_name>.areal_density
+    :type: ``float``
+    :unit: kg/m^2
+
+    Mass per area of the foil, 1 µg/cm² is 1e-5 kg/m².
+
+.. pp:param:: <foil_name>.material
+    :type: ``string``
+    :default: ``carbon``
+
+    Material of the foil, as in the element ``collimator``.
+
+.. pp:param:: <foil_name>.half_size_x/y
+    :link_aliases: <foil_name>.half_size_x <foil_name>.half_size_y
+    :type: ``float``
+    :unit: m
+    :default: ``0``
+
+    Horizontal / vertical half-size of the foil. Zero or less for an unlimited foil.
+
+.. pp:param:: <foil_name>.dx/dy
+    :link_aliases: <foil_name>.dx <foil_name>.dy
+    :type: ``float``
+    :unit: m
+    :default: ``0``
+
+    Horizontal / vertical position of the center of the foil.
+
+.. pp:param:: <foil_name>.rotation
+    :type: ``float``
+    :unit: degrees
+    :default: ``0``
+
+    Rotation of the foil in the transverse plane.
 
 
 ``kicker``

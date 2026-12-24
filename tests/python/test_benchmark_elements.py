@@ -191,6 +191,21 @@ def test_ChrAcc(benchmark, sim):
     benchmark.pedantic(el.push, setup=partial(pc_setup, sim), rounds=rounds)
 
 
+def test_Collimator(benchmark, sim):
+    # the material model is for protons
+    sim.beam.ref.set_species("proton").set_kin_energy_MeV(1.0e3)
+    el = elements.Collimator(
+        name="collimator",
+        ds=0.01,
+        material="copper",
+        aperture_x=5.0e-5,
+        aperture_y=5.0e-5,
+        shape="elliptical",
+        nslice=nslice,
+    )
+    benchmark.pedantic(el.push, setup=partial(pc_setup, sim), rounds=rounds)
+
+
 # Spin is not affected by this element, no need to test variant
 def test_ConstF(benchmark, sim):
     el = elements.ConstF(name="constf1", ds=2.0, kx=1.0, ky=1.0, kt=1.0, nslice=nslice)
@@ -267,6 +282,13 @@ def test_ExactQuad(benchmark, sim):
 @pytest.mark.parametrize("sim", [True, False], indirect=True, ids=["spin", "nospin"])
 def test_ExactSbend(benchmark, sim):
     el = elements.ExactSbend(name="bend", ds=1.0, phi=10.0, B=0.0, nslice=nslice)
+    benchmark.pedantic(el.push, setup=partial(pc_setup, sim), rounds=rounds)
+
+
+def test_Foil(benchmark, sim):
+    # the material model is for protons
+    sim.beam.ref.set_species("proton").set_kin_energy_MeV(1.0e3)
+    el = elements.Foil(name="foil", areal_density=4.0e-3, material="carbon")
     benchmark.pedantic(el.push, setup=partial(pc_setup, sim), rounds=rounds)
 
 
