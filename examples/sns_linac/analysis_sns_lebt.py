@@ -117,7 +117,7 @@ size = np.abs(expected).max(axis=1)
 print("orbits: largest error in x, px, y, py, t and largest value")
 print(error)
 print(size)
-rtol = 1.0e-4
+rtol = 1.0e-4 if is_double else 1.0e-3
 assert np.all(error < rtol * size)
 
 # the linear map, from orbits close to the axis without the steering field

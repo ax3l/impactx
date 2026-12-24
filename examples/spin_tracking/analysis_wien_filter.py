@@ -130,7 +130,10 @@ w = (
     .reshape(shape)
 )
 np.testing.assert_allclose(w[[0, 1, 3, 4], 0], 0.0, atol=1.0e-11)
-np.testing.assert_allclose(w[6:, 0], [1.0, 0.0, 0.0], atol=1.0e-9)
+# the energy and the field in the file are rounded in single precision
+np.testing.assert_allclose(
+    w[6:, 0], [1.0, 0.0, 0.0], rtol=0.0, atol=1.0e-9 if is_double else 1.0e-6
+)
 
 expected = np.array(
     [w[0], w[3] / beta_gamma0, w[1], w[4] / beta_gamma0, w[2] - w[2, 0]]

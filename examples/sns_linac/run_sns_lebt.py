@@ -80,7 +80,6 @@ sim = ImpactX()
 
 # set numerical parameters and IO control
 sim.space_charge = False
-sim.slice_step_diagnostics = True
 
 # domain decomposition & space charge mesh
 sim.init_grids()
@@ -114,8 +113,10 @@ settings = dict(
     aperture_x=lebt["half_width"],
     aperture_y=lebt["half_width"],
     int_order=4,
-    mapsteps=6,
-    nslice=12,
+    # Slices are only needed for space charge. In single precision, the energy of the reference
+    # particle is rounded to 0.1 keV after each of them.
+    mapsteps=72,
+    nslice=1,
 )
 lenses = elements.FieldMap3D(**lens_field(lebt["steering_kV_m"]), **settings)
 
