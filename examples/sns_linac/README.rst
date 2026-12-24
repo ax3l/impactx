@@ -71,3 +71,36 @@ We run the following script to analyze correctness:
    .. literalinclude:: analysis_sns_virtual_accelerator.py
       :language: python3
       :caption: You can copy this file from ``examples/sns_linac/analysis_sns_virtual_accelerator.py``.
+
+
+.. _examples-sns-vacuum-window:
+
+SNS Linac: Vacuum Window
+========================
+
+A beam of H\ :sup:`-` ions with an energy of 39.8 MeV, as behind the third tank of the drift tube linac, passes a vacuum window of 5 mm carbon.
+The ions lose half of their energy and scatter in the window, see :py:class:`impactx.elements.Collimator` and the :ref:`theory of protons in material <theory-protons-in-material>`.
+
+In this test, the energy loss must agree with the Bethe equation, the distribution of the scattering angles must agree with the Molière theory and the nuclear elastic scattering for protons that slow down continuously, and the losses must agree with the inelastic nuclear cross section.
+
+Run
+---
+
+This example can be run as a **Python** script: ``python3 run_sns_vacuum_window.py``.
+For `MPI-parallel <https://www.mpi-forum.org>`__ runs, prefix this line with ``mpiexec -n 4 ...`` or ``srun -n 4 ...``, depending on the system.
+
+.. literalinclude:: run_sns_vacuum_window.py
+   :language: python3
+   :caption: You can copy this file from ``examples/sns_linac/run_sns_vacuum_window.py``.
+
+
+Analyze
+-------
+
+We run the following script to analyze correctness:
+
+.. dropdown:: Script ``analysis_sns_vacuum_window.py``
+
+   .. literalinclude:: analysis_sns_vacuum_window.py
+      :language: python3
+      :caption: You can copy this file from ``examples/sns_linac/analysis_sns_vacuum_window.py``.

@@ -2339,6 +2339,14 @@ add_impactx_test(sns-virtual-accelerator.MPI.py
     OFF  # no plot script yet
 )
 
+# SNS Linac: Vacuum Window ###########
+add_impactx_test(sns-vacuum-window.py
+    examples/sns_linac/run_sns_vacuum_window.py
+    OFF  # ImpactX MPI-parallel
+    examples/sns_linac/analysis_sns_vacuum_window.py
+    OFF  # no plot script yet
+)
+
 # SNS Accumulator Ring: Optics and Space Charge Tune Shift ###########
 if(ImpactX_FFT)
     file(COPY ${ImpactX_SOURCE_DIR}/examples/sns_ring/sns_ring.madx
@@ -2350,6 +2358,26 @@ if(ImpactX_FFT)
         OFF  # no plot script yet
     )
 endif()
+
+# SNS Accumulator Ring: Charge-Exchange Injection With Painting ###########
+file(COPY ${ImpactX_SOURCE_DIR}/examples/sns_ring/sns_ring.madx
+     DESTINATION ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/sns-ring-injection.MPI.py)
+add_impactx_test(sns-ring-injection.MPI.py
+    examples/sns_ring/run_sns_injection.py
+    ON   # ImpactX MPI-parallel
+    examples/sns_ring/analysis_sns_injection.py
+    OFF  # no plot script yet
+)
+
+# SNS Accumulator Ring: Two-Stage Collimation ###########
+file(COPY ${ImpactX_SOURCE_DIR}/examples/sns_ring/sns_ring.madx
+     DESTINATION ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/sns-ring-collimation.py)
+add_impactx_test(sns-ring-collimation.py
+    examples/sns_ring/run_sns_collimation.py
+    OFF  # ImpactX MPI-parallel
+    examples/sns_ring/analysis_sns_collimation.py
+    OFF  # no plot script yet
+)
 
 # ESS Linac: MEBT and DTL with 3D Space Charge ###########
 if(ImpactX_FFT)
