@@ -13,6 +13,8 @@ import numpy as np
 import openpmd_api as io
 from scipy.special import erf
 
+from impactx import Config
+
 with open("chicane.json") as f:
     results = json.load(f)
 
@@ -33,7 +35,8 @@ print(np.array2string(R1 - R0, precision=5, suppress_small=True))
 
 # the linear map from the field map is symplectic
 J = np.kron(np.eye(3), np.array([[0.0, 1.0], [-1.0, 0.0]]))
-np.testing.assert_allclose(R1.T @ J @ R1, J, rtol=0.0, atol=1.0e-10)
+atol = 1.0e-10 if Config.precision == "DOUBLE" else 1.0e-6  # rounding errors
+np.testing.assert_allclose(R1.T @ J @ R1, J, rtol=0.0, atol=atol)
 
 # The orbit bump is close to the edge of the poles: the gradient dBy/dx on the orbit is a
 # quadrupole error, which magnets with hard edges do not have.

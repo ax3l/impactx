@@ -14,6 +14,8 @@ import numpy as np
 import pandas as pd
 from scipy.integrate import solve_ivp
 
+from impactx import Config
+
 with open("spoke.json") as f:
     run = json.load(f)
 
@@ -48,6 +50,10 @@ def equation_of_motion(z, u, phase):
     return [1.0 / beta, ez * math.cos(psi), *(p / beta_gamma), *(force / beta)]
 
 
+# the energy is stored as gamma: rounding errors of the difference of two energies
+eps = np.finfo(np.float64 if Config.precision == "DOUBLE" else np.float32).eps
+energy_atol = 2.0 * float(eps) * mass
+
 print("cavity: energy gain in MeV, and focusing in x and y in 1/m")
 for i, cav in enumerate(run["cavities"]):
     gamma = 1.0 + cav["energy_in"] / mass
@@ -78,7 +84,12 @@ for i, cav in enumerate(run["cavities"]):
         f"{R[1, 0]:.5f} {R[3, 2]:.5f} "
         f"(expected: {expected[1, 0]:.5f} {expected[3, 2]:.5f})"
     )
-    assert math.isclose(cav["energy_out"] - cav["energy_in"], gain, rel_tol=2.0e-5)
+    assert math.isclose(
+        cav["energy_out"] - cav["energy_in"],
+        gain,
+        rel_tol=2.0e-5,
+        abs_tol=energy_atol,
+    )
     np.testing.assert_allclose(R[:4, :4], expected, rtol=0.0, atol=3.0e-5)
 
     # the synchronous phase is relative to the phase of the maximum energy gain
@@ -102,7 +113,9 @@ first, last = beam.iloc[0], beam.iloc[-1]
 energy = (ref.iloc[-1]["gamma"] - 1.0) * mass
 print(f"energy after {last['s']:.2f} m: {energy:.4f} MeV")
 # with space charge, the slices of the elements are tracked in two halves with smaller steps
-assert math.isclose(energy, run["cavities"][-1]["energy_out"], rel_tol=1.0e-6)
+# in single precision, gamma is rounded in each of them
+rtol = 1.0e-6 if Config.precision == "DOUBLE" else 1.0e-5
+assert math.isclose(energy, run["cavities"][-1]["energy_out"], rel_tol=rtol)
 assert math.isclose(last["charge_C"], first["charge_C"], rel_tol=1.0e-12)
 assert abs(last["mean_pt"]) < 2.0e-5
 
