@@ -292,6 +292,30 @@ def test_ExactSbend(benchmark, sim):
     benchmark.pedantic(el.push, setup=partial(pc_setup, sim), rounds=rounds)
 
 
+@pytest.mark.parametrize("fields", ["static", "rf"])
+def test_FieldMap3D(benchmark, sim, fields):
+    x = np.linspace(-0.01, 0.01, 21)
+    z = np.linspace(-1.0, 1.0, 101)
+    X, Y, Z = np.meshgrid(x, x, z, indexing="ij")
+    profile = np.exp(-8.0 * Z**2)
+    if fields == "static":
+        kwargs = dict(bx=Y / 0.01 * profile, by=X / 0.01 * profile, bscale=0.02)
+    else:
+        kwargs = dict(ez=profile, escale=62.0, freq=1.3e9, phase=85.5)
+    el = elements.FieldMap3D(
+        name="map1",
+        ds=1.31879807,
+        xmin=-0.01,
+        xmax=0.01,
+        ymin=-0.01,
+        ymax=0.01,
+        mapsteps=mapsteps,
+        nslice=nslice,
+        **kwargs,
+    )
+    benchmark.pedantic(el.push, setup=partial(pc_setup, sim), rounds=rounds)
+
+
 def test_Foil(benchmark, sim):
     # the material model is for protons
     sim.beam.ref.set_species("proton").set_kin_energy_MeV(1.0e3)

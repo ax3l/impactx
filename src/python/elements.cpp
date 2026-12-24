@@ -16,6 +16,7 @@
 #include <AMReX_REAL.H>
 
 #include <map>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <array>
@@ -414,8 +415,87 @@ namespace
         Map6x6,
         Vector3,
         Map3x6,
+        py::array_t<amrex::ParticleReal>,
         py::none
     >;
+
+    /** Samples of a field component on a 3D grid, as a numpy array or nested lists */
+    using FieldArray = py::array_t<
+        amrex::ParticleReal,
+        py::array::c_style | py::array::forcecast
+    >;
+
+    /** Create a 3D field map from arrays
+     *
+     * @param extent first and last position in x and in y: (xmin, xmax, ymin, ymax)
+     * @param components arrays of the shape (nx, ny, nz): Bx, By, Bz, Ex, Ey, Ez
+     * @return the field map
+     */
+    std::shared_ptr<elements::FieldMap const>
+    make_field_map (
+        std::array<amrex::ParticleReal, 4> const & extent,
+        std::array<std::optional<FieldArray>, 6> const & components
+    )
+    {
+        std::array<int, 3> shape = {0, 0, 0};
+        std::array<elements::FieldMap::Samples, 2> samples;
+        bool found = false;
+        for (std::size_t i = 0; i < components.size(); ++i)
+        {
+            if (!components[i].has_value()) { continue; }
+            FieldArray const & component = *components[i];
+            if (component.ndim() != 3) {
+                throw std::invalid_argument(
+                    "FieldMap3D: the field components must have three dimensions: x, y, z!");
+            }
+            std::array<int, 3> const component_shape = {
+                static_cast<int>(component.shape(0)),
+                static_cast<int>(component.shape(1)),
+                static_cast<int>(component.shape(2))
+            };
+            if (found && component_shape != shape) {
+                throw std::invalid_argument(
+                    "FieldMap3D: all field components must have the same shape!");
+            }
+            shape = component_shape;
+            found = true;
+            samples[i / 3][i % 3].assign(component.data(), component.data() + component.size());
+        }
+        if (!found) {
+            throw std::invalid_argument("FieldMap3D: needs at least one field component!");
+        }
+        return std::make_shared<elements::FieldMap const>(
+            shape, extent, std::move(samples[0]), std::move(samples[1]));
+    }
+
+    /** Copy a component of a 3D field map to a numpy array of the shape (nx, ny, nz)
+     *
+     * @param map the field map
+     * @param samples the component, which can be empty
+     * @return an array, or None for a component that is zero everywhere
+     */
+    ElementPropertyTypes
+    field_array (elements::FieldMap const & map, std::vector<amrex::ParticleReal> const & samples)
+    {
+        if (samples.empty()) { return py::none(); }
+        auto const [nx, ny, nz] = map.shape();
+        return py::array_t<amrex::ParticleReal>(
+            std::vector<py::ssize_t>{nx, ny, nz}, samples.data());
+    }
+
+    /** Add the components of a 3D field map to a dictionary: bx, by, bz, ex, ey, ez */
+    void
+    insert_field_arrays (
+        elements::FieldMap const & map,
+        std::map<std::string, ElementPropertyTypes> & dict
+    )
+    {
+        for (std::size_t i = 0; i < 3; ++i) {
+            std::string const axis(1, "xyz"[i]);
+            dict["b" + axis] = field_array(map, map.b()[i]);
+            dict["e" + axis] = field_array(map, map.e()[i]);
+        }
+    }
 
     /** Create a map (for a Python dictionary) of properties of an element
      *
@@ -2109,6 +2189,228 @@ void init_elements(py::module& m)
     register_push(py_ExactSbend);
     register_reverse(py_ExactSbend);
     register_copy(py_ExactSbend);
+
+    py::class_<FieldMap3D, elements::mixin::Named, elements::mixin::Thick, elements::mixin::Alignment, elements::mixin::PipeAperture, py::smart_holder> py_FieldMap3D(me, "FieldMap3D");
+    py_FieldMap3D
+        .def("__repr__",
+             [](FieldMap3D const & map) {
+                 return element_name(
+                     map,
+                     std::make_pair("bscale", map.m_bscale),
+                     std::make_pair("escale", map.m_escale),
+                     std::make_pair("freq", map.m_freq),
+                     std::make_pair("phase", map.m_phase)
+                 );
+             }
+        )
+        .def("to_dict",
+            [](FieldMap3D const & map) {
+                FieldMap const & field = map.field();
+                auto ret = element_dict(
+                    map,
+                    std::make_pair("xmin", field.extent()[0]),
+                    std::make_pair("xmax", field.extent()[1]),
+                    std::make_pair("ymin", field.extent()[2]),
+                    std::make_pair("ymax", field.extent()[3]),
+                    std::make_pair("bscale", map.m_bscale),
+                    std::make_pair("escale", map.m_escale),
+                    std::make_pair("freq", map.m_freq),
+                    std::make_pair("phase", map.m_phase),
+                    std::make_pair("follow_orbit", map.m_follow_orbit),
+                    std::make_pair("x_in", map.m_x_in),
+                    std::make_pair("phi_in", map.m_phi_in),
+                    std::make_pair("int_order", map.m_int_order),
+                    std::make_pair("mapsteps", map.m_mapsteps)
+                );
+                insert_field_arrays(field, ret);
+                return ret;
+            }
+        )
+        .def(py::init([](
+                amrex::ParticleReal ds,
+                amrex::ParticleReal xmin,
+                amrex::ParticleReal xmax,
+                amrex::ParticleReal ymin,
+                amrex::ParticleReal ymax,
+                std::optional<FieldArray> bx,
+                std::optional<FieldArray> by,
+                std::optional<FieldArray> bz,
+                amrex::ParticleReal bscale,
+                std::optional<FieldArray> ex,
+                std::optional<FieldArray> ey,
+                std::optional<FieldArray> ez,
+                amrex::ParticleReal escale,
+                amrex::ParticleReal freq,
+                amrex::ParticleReal phase,
+                bool follow_orbit,
+                amrex::ParticleReal x_in,
+                amrex::ParticleReal phi_in,
+                amrex::ParticleReal dx,
+                amrex::ParticleReal dy,
+                amrex::ParticleReal rotation,
+                amrex::ParticleReal aperture_x,
+                amrex::ParticleReal aperture_y,
+                int int_order,
+                int mapsteps,
+                int nslice,
+                std::optional<std::string> name
+             )
+             {
+                 return new FieldMap3D(
+                     ds,
+                     make_field_map({xmin, xmax, ymin, ymax}, {bx, by, bz, ex, ey, ez}),
+                     bscale, escale, freq, phase, follow_orbit, x_in, phi_in, dx, dy, rotation,
+                     aperture_x, aperture_y, int_order, mapsteps, nslice, name
+                 );
+             }),
+             py::kw_only(),
+             py::arg("ds"),
+             py::arg("xmin"),
+             py::arg("xmax"),
+             py::arg("ymin"),
+             py::arg("ymax"),
+             py::arg("bx") = py::none(),
+             py::arg("by") = py::none(),
+             py::arg("bz") = py::none(),
+             py::arg("bscale") = FieldMap3D::DEFAULT_scale,
+             py::arg("ex") = py::none(),
+             py::arg("ey") = py::none(),
+             py::arg("ez") = py::none(),
+             py::arg("escale") = FieldMap3D::DEFAULT_scale,
+             py::arg("freq") = FieldMap3D::DEFAULT_freq,
+             py::arg("phase") = FieldMap3D::DEFAULT_phase,
+             py::arg("follow_orbit") = FieldMap3D::DEFAULT_follow_orbit,
+             py::arg("x_in") = FieldMap3D::DEFAULT_x_in,
+             py::arg("phi_in") = FieldMap3D::DEFAULT_phi_in,
+             py::arg("dx") = FieldMap3D::DEFAULT_dx,
+             py::arg("dy") = FieldMap3D::DEFAULT_dy,
+             py::arg("rotation") = FieldMap3D::DEFAULT_rotation_degree,
+             py::arg("aperture_x") = FieldMap3D::DEFAULT_aperture_x,
+             py::arg("aperture_y") = FieldMap3D::DEFAULT_aperture_y,
+             py::arg("int_order") = FieldMap3D::DEFAULT_int_order,
+             py::arg("mapsteps") = FieldMap3D::DEFAULT_mapsteps,
+             py::arg("nslice") = FieldMap3D::DEFAULT_nslice,
+             py::arg("name") = py::none(),
+             "Symplectic tracking in a static magnetic field and an RF field on a 3D grid."
+        )
+        .def_property_readonly("xmin",
+            [](FieldMap3D const & map) { return map.field().extent()[0]; },
+            "position of the first sample in x in m"
+        )
+        .def_property_readonly("xmax",
+            [](FieldMap3D const & map) { return map.field().extent()[1]; },
+            "position of the last sample in x in m"
+        )
+        .def_property_readonly("ymin",
+            [](FieldMap3D const & map) { return map.field().extent()[2]; },
+            "position of the first sample in y in m"
+        )
+        .def_property_readonly("ymax",
+            [](FieldMap3D const & map) { return map.field().extent()[3]; },
+            "position of the last sample in y in m"
+        )
+        .def_property_readonly("bx",
+            [](FieldMap3D const & map) { return field_array(map.field(), map.field().b()[0]); },
+            "samples of the x component of the static magnetic field, or None"
+        )
+        .def_property_readonly("by",
+            [](FieldMap3D const & map) { return field_array(map.field(), map.field().b()[1]); },
+            "samples of the y component of the static magnetic field, or None"
+        )
+        .def_property_readonly("bz",
+            [](FieldMap3D const & map) { return field_array(map.field(), map.field().b()[2]); },
+            "samples of the z component of the static magnetic field, or None"
+        )
+        .def_property_readonly("ex",
+            [](FieldMap3D const & map) { return field_array(map.field(), map.field().e()[0]); },
+            "samples of the x component of the RF electric field, or None"
+        )
+        .def_property_readonly("ey",
+            [](FieldMap3D const & map) { return field_array(map.field(), map.field().e()[1]); },
+            "samples of the y component of the RF electric field, or None"
+        )
+        .def_property_readonly("ez",
+            [](FieldMap3D const & map) { return field_array(map.field(), map.field().e()[2]); },
+            "samples of the z component of the RF electric field, or None"
+        )
+        .def_property("bscale",
+            [](FieldMap3D & map) { return map.m_bscale; },
+            [](FieldMap3D & map, amrex::ParticleReal bscale) { map.m_bscale = bscale; },
+            "scaling factor for the magnetic field: the scaled field is in T"
+        )
+        .def_property("escale",
+            [](FieldMap3D & map) { return map.m_escale; },
+            [](FieldMap3D & map, amrex::ParticleReal escale) { map.m_escale = escale; },
+            "scaling factor for the RF electric field: the scaled field is E*q/(m*c^2) in 1/m"
+        )
+        .def_property("freq",
+            [](FieldMap3D & map) { return map.m_freq; },
+            [](FieldMap3D & map, amrex::ParticleReal freq) { map.m_freq = freq; },
+            "RF frequency in Hz"
+        )
+        .def_property("phase",
+            [](FieldMap3D & map) { return map.m_phase; },
+            [](FieldMap3D & map, amrex::ParticleReal phase) { map.m_phase = phase; },
+            "RF driven phase in degrees"
+        )
+        .def_property("follow_orbit",
+            [](FieldMap3D & map) { return map.m_follow_orbit; },
+            [](FieldMap3D & map, bool follow_orbit) { map.m_follow_orbit = follow_orbit; },
+            "does the reference particle follow its orbit in the field?"
+        )
+        .def_property("x_in",
+            [](FieldMap3D & map) { return map.m_x_in; },
+            [](FieldMap3D & map, amrex::ParticleReal x_in) { map.m_x_in = x_in; },
+            "horizontal position of the reference particle in the map at the entrance in m, with follow_orbit"
+        )
+        .def_property("phi_in",
+            [](FieldMap3D & map) { return map.m_phi_in; },
+            [](FieldMap3D & map, amrex::ParticleReal phi_in) { map.m_phi_in = phi_in; },
+            "horizontal angle of the reference particle to the axis of the map at the entrance in degrees, with follow_orbit"
+        )
+        .def_property("int_order",
+            [](FieldMap3D & map) { return map.m_int_order; },
+            [](FieldMap3D & map, int int_order) {
+                if (int_order != 2 && int_order != 4) {
+                    throw std::invalid_argument("FieldMap3D: int_order must be 2 or 4!");
+                }
+                map.m_int_order = int_order;
+            },
+            "order used for the symplectic integration (2 or 4)"
+        )
+        .def_property("mapsteps",
+            [](FieldMap3D & map) { return map.m_mapsteps; },
+            [](FieldMap3D & map, int mapsteps) {
+                if (mapsteps <= 0) {
+                    throw std::invalid_argument("FieldMap3D: mapsteps must be > 0!");
+                }
+                map.m_mapsteps = mapsteps;
+            },
+            "number of integration steps per slice"
+        )
+    ;
+    register_push(py_FieldMap3D);
+    register_reverse(py_FieldMap3D);
+    register_copy(py_FieldMap3D);
+
+    me.def("read_field_map",
+        [](std::string const & openpmd_path) {
+            FieldMapFile const file = read_field_map(openpmd_path);
+            FieldMap const & field = file.map;
+            std::map<std::string, ElementPropertyTypes> ret = {
+                {"ds", file.length},
+                {"xmin", field.extent()[0]},
+                {"xmax", field.extent()[1]},
+                {"ymin", field.extent()[2]},
+                {"ymax", field.extent()[3]}
+            };
+            insert_field_arrays(field, ret);
+            return ret;
+        },
+        py::arg("openpmd_path"),
+        "Read the arguments ds, xmin, xmax, ymin, ymax, bx, by, bz, ex, ey, and ez of a "
+        "FieldMap3D from an openPMD file."
+    );
 
     py::class_<Foil, elements::mixin::Named, elements::mixin::Thin, elements::mixin::Alignment, py::smart_holder> py_Foil(me, "Foil");
     py_Foil

@@ -802,6 +802,40 @@ def test_RFWaveform(sim):
     )
 
 
+@pytest.mark.parametrize("int_order", [2, 4])
+@pytest.mark.parametrize("fields", ["static", "rf", "overlap", "bend"])
+def test_FieldMap3D(sim, fields, int_order):
+    # the scheme is symmetric in time for any samples: random numbers switch on all terms
+    rng = np.random.default_rng(seed=1)
+    bx, by, bz, ex, ey, ez = rng.uniform(-1.0, 1.0, size=(6, 4, 5, 9))
+    kwargs = {}
+    if fields in ["static", "overlap"]:
+        kwargs.update(bx=bx, by=by, bz=bz, bscale=0.8)
+    if fields in ["rf", "overlap"]:
+        kwargs.update(ex=ex, ey=ey, ez=ez, escale=62.0, freq=1.3e9, phase=85.5)
+    if fields == "bend":
+        by = by + 2.0
+        for b in [bx, by, bz]:
+            b[:, :, [0, 1, -2, -1]] = 0.0
+        kwargs.update(bx=bx, by=by, bz=bz, bscale=0.8)
+        kwargs.update(follow_orbit=True, x_in=0.01, phi_in=2.0)
+    roundtrip(
+        elements.FieldMap3D(
+            ds=0.6,
+            xmin=-0.2,
+            xmax=0.25,
+            ymin=-0.2,
+            ymax=0.2,
+            int_order=int_order,
+            mapsteps=mapsteps,
+            nslice=nslice,
+            **kwargs,
+            **PIPE_KWARGS,
+        ),
+        sim,
+    )
+
+
 def test_OnAxisFieldMap(sim):
     # overlapping fields: an RF gap, a solenoid and a quadrupole
     z = np.linspace(-1.0, 1.0, 41)

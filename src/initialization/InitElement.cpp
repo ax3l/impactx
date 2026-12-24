@@ -23,6 +23,7 @@
 
 #include <algorithm>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -370,6 +371,40 @@ namespace detail
             pp_element.queryAddWithParser("mapsteps", mapsteps);
 
             m_lattice.emplace_back( OnAxisFieldMap(ds, ez, escale, freq, phase, bz, bscale, gradient, gscale, a["dx"], a["dy"], a["rotation_degree"], b["aperture_x"], b["aperture_y"], mapsteps, nslice, element_name) );
+        } else if (element_type == "fieldmap_3d")
+        {
+            auto a = detail::query_alignment<FieldMap3D>(pp_element);
+            auto b = detail::query_aperture<FieldMap3D>(pp_element);
+
+            std::string openpmd_path;
+            pp_element.get("openpmd_path", openpmd_path);
+            FieldMapFile file = read_field_map(openpmd_path);
+
+            // the length of the map, unless it is stretched to another length
+            amrex::ParticleReal ds = file.length;
+            int nslice = nslice_default;
+            amrex::ParticleReal bscale = FieldMap3D::DEFAULT_scale;
+            amrex::ParticleReal escale = FieldMap3D::DEFAULT_scale;
+            amrex::ParticleReal freq = FieldMap3D::DEFAULT_freq;
+            amrex::ParticleReal phase = FieldMap3D::DEFAULT_phase;
+            bool follow_orbit = FieldMap3D::DEFAULT_follow_orbit;
+            amrex::ParticleReal x_in = FieldMap3D::DEFAULT_x_in;
+            amrex::ParticleReal phi_in = FieldMap3D::DEFAULT_phi_in;
+            int int_order = FieldMap3D::DEFAULT_int_order;
+            int mapsteps = FieldMap3D::DEFAULT_mapsteps;
+            pp_element.queryAddWithParser("ds", ds);
+            pp_element.queryAddWithParser("nslice", nslice);
+            pp_element.queryAddWithParser("bscale", bscale);
+            pp_element.queryAddWithParser("escale", escale);
+            pp_element.queryAddWithParser("freq", freq);
+            pp_element.queryAddWithParser("phase", phase);
+            pp_element.queryAdd("follow_orbit", follow_orbit);
+            pp_element.queryAddWithParser("x_in", x_in);
+            pp_element.queryAddWithParser("phi_in", phi_in);
+            pp_element.queryAddWithParser("int_order", int_order);
+            pp_element.queryAddWithParser("mapsteps", mapsteps);
+
+            m_lattice.emplace_back( FieldMap3D(ds, std::make_shared<FieldMap const>(std::move(file.map)), bscale, escale, freq, phase, follow_orbit, x_in, phi_in, a["dx"], a["dy"], a["rotation_degree"], b["aperture_x"], b["aperture_y"], int_order, mapsteps, nslice, element_name) );
         } else if (element_type == "foil")
         {
             auto a = detail::query_alignment<Foil>(pp_element);

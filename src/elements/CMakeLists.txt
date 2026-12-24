@@ -17,6 +17,7 @@ target_sources(lib
     ExactMultipole.cpp
     ExactQuad.cpp
     ExactSbend.cpp
+    FieldMap3D.cpp
     Foil.cpp
     Kicker.cpp
     LinearMap.cpp

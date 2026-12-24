@@ -80,7 +80,7 @@ def dicts_equal(d1: dict, d2: dict, rtol: float = 1e-12) -> bool:
     Compare two element dicts for equality.
 
     Handles floating point comparison with relative tolerance and
-    compares AMReX SmallMatrix objects element-wise.
+    compares AMReX SmallMatrix objects and numpy arrays element-wise.
     """
     if set(d1.keys()) != set(d2.keys()):
         return False
@@ -112,6 +112,9 @@ def dicts_equal(d1: dict, d2: dict, rtol: float = 1e-12) -> bool:
             arr1 = v1.to_numpy()
             arr2 = v2.to_numpy()
             if not np.allclose(arr1, arr2, rtol=rtol, atol=0):
+                return False
+        elif isinstance(v1, np.ndarray) and isinstance(v2, np.ndarray):
+            if v1.shape != v2.shape or not np.allclose(v1, v2, rtol=rtol, atol=0):
                 return False
         elif v1 != v2:
             return False
@@ -387,6 +390,39 @@ def all_elements():
             aperture_y=0.04,
             nslice=2,
             name="test_exactsbend",
+        )
+    )
+
+    bx, by, bz, ex, ey, ez = np.random.default_rng(seed=1).normal(size=(6, 4, 5, 6))
+    lattice.append(
+        elements.FieldMap3D(
+            ds=0.5,
+            xmin=-0.02,
+            xmax=0.03,
+            ymin=-0.04,
+            ymax=0.05,
+            bx=bx,
+            by=by,
+            bz=bz,
+            bscale=0.1,
+            ex=ex,
+            ey=ey,
+            ez=ez,
+            escale=2.0,
+            freq=1.3e9,
+            phase=45.0,
+            follow_orbit=True,
+            x_in=0.001,
+            phi_in=-0.5,
+            dx=0.001,
+            dy=0.002,
+            rotation=0.05,
+            aperture_x=0.02,
+            aperture_y=0.02,
+            int_order=4,
+            mapsteps=5,
+            nslice=2,
+            name="test_fieldmap3d",
         )
     )
 

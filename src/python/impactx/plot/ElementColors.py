@@ -38,6 +38,7 @@ def get_element_color_palette(palette="cern-lhc", plot_library="mpl"):
             "RFGap": "tab:brown",
             "RFWaveform": "tab:brown",
             "OnAxisFieldMap": "tab:brown",
+            "FieldMap3D": "tab:brown",
             "ShortRF": "tab:brown",
             "Buncher": "tab:purple",
             "Aperture": "black",
@@ -69,6 +70,7 @@ def get_element_color_palette(palette="cern-lhc", plot_library="mpl"):
             "RFGap": "tab:brown",
             "RFWaveform": "tab:brown",
             "OnAxisFieldMap": "tab:brown",
+            "FieldMap3D": "tab:brown",
             "ShortRF": "tab:brown",
             "Buncher": "tab:purple",
             "Aperture": "black",
@@ -95,6 +97,7 @@ def get_element_color_palette(palette="cern-lhc", plot_library="mpl"):
             "RFGap": "tan",
             "RFWaveform": "tan",
             "OnAxisFieldMap": "tan",
+            "FieldMap3D": "tan",
             "ShortRF": "tan",
             # other elements: colors that differ from the magnets above
             "CFbend": "tab:orange",

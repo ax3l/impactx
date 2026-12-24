@@ -28,6 +28,7 @@
 #include "ExactMultipole.H"
 #include "ExactQuad.H"
 #include "ExactSbend.H"
+#include "FieldMap3D.H"
 #include "Foil.H"
 #include "Kicker.H"
 #include "LinearMap.H"
@@ -82,6 +83,7 @@ namespace impactx::elements
         ExactMultipole,
         ExactQuad,
         ExactSbend,
+        FieldMap3D,
         Foil,
         Kicker,
         LinearMap,

@@ -594,6 +594,43 @@ def test_RFWaveform(sim):
     )
 
 
+@pytest.mark.parametrize("int_order", [2, 4])
+@pytest.mark.parametrize("fields", ["static", "rf", "overlap", "bend"])
+def test_FieldMap3D(sim, fields, int_order):
+    # The map is symplectic for any samples, also for those that do not fulfill Maxwell's
+    # equations: random numbers switch on all terms. The samples are far apart, so that the
+    # finite-difference stencil does not cross them.
+    scale = ELECTRON_MASS_MeV / sim.beam.ref.mass_MeV
+    rng = np.random.default_rng(seed=1)
+    bx, by, bz, ex, ey, ez = rng.uniform(-1.0, 1.0, size=(6, 4, 5, 9))
+    kwargs = {}
+    if fields in ["static", "overlap"]:
+        kwargs.update(bx=bx, by=by, bz=bz, bscale=0.8)
+    if fields in ["rf", "overlap"]:
+        kwargs.update(ex=ex, ey=ey, ez=ez, escale=62.0 * scale, freq=1.3e9, phase=85.5)
+    if fields == "bend":
+        by = by + 2.0
+        for b in [bx, by, bz]:
+            b[:, :, [0, 1, -2, -1]] = 0.0
+        kwargs.update(bx=bx, by=by, bz=bz, bscale=0.8)
+        kwargs.update(follow_orbit=True, x_in=0.01, phi_in=2.0)
+    check_symplectic(
+        elements.FieldMap3D(
+            ds=0.6,
+            xmin=-0.2,
+            xmax=0.25,
+            ymin=-0.2,
+            ymax=0.2,
+            int_order=int_order,
+            mapsteps=mapsteps,
+            nslice=nslice,
+            **kwargs,
+            **ALIGNMENT_KWARGS,
+        ),
+        sim,
+    )
+
+
 def test_OnAxisFieldMap(sim):
     scale = ELECTRON_MASS_MeV / sim.beam.ref.mass_MeV
     # overlapping fields: an RF gap, a solenoid and a quadrupole
