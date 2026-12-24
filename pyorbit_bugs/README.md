@@ -83,13 +83,17 @@ We found these by reading the source. They are **not** demonstrated to be wrong 
   solutions and with the walls of ImpactX (`space_charge_pipe_shape`). With 32 modes and 256 x 256 cells, the kicks are
   less than 1% too small. With 10 modes, as in some of the examples, and 128 x 128 cells, they are about 2% too small, and
   the mean kick of the beam was off by up to 6% in a rectangular pipe.
-
 - `RungeKuttaTracker` with `MagnetFieldSourceGrid3D`, without a rotation and with entrance and exit planes that are
   perpendicular to the axis: protons at 2.5 MeV in a field without symmetries agree with an accurate integration of the
   equations of motion, with errors of 2e-6 m and 6e-6 rad for a grid with 1 mm x 1 mm x 2 mm, and four times more with
   twice the grid spacing. These errors come from the interpolation: `Grid3D` uses the weights of the charge
   deposition, which smooth the field and do not reproduce the values on the grid. The symmetries of the field source
   work.
+- `RungeKuttaTracker` with `SuperFishFieldSource`, for the MEBT buncher (`setSymmetry(1)`) and the medium-beta cavity
+  (`setSymmetry(0)`) in `examples/SNS_Linac/sns_rf_fields`: protons with 2.5 MeV and 186 MeV at up to 8 mm from the axis
+  agree with the `FieldMap3D` element of ImpactX for the same tables, within 4e-8 m, 1e-7 rad and 2e-4 MeV. The largest
+  part of the energy difference is from the tables: their electric field on the axis is lower than expected from the
+  other radii, by 0.8% for the buncher and 0.04% for the cavity. A reversed cavity (`setDirectionZ(-1)`) was not tracked.
 
 ## Still to check
 
@@ -100,7 +104,7 @@ We did not examine these parts, or only used them without a detailed comparison:
 - `Boundary2D` with user-defined points, and its calculation of impact points, which no other code in PyORBIT uses
 - error nodes (`py/orbit/errors`, `py/orbit/py_linac/errors`), except for reading some of them
 - matrix lattices and the Twiss analysis with coupling or acceleration
-- laser stripping, `LoopFieldSource`, and `RungeKuttaTracker` with electric fields or external effects
+- laser stripping, `LoopFieldSource`, and `RungeKuttaTracker` with external effects
 - the parsers for 3D fields (`py/orbit/parsers/field_parser.py`)
 - MPI in modules other than the impedances
 
@@ -122,7 +126,7 @@ python $bug.py
 
 - 13 needs a PyORBIT3 build with MPI.
 - 25 and 26 need the virtual accelerator repository in `PYTHONPATH` and its Python dependencies.
-- 15, 24, 27 and 28 write small files to the current directory.
+- 15, 24, 27, 28 and 31 write small files to the current directory.
 - 02 to 08 use random numbers. The seed is fixed, but the numbers can change with the compiler and platform.
 
 The outputs in the files are from Python 3.12 and NumPy 2.5 on Linux (x86_64). Where a file shows an output with the
