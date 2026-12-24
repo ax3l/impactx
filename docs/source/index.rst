@@ -101,6 +101,7 @@ Theory
    theory/coordinates_units
    theory/bending_elements
    theory/softedge_elements
+   theory/field_maps
    theory/protons_in_material
    theory/ring_impedances
    theory/beam_distribution

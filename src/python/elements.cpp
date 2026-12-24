@@ -428,17 +428,18 @@ namespace
     /** Create a 3D field map from arrays
      *
      * @param extent first and last position in x and in y: (xmin, xmax, ymin, ymax)
-     * @param components arrays of the shape (nx, ny, nz): Bx, By, Bz, Ex, Ey, Ez
+     * @param components arrays of the shape (nx, ny, nz):
+     *        Bx, By, Bz, Ex, Ey, Ez, c*Bx, c*By, c*Bz (the last three of the RF field)
      * @return the field map
      */
     std::shared_ptr<elements::FieldMap const>
     make_field_map (
         std::array<amrex::ParticleReal, 4> const & extent,
-        std::array<std::optional<FieldArray>, 6> const & components
+        std::array<std::optional<FieldArray>, 9> const & components
     )
     {
         std::array<int, 3> shape = {0, 0, 0};
-        std::array<elements::FieldMap::Samples, 2> samples;
+        std::array<elements::FieldMap::Samples, 3> samples;
         bool found = false;
         for (std::size_t i = 0; i < components.size(); ++i)
         {
@@ -465,7 +466,7 @@ namespace
             throw std::invalid_argument("FieldMap3D: needs at least one field component!");
         }
         return std::make_shared<elements::FieldMap const>(
-            shape, extent, std::move(samples[0]), std::move(samples[1]));
+            shape, extent, std::move(samples[0]), std::move(samples[1]), std::move(samples[2]));
     }
 
     /** Copy a component of a 3D field map to a numpy array of the shape (nx, ny, nz)
@@ -483,7 +484,7 @@ namespace
             std::vector<py::ssize_t>{nx, ny, nz}, samples.data());
     }
 
-    /** Add the components of a 3D field map to a dictionary: bx, by, bz, ex, ey, ez */
+    /** Add the components of a 3D field map to a dictionary: bx, ..., ex, ..., cbx, ... */
     void
     insert_field_arrays (
         elements::FieldMap const & map,
@@ -494,6 +495,7 @@ namespace
             std::string const axis(1, "xyz"[i]);
             dict["b" + axis] = field_array(map, map.b()[i]);
             dict["e" + axis] = field_array(map, map.e()[i]);
+            dict["cb" + axis] = field_array(map, map.cb()[i]);
         }
     }
 
@@ -2239,6 +2241,9 @@ void init_elements(py::module& m)
                 std::optional<FieldArray> ex,
                 std::optional<FieldArray> ey,
                 std::optional<FieldArray> ez,
+                std::optional<FieldArray> cbx,
+                std::optional<FieldArray> cby,
+                std::optional<FieldArray> cbz,
                 amrex::ParticleReal escale,
                 amrex::ParticleReal freq,
                 amrex::ParticleReal phase,
@@ -2258,7 +2263,8 @@ void init_elements(py::module& m)
              {
                  return new FieldMap3D(
                      ds,
-                     make_field_map({xmin, xmax, ymin, ymax}, {bx, by, bz, ex, ey, ez}),
+                     make_field_map(
+                         {xmin, xmax, ymin, ymax}, {bx, by, bz, ex, ey, ez, cbx, cby, cbz}),
                      bscale, escale, freq, phase, follow_orbit, x_in, phi_in, dx, dy, rotation,
                      aperture_x, aperture_y, int_order, mapsteps, nslice, name
                  );
@@ -2276,6 +2282,9 @@ void init_elements(py::module& m)
              py::arg("ex") = py::none(),
              py::arg("ey") = py::none(),
              py::arg("ez") = py::none(),
+             py::arg("cbx") = py::none(),
+             py::arg("cby") = py::none(),
+             py::arg("cbz") = py::none(),
              py::arg("escale") = FieldMap3D::DEFAULT_scale,
              py::arg("freq") = FieldMap3D::DEFAULT_freq,
              py::arg("phase") = FieldMap3D::DEFAULT_phase,
@@ -2333,6 +2342,18 @@ void init_elements(py::module& m)
             [](FieldMap3D const & map) { return field_array(map.field(), map.field().e()[2]); },
             "samples of the z component of the RF electric field, or None"
         )
+        .def_property_readonly("cbx",
+            [](FieldMap3D const & map) { return field_array(map.field(), map.field().cb()[0]); },
+            "samples of the x component of the RF magnetic field times c, or None"
+        )
+        .def_property_readonly("cby",
+            [](FieldMap3D const & map) { return field_array(map.field(), map.field().cb()[1]); },
+            "samples of the y component of the RF magnetic field times c, or None"
+        )
+        .def_property_readonly("cbz",
+            [](FieldMap3D const & map) { return field_array(map.field(), map.field().cb()[2]); },
+            "samples of the z component of the RF magnetic field times c, or None"
+        )
         .def_property("bscale",
             [](FieldMap3D & map) { return map.m_bscale; },
             [](FieldMap3D & map, amrex::ParticleReal bscale) { map.m_bscale = bscale; },
@@ -2341,7 +2362,7 @@ void init_elements(py::module& m)
         .def_property("escale",
             [](FieldMap3D & map) { return map.m_escale; },
             [](FieldMap3D & map, amrex::ParticleReal escale) { map.m_escale = escale; },
-            "scaling factor for the RF electric field: the scaled field is E*q/(m*c^2) in 1/m"
+            "scaling factor for the RF field: the scaled electric field is E*q/(m*c^2) in 1/m"
         )
         .def_property("freq",
             [](FieldMap3D & map) { return map.m_freq; },
@@ -2408,8 +2429,8 @@ void init_elements(py::module& m)
             return ret;
         },
         py::arg("openpmd_path"),
-        "Read the arguments ds, xmin, xmax, ymin, ymax, bx, by, bz, ex, ey, and ez of a "
-        "FieldMap3D from an openPMD file."
+        "Read the arguments ds, xmin, xmax, ymin, ymax, and the field components bx, by, bz, "
+        "ex, ey, ez, cbx, cby, and cbz of a FieldMap3D from an openPMD file."
     );
 
     py::class_<Foil, elements::mixin::Named, elements::mixin::Thin, elements::mixin::Alignment, py::smart_holder> py_Foil(me, "Foil");

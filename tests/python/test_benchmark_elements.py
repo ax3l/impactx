@@ -292,7 +292,7 @@ def test_ExactSbend(benchmark, sim):
     benchmark.pedantic(el.push, setup=partial(pc_setup, sim), rounds=rounds)
 
 
-@pytest.mark.parametrize("fields", ["static", "rf"])
+@pytest.mark.parametrize("fields", ["static", "rf_e", "rf_eb"])
 def test_FieldMap3D(benchmark, sim, fields):
     x = np.linspace(-0.01, 0.01, 21)
     z = np.linspace(-1.0, 1.0, 101)
@@ -302,6 +302,8 @@ def test_FieldMap3D(benchmark, sim, fields):
         kwargs = dict(bx=Y / 0.01 * profile, by=X / 0.01 * profile, bscale=0.02)
     else:
         kwargs = dict(ez=profile, escale=62.0, freq=1.3e9, phase=85.5)
+        if fields == "rf_eb":
+            kwargs.update(cbx=0.1 * Y / 0.01 * profile, cby=-0.1 * X / 0.01 * profile)
     el = elements.FieldMap3D(
         name="map1",
         ds=1.31879807,

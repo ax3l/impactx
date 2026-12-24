@@ -11,8 +11,10 @@ All functions describe a field map as a dictionary with keyword arguments of the
 
 - ``ds``: length of the map in m,
 - ``xmin``, ``xmax``, ``ymin``, ``ymax``: the first and last position in x and y in m,
-- ``bx``, ``by``, ``bz``: samples of a static magnetic field, and
-- ``ex``, ``ey``, ``ez``: samples of the electric field of an RF field,
+- ``bx``, ``by``, ``bz``: samples of a static magnetic field,
+- ``ex``, ``ey``, ``ez``: samples of the electric field of an RF field, and
+- ``cbx``, ``cby``, ``cbz``: samples of the magnetic field of the RF field, times the speed of
+  light, in the unit of the electric field,
 
 where the samples are arrays with the shape (nx, ny, nz).
 
@@ -22,7 +24,7 @@ where the samples are arrays with the shape (nx, ny, nz).
     fields = field_maps.read_table("magnet.txt", length_unit=1.0e-2, field_unit=1.0e-4)
     fields = field_maps.mirror(fields, "x", "tangential")
     fields = field_maps.mirror(fields, "y", "normal")
-    fields = field_maps.mirror(fields, "z", "tangential")
+    fields = field_maps.mirror(fields, "-z", "tangential")
     field_maps.write_openpmd("magnet.h5", **fields)
 
     elements.FieldMap3D(**fields, bscale=1.05, follow_orbit=True)
@@ -39,7 +41,11 @@ __all__ = [
     "write_openpmd",
 ]
 
-_COMPONENTS = ("bx", "by", "bz", "ex", "ey", "ez")
+# CODATA 2022: speed of light in m/s, and impedance of the vacuum (mu_0 c) in Ohm
+_C = 299792458.0
+_Z0 = 376.730313412
+
+_COMPONENTS = ("bx", "by", "bz", "ex", "ey", "ez", "cbx", "cby", "cbz")
 
 
 def _components(fields):
@@ -132,7 +138,9 @@ def mirror(fields, axis, field_lines):
         image is added before the first plane in z for ``"-z"``, and after the last one for ``"z"``.
     field_lines : str
         ``"normal"`` if the field lines cross the plane at a right angle (the midplane y = 0 of a
-        dipole magnet), or ``"tangential"`` if they do not cross it (its plane x = 0)
+        dipole magnet), or ``"tangential"`` if they do not cross it (its plane x = 0). For an RF
+        field, these are the lines of the electric field. The ones of its magnetic field are
+        tangential where the ones of the electric field are normal, and vice versa.
 
     Returns
     -------
@@ -166,7 +174,9 @@ def mirror(fields, axis, field_lines):
 
     for component, samples in _components(fields).items():
         is_normal = component[-1] == name
-        sign = 1.0 if is_normal == (field_lines == "normal") else -1.0
+        # the magnetic field of an RF field has the other symmetry than its electric field
+        is_even = is_normal == (field_lines == "normal")
+        sign = 1.0 if is_even != component.startswith("cb") else -1.0
         image = sign * np.flip(samples, axis=dim)
         # the samples in the symmetry plane are part of both sides
         n = samples.shape[dim]
@@ -214,7 +224,7 @@ def _radial_interpolation(r, positions):
 
 
 def from_axisymmetric(
-    r, z, radial, axial, half_width=None, num_samples=None, field="e"
+    r, z, radial, axial, half_width=None, num_samples=None, field="e", azimuthal=None
 ):
     """Field map on a Cartesian grid from a field with rotational symmetry.
 
@@ -233,6 +243,9 @@ def from_axisymmetric(
         number of samples in x and in y, by default two per sample in the radius
     field : str
         ``"e"`` for the electric field of an RF field, ``"b"`` for a static magnetic field
+    azimuthal : array_like, optional
+        samples of the azimuthal component of the magnetic field of the RF field, times the speed
+        of light, in the unit of the electric field
 
     Returns
     -------
@@ -241,11 +254,17 @@ def from_axisymmetric(
     """
     if field not in ("e", "b"):
         raise ValueError(f"field map: field must be e or b, not {field}")
+    if field == "b" and azimuthal is not None:
+        raise ValueError("field map: a static field has no azimuthal component")
     r = np.asarray(r, dtype=float)
     z = _uniform_axis(np.asarray(z, dtype=float), "z")
     radial = np.asarray(radial, dtype=float)
     axial = np.asarray(axial, dtype=float)
-    if radial.shape != (len(r), len(z)) or axial.shape != radial.shape:
+    samples = [radial, axial]
+    if azimuthal is not None:
+        azimuthal = np.asarray(azimuthal, dtype=float)
+        samples.append(azimuthal)
+    if any(a.shape != (len(r), len(z)) for a in samples):
         raise ValueError("field map: the samples must have the shape (nr, nz)")
     if len(r) < 5 or r[0] != 0.0 or np.any(np.diff(r) <= 0.0):
         raise ValueError(
@@ -258,10 +277,11 @@ def from_axisymmetric(
     X, Y = [a.ravel() for a in np.meshgrid(x, x, indexing="ij")]
     R = np.hypot(X, Y)
     shape = (num_samples, num_samples, len(z))
-    # the radial component divided by the radius is a smooth function of r^2 as well
-    f_r = _radial_interpolation(r[1:], R) @ (radial[1:] / r[1:, np.newaxis])
+    # the other components divided by the radius are smooth functions of r^2 as well
+    weights = _radial_interpolation(r[1:], R)
+    f_r = weights @ (radial[1:] / r[1:, np.newaxis])
     f_z = _radial_interpolation(r, R) @ axial
-    return {
+    fields = {
         "ds": z[-1] - z[0],
         "xmin": -half_width,
         "xmax": half_width,
@@ -271,16 +291,21 @@ def from_axisymmetric(
         f"{field}y": (Y[:, np.newaxis] * f_r).reshape(shape),
         f"{field}z": f_z.reshape(shape),
     }
+    if azimuthal is not None:
+        f_phi = weights @ (azimuthal[1:] / r[1:, np.newaxis])
+        fields["cbx"] = (-Y[:, np.newaxis] * f_phi).reshape(shape)
+        fields["cby"] = (X[:, np.newaxis] * f_phi).reshape(shape)
+    return fields
 
 
 def read_superfish(file, max_radius=None, half_width=None, num_samples=None):
-    """Read the electric field of an RF cavity from a table of Poisson Superfish (SF7).
+    """Read the field of an RF cavity from a table of Poisson Superfish (SF7).
 
     Parameters
     ----------
     file : str or path-like
-        table of the program SF7 on a rectangular grid, with the columns Z and R in cm, and Ez
-        and Er in MV/m
+        table of the program SF7 on a rectangular grid, with the columns Z and R in cm, Ez, Er
+        and the absolute value of E in MV/m, and H in A/m
     max_radius : float, optional
         ignore samples at larger radii in m, for tables that extend into the walls of the cavity
     half_width, num_samples : optional
@@ -289,8 +314,9 @@ def read_superfish(file, max_radius=None, half_width=None, num_samples=None):
     Returns
     -------
     dict
-        the field map, with the electric field in MV/m
+        the field map, with the electric field and the magnetic field times c in MV/m
     """
+    num_columns = 6
     rows = []
     with open(file, encoding="latin-1") as f:
         lines = iter(f)
@@ -299,24 +325,34 @@ def read_superfish(file, max_radius=None, half_width=None, num_samples=None):
                 break
         for line in lines:
             try:
-                rows.append([float(value) for value in line.split()[:4]])
+                rows.append([float(value) for value in line.split()[:num_columns]])
             except ValueError:
                 break  # the summary after the table
-            if len(rows[-1]) < 4:
+            if len(rows[-1]) < num_columns:
                 rows.pop()
                 break
     if not rows:
         raise ValueError(f"field map: found no table of SF7 in {file}")
-    z, r, ez, er = np.array(rows).T
+    z, r, ez, er, _, h = np.array(rows).T
     num_z = np.unique(z).size
     num_r = np.unique(r).size
     if num_z * num_r != len(z):
         raise ValueError(f"field map: the table in {file} is not a rectangular grid")
     order = np.lexsort((z, r))
-    z, r, ez, er = [a[order].reshape(num_r, num_z) for a in (z, r, ez, er)]
+    z, r, ez, er, h = [a[order].reshape(num_r, num_z) for a in (z, r, ez, er, h)]
     z, r = 1.0e-2 * z[0], 1.0e-2 * r[:, 0]
     keep = slice(None) if max_radius is None else r <= max_radius * (1.0 + 1.0e-9)
-    return from_axisymmetric(r[keep], z, er[keep], ez[keep], half_width, num_samples)
+    # Superfish: E sin(w t) and H cos(w t), or E cos(w t) and -H sin(w t)
+    cb = -1.0e-6 * _Z0 * h
+    return from_axisymmetric(
+        r[keep],
+        z,
+        er[keep],
+        ez[keep],
+        half_width,
+        num_samples,
+        azimuthal=cb[keep],
+    )
 
 
 def read_openpmd(openpmd_path):
@@ -327,6 +363,7 @@ def read_openpmd(openpmd_path):
     openpmd_path : str
         path to the openPMD series. Its first iteration has a mesh ``B`` with a static magnetic
         field and/or a mesh ``E`` with the electric field of an RF field, on a Cartesian grid.
+        A mesh ``B_rf`` with the magnetic field of the RF field is optional.
 
     Returns
     -------
@@ -349,7 +386,9 @@ def write_openpmd(openpmd_path, *, ds, xmin, xmax, ymin, ymax, **components):
     openpmd_path : str
         path to the openPMD series
     ds, xmin, xmax, ymin, ymax, **components
-        the field map
+        the field map, with a static magnetic field in T and an RF field in V/m. Other units are
+        possible with the scaling factors ``bscale`` and ``escale`` of the element, but the file
+        does not record them.
     """
     import openpmd_api as io
 
@@ -364,20 +403,26 @@ def write_openpmd(openpmd_path, *, ds, xmin, xmax, ymin, ymax, **components):
     series.set_software("ImpactX")
     iteration = series.iterations[0]
     # M^a L^b T^c I^d
-    dimensions = {
-        "B": {io.Unit_Dimension.M: 1, io.Unit_Dimension.T: -2, io.Unit_Dimension.I: -1},
-        "E": {
-            io.Unit_Dimension.L: 1,
-            io.Unit_Dimension.M: 1,
-            io.Unit_Dimension.T: -3,
-            io.Unit_Dimension.I: -1,
-        },
+    tesla = {
+        io.Unit_Dimension.M: 1,
+        io.Unit_Dimension.T: -2,
+        io.Unit_Dimension.I: -1,
     }
-    for name, dimension in dimensions.items():
+    volt_per_meter = {
+        io.Unit_Dimension.L: 1,
+        io.Unit_Dimension.M: 1,
+        io.Unit_Dimension.T: -3,
+        io.Unit_Dimension.I: -1,
+    }
+    for name, prefix, scale, dimension in [
+        ("B", "b", 1.0, tesla),
+        ("E", "e", 1.0, volt_per_meter),
+        ("B_rf", "cb", 1.0 / _C, tesla),
+    ]:
         samples = {
-            k[1]: np.ascontiguousarray(v, dtype=np.float64)
+            k[-1]: np.ascontiguousarray(scale * v, dtype=np.float64)
             for k, v in components.items()
-            if k[0] == name.lower()
+            if k[:-1] == prefix
         }
         if not samples:
             continue

@@ -42,10 +42,10 @@ namespace impactx::elements
         amrex::ParticleReal phase = 0; //!< RF phase in rad for a particle with t = 0
     };
 
-    /** Vector potential at a position, times q/p0 of the reference particle
+    /** Potentials at a position, times q/p0 of the reference particle
      *
-     * Only the parts that enter the equations of motion: the transverse components, and the
-     * derivatives in x, y and t.
+     * Only the parts that enter the equations of motion: the scalar potential phi (divided by c)
+     * and the transverse components of the vector potential, and all derivatives in x, y and t.
      */
     struct FieldMap3DPotential
     {
@@ -53,6 +53,7 @@ namespace impactx::elements
         amrex::ParticleReal dax_dx = 0, dax_dy = 0, dax_dt = 0;
         amrex::ParticleReal day_dx = 0, day_dy = 0, day_dt = 0;
         amrex::ParticleReal daz_dx = 0, daz_dy = 0, daz_dt = 0;
+        amrex::ParticleReal phi = 0, dphi_dx = 0, dphi_dy = 0, dphi_dt = 0;
     };
 
     /** Phase space coordinates in the frame of a 3D field map
@@ -69,7 +70,7 @@ namespace impactx::elements
 
     /** The prepared pusher for a 3D field map.
      *
-     * Holds the particle-facing configuration and non-owning views of the vector potential,
+     * Holds the particle-facing configuration and non-owning views of the potentials,
      * resolved to the execution space of one element slice.
      */
     struct FieldMap3DPusher
@@ -94,7 +95,7 @@ namespace impactx::elements
          *
          * @param ds length of the map in m
          * @param bscale Scaling factor of the magnetic field
-         * @param escale Scaling factor of the RF electric field in 1/m
+         * @param escale Scaling factor of the RF field in 1/m
          * @param freq RF frequency in Hz
          * @param phase RF driven phase in deg
          * @param follow_orbit does the reference particle follow its orbit in the field?
@@ -208,9 +209,9 @@ namespace impactx::elements
 
         /** One integration step, from plane j to plane j + 1
          *
-         * With the exact Hamiltonian of a charged particle in a vector potential,
+         * With the exact Hamiltonian of a charged particle in a vector and a scalar potential,
          *
-         *   H = -sqrt((1/beta - pt)^2 - 1/(beta gamma)^2 - (px - ax)^2 - (py - ay)^2)
+         *   H = -sqrt((1/beta - pt - phi)^2 - 1/(beta gamma)^2 - (px - ax)^2 - (py - ay)^2)
          *       - pt/beta - az(x,y,t;z),
          *
          * this is the generalized Stoermer-Verlet scheme for a Hamiltonian that is not
@@ -222,7 +223,8 @@ namespace impactx::elements
          *   p1 = p' - h/2 dH/dq(p',q1,z+h)
          *
          * It is symplectic, symmetric in time and of second order. The implicit equations are
-         * solved to rounding errors. They are explicit without a transverse vector potential.
+         * solved to rounding errors. They are explicit without transverse components of the
+         * vector potential and without a scalar potential.
          * Rounding errors are relative to the size of the grid, for a particle close to the axis,
          * and to the vector potential, for a particle with a small canonical momentum.
          *
@@ -258,16 +260,18 @@ namespace impactx::elements
             {
                 amrex::ParticleReal const ux = c.px - a.ax;
                 amrex::ParticleReal const uy = c.py - a.ay;
+                amrex::ParticleReal const ut = c.pt + a.phi;
                 amrex::ParticleReal const g =
-                    hh * kinematic_terms(ux, uy, c.pt, m_inv_beta).inv_pz;
-                amrex::ParticleReal const rx =
-                    (px0 - c.px) + (g * (ux * a.dax_dx + uy * a.day_dx) + hh * a.daz_dx);
-                amrex::ParticleReal const ry =
-                    (py0 - c.py) + (g * (ux * a.dax_dy + uy * a.day_dy) + hh * a.daz_dy);
-                amrex::ParticleReal const rt =
-                    (pt0 - c.pt) + (g * (ux * a.dax_dt + uy * a.day_dt) + hh * a.daz_dt);
+                    hh * kinematic_terms(ux, uy, ut, m_inv_beta).inv_pz;
+                amrex::ParticleReal const ge = g * (m_inv_beta - ut);
+                amrex::ParticleReal const rx = (px0 - c.px) +
+                    (g * (ux * a.dax_dx + uy * a.day_dx) - ge * a.dphi_dx + hh * a.daz_dx);
+                amrex::ParticleReal const ry = (py0 - c.py) +
+                    (g * (ux * a.dax_dy + uy * a.day_dy) - ge * a.dphi_dy + hh * a.daz_dy);
+                amrex::ParticleReal const rt = (pt0 - c.pt) +
+                    (g * (ux * a.dax_dt + uy * a.day_dt) - ge * a.dphi_dt + hh * a.daz_dt);
 
-                // the Jacobian without the (small) derivatives of pz
+                // the Jacobian without the (small) derivatives of the energy and pz
                 amrex::ParticleReal dpx, dpy;
                 solve(1_prt - g * a.dax_dx, -g * a.day_dx, -g * a.dax_dy, 1_prt - g * a.day_dy,
                       rx, ry, dpx, dpy);
@@ -276,13 +280,15 @@ namespace impactx::elements
                 c.py += dpy;
                 c.pt += dpt;
                 converged = norm(dpx, dpy, dpt) <= tolerance * (
-                    norm(px0, py0, pt0) + norm(c.px, c.py, c.pt) + norm(a.ax, a.ay, 0_prt) +
-                    amrex::Math::abs(hh) * norm(a.daz_dx, a.daz_dy, a.daz_dt));
+                    norm(px0, py0, pt0) + norm(c.px, c.py, c.pt) + norm(a.ax, a.ay, a.phi) +
+                    amrex::Math::abs(hh) * norm(a.daz_dx, a.daz_dy, a.daz_dt) +
+                    amrex::Math::abs(ge) * norm(a.dphi_dx, a.dphi_dy, a.dphi_dt));
             }
             if (!converged) { return false; }
 
             // drift, with Newton's method for the positions
-            auto const kin = kinematic_terms(c.px - a.ax, c.py - a.ay, c.pt, m_inv_beta);
+            auto const kin =
+                kinematic_terms(c.px - a.ax, c.py - a.ay, c.pt + a.phi, m_inv_beta);
             amrex::ParticleReal const vx = (c.px - a.ax) * kin.inv_pz;
             amrex::ParticleReal const vy = (c.py - a.ay) * kin.inv_pz;
             amrex::ParticleReal const vt = kin.dt_ds;
@@ -300,7 +306,7 @@ namespace impactx::elements
             {
                 if (!potential<planar>(j + 1, c, a)) { return false; }
 
-                // solve with the potential linearized at this position
+                // solve with the potentials linearized at this position
                 amrex::ParticleReal dx = 0_prt, dy = 0_prt, dt = 0_prt;
                 bool solved = false;
                 for (int k = 0; k < max_iterations && !solved; ++k)
@@ -309,7 +315,9 @@ namespace impactx::elements
                         c.px - (a.ax + a.dax_dx * dx + a.dax_dy * dy + a.dax_dt * dt);
                     amrex::ParticleReal const uy =
                         c.py - (a.ay + a.day_dx * dx + a.day_dy * dy + a.day_dt * dt);
-                    auto const kin1 = kinematic_terms(ux, uy, c.pt, m_inv_beta);
+                    amrex::ParticleReal const ut =
+                        c.pt + (a.phi + a.dphi_dx * dx + a.dphi_dy * dy + a.dphi_dt * dt);
+                    auto const kin1 = kinematic_terms(ux, uy, ut, m_inv_beta);
                     amrex::ParticleReal const g = hh * kin1.inv_pz;
                     amrex::ParticleReal const rt = (t0 - c.t) + hh * kin1.dt_ds - dt;
                     amrex::ParticleReal const rx = (x0 - c.x) + g * ux - dx - g * a.dax_dt * rt;
@@ -334,20 +342,22 @@ namespace impactx::elements
             // second half of the kick
             amrex::ParticleReal const ux = c.px - a.ax;
             amrex::ParticleReal const uy = c.py - a.ay;
-            amrex::ParticleReal const g = hh * kinematic_terms(ux, uy, c.pt, m_inv_beta).inv_pz;
-            c.px += g * (ux * a.dax_dx + uy * a.day_dx) + hh * a.daz_dx;
-            c.py += g * (ux * a.dax_dy + uy * a.day_dy) + hh * a.daz_dy;
-            c.pt += g * (ux * a.dax_dt + uy * a.day_dt) + hh * a.daz_dt;
+            amrex::ParticleReal const ut = c.pt + a.phi;
+            amrex::ParticleReal const g = hh * kinematic_terms(ux, uy, ut, m_inv_beta).inv_pz;
+            amrex::ParticleReal const ge = g * (m_inv_beta - ut);
+            c.px += g * (ux * a.dax_dx + uy * a.day_dx) - ge * a.dphi_dx + hh * a.daz_dx;
+            c.py += g * (ux * a.dax_dy + uy * a.day_dy) - ge * a.dphi_dy + hh * a.daz_dy;
+            c.pt += g * (ux * a.dax_dt + uy * a.day_dt) - ge * a.dphi_dt + hh * a.daz_dt;
             return true;
         }
 
-        /** Evaluate the vector potential
+        /** Evaluate the potentials
          *
          * @tparam planar leave out the terms that drive a motion in y: the reference particle
          *         stays in the plane y = 0, also if the samples are not exactly symmetric to it
          * @param j index of the plane
          * @param c coordinates of the particle
-         * @param[out] a the vector potential
+         * @param[out] a the potentials
          * @return false if the particle is outside of the map
          */
         template<bool planar = false>
@@ -369,14 +379,17 @@ namespace impactx::elements
             weights(fx - static_cast<amrex::ParticleReal>(ix), m_inv_dx, wx, dwx);
             weights(fy - static_cast<amrex::ParticleReal>(iy), m_inv_dy, wy, dwy);
 
-            // components of the static vector potential, followed by the RF electric field
-            amrex::ParticleReal f[6] = {}, df_dx[6] = {}, df_dy[6] = {};
+            // the static vector potential, followed by the potentials of the RF field
+            constexpr int max_functions = 7;
+            amrex::ParticleReal f[max_functions] = {};
+            amrex::ParticleReal df_dx[max_functions] = {};
+            amrex::ParticleReal df_dy[max_functions] = {};
             int const nf = m_num_functions;
             amrex::ParticleReal const * const plane =
                 m_coefficients + static_cast<long>(j) * m_plane_size;
             for (int kx = 0; kx < 4; ++kx)
             {
-                amrex::ParticleReal line[6] = {}, dline[6] = {};
+                amrex::ParticleReal line[max_functions] = {}, dline[max_functions] = {};
                 for (int ky = 0; ky < 4; ++ky) {
                     amrex::ParticleReal const * const v =
                         plane + ((ix + kx) * (m_ny + 2) + iy + ky) * nf;
@@ -404,7 +417,7 @@ namespace impactx::elements
                 a.daz_dy = m_static_factor * df_dy[2];
             }
             if (m_k > 0_prt) {
-                int const e = nf - 3;
+                int const e = nf - (m_has_scalar ? 4 : 3);
                 auto const [sin_psi, cos_psi] =
                     amrex::Math::sincos(m_k * c.t + m_planes[j].phase);
                 amrex::ParticleReal const s = -m_rf_factor * sin_psi / m_k;
@@ -420,10 +433,17 @@ namespace impactx::elements
                 a.daz_dx += s * df_dx[e+2];
                 a.daz_dy += s * df_dy[e+2];
                 a.daz_dt = ds_dt * f[e+2];
+                if (m_has_scalar) {
+                    amrex::ParticleReal const p = m_rf_factor * cos_psi;
+                    a.phi = p * f[e+3];
+                    a.dphi_dx = p * df_dx[e+3];
+                    a.dphi_dy = p * df_dy[e+3];
+                    a.dphi_dt = -m_rf_factor * m_k * sin_psi * f[e+3];
+                }
             }
             if constexpr (planar) {
                 a.ay = a.day_dx = a.day_dy = a.day_dt = 0_prt;
-                a.dax_dy = a.daz_dy = 0_prt;
+                a.dax_dy = a.daz_dy = a.dphi_dy = 0_prt;
             }
             return true;
         }
@@ -510,7 +530,7 @@ namespace impactx::elements
         }
 
         amrex::ParticleReal m_bscale; //! scaling factor for the magnetic field
-        amrex::ParticleReal m_escale; //! scaling factor for the RF electric field in 1/m
+        amrex::ParticleReal m_escale; //! scaling factor for the RF field in 1/m
         amrex::ParticleReal m_freq; //! RF frequency in Hz
         amrex::ParticleReal m_phase; //! RF driven phase in deg
         bool m_follow_orbit; //! does the reference particle follow its orbit in the field?
@@ -523,6 +543,7 @@ namespace impactx::elements
         int m_nx = 0, m_ny = 0; //! number of samples
         int m_num_functions = 0; //! number of functions, @see FieldMap::plane
         int m_plane_size = 0; //! number of coefficients per plane
+        bool m_has_scalar = false; //! is there a scalar potential of the RF field?
         amrex::ParticleReal m_xmin = 0, m_ymin = 0; //! position of the first sample in m
         amrex::ParticleReal m_inv_dx = 0, m_inv_dy = 0; //! inverse distance of the samples in 1/m
 
@@ -562,7 +583,7 @@ namespace impactx::elements
         /** Symplectic tracking in a field on a 3D grid
          *
          * The grid spans the element from its entrance to its exit. The field is interpolated
-         * through its vector potential, @see FieldMap, and integrated with the exact
+         * through its potentials, @see FieldMap, and integrated with the exact
          * Hamiltonian, @see FieldMap3DPusher::step.
          *
          * By default, the reference particle moves on a straight line, the axis of the map, and
@@ -573,10 +594,11 @@ namespace impactx::elements
          * @param ds length of the map in m
          * @param map samples of the field, shared with copies of this element
          * @param bscale Scaling factor of the magnetic field; the scaled field is in T
-         * @param escale Scaling factor of the RF electric field; the scaled field is E q/(m c^2)
-         *        in 1/m
+         * @param escale Scaling factor of the RF field; the scaled fields are E q/(m c^2) and
+         *        c B q/(m c^2) in 1/m
          * @param freq RF frequency in Hz
-         * @param phase RF driven phase in deg: the field is E(x,y,z) cos(2 pi freq t + phase)
+         * @param phase RF driven phase in deg: the fields are E(x,y,z) cos(2 pi freq t + phase)
+         *        and B(x,y,z) sin(2 pi freq t + phase)
          * @param follow_orbit does the reference particle follow its orbit in the field?
          * @param x_in horizontal position of the reference particle in the map at the entrance
          *        in m, with follow_orbit

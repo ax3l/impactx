@@ -9,6 +9,8 @@
  */
 #include "FieldMap.H"
 
+#include <ablastr/constant.H>
+
 #ifdef ImpactX_USE_OPENPMD
 #   include <openPMD/openPMD.hpp>
 namespace io = openPMD;
@@ -159,9 +161,11 @@ namespace
         std::array<int, 3> shape,
         std::array<amrex::ParticleReal, 4> extent,
         Samples b,
-        Samples e
+        Samples e,
+        Samples cb
     )
-      : m_shape(shape), m_extent(extent), m_b(std::move(b)), m_e(std::move(e))
+      : m_shape(shape), m_extent(extent),
+        m_b(std::move(b)), m_e(std::move(e)), m_cb(std::move(cb))
     {
         auto const [nx, ny, nz] = m_shape;
         if (std::min({nx, ny, nz}) < min_samples) {
@@ -181,6 +185,11 @@ namespace
         std::size_t const num = std::size_t(nx) * std::size_t(ny) * std::size_t(nz);
         m_has_b = check_samples(m_b, num, "the magnetic field");
         m_has_e = check_samples(m_e, num, "the electric field");
+        m_has_cb = check_samples(m_cb, num, "the magnetic field of the RF field");
+        if (m_has_cb && !m_has_e) {
+            throw std::invalid_argument(
+                "FieldMap: the magnetic field of an RF field needs its electric field!");
+        }
         int const nf = num_functions();
         if (nf == 0) { return; }
 
@@ -190,25 +199,15 @@ namespace
         LineSpline line_x(nx);
         LineSpline line_y(ny);
         std::vector<double> in_y(std::size_t(nx) * std::size_t(ny + 2));
-        std::array<std::vector<double>, 3> f;
-        for (auto & component : f) { component.resize(std::size_t(nx) * std::size_t(ny)); }
+        std::array<std::vector<double>, 4> f;
+        for (auto & function : f) { function.resize(std::size_t(nx) * std::size_t(ny)); }
+
         for (int iz = 0; iz < nz; ++iz)
         {
-            double * const plane_z = m_coefficients.data() + std::size_t(iz) * size;
-
-            // first the static vector potential, then the electric field
-            for (int field = 0; field < nf / num_components; ++field)
+            // add functions, starting from the function with the index first
+            auto const add = [&] (int first, int num_added)
             {
-                if (m_has_b && field == 0) {
-                    static_potential(iz, f);
-                } else {
-                    for (int c = 0; c < num_components; ++c) {
-                        for (std::size_t i = 0; i < f[c].size(); ++i) {
-                            f[c][i] = m_e[c].empty() ? 0.0 : m_e[c][i * nz + iz];
-                        }
-                    }
-                }
-                for (int c = 0; c < num_components; ++c)
+                for (int c = 0; c < num_added; ++c)
                 {
                     for (int ix = 0; ix < nx; ++ix) {
                         std::copy_n(&f[c][std::size_t(ix) * ny], ny, line_y.samples().begin());
@@ -221,10 +220,29 @@ namespace
                         }
                         line_x.update();
                         line_x.coefficients(
-                            plane_z + std::size_t(j) * nf + field * num_components + c,
+                            &m_coefficients[
+                                std::size_t(iz) * size + std::size_t(j) * nf + first + c],
                             std::size_t(ny + 2) * nf);
                     }
                 }
+            };
+
+            if (m_has_b) {
+                vector_potential(m_b, iz, f);
+                add(0, num_components);
+            }
+            int const rf = m_has_b ? num_components : 0;
+            if (m_has_cb) {
+                vector_potential(m_cb, iz, f);
+                scalar_potential(iz, f[num_components]);
+                add(rf, num_components + 1);
+            } else if (m_has_e) {
+                for (int c = 0; c < num_components; ++c) {
+                    for (std::size_t i = 0; i < f[c].size(); ++i) {
+                        f[c][i] = m_e[c].empty() ? 0.0 : m_e[c][i * nz + iz];
+                    }
+                }
+                add(rf, num_components);
             }
         }
 
@@ -237,84 +255,141 @@ namespace
             line_z.update();
             line_z.coefficients(m_coefficients.data() + i, size);
         }
+
+        // Ez on the axis
+        if (m_has_cb) {
+            m_axis_ez.assign(std::size_t(nz + 2), 0.0);
+            if (m_e[2].empty()) { return; }
+            double const x0 = axis_position(m_extent[0], m_extent[1], nx);
+            double const y0 = axis_position(m_extent[2], m_extent[3], ny);
+            for (int iz = 0; iz < nz; ++iz) {
+                for (int ix = 0; ix < nx; ++ix) {
+                    for (int iy = 0; iy < ny; ++iy) {
+                        line_y.samples()[iy] = m_e[2][(std::size_t(ix) * ny + iy) * nz + iz];
+                    }
+                    line_y.update();
+                    line_x.samples()[ix] = line_y.value(y0);
+                }
+                line_x.update();
+                line_z.samples()[iz] = line_x.value(x0);
+            }
+            line_z.update();
+            line_z.coefficients(m_axis_ez.data(), 1);
+        }
     }
 
-    void
-    FieldMap::static_potential (int iz, std::array<std::vector<double>, 3> & a) const
+    std::vector<double>
+    FieldMap::line_integral (
+        std::vector<amrex::ParticleReal> const & b,
+        bool along_x,
+        int iz
+    ) const
     {
         int const nx = m_shape[0];
         int const ny = m_shape[1];
         int const nz = m_shape[2];
-        double const dx = (double(m_extent[1]) - double(m_extent[0])) / (nx - 1);
-        double const dy = (double(m_extent[3]) - double(m_extent[2])) / (ny - 1);
-        double const x0 = axis_position(m_extent[0], m_extent[1], nx);
-        double const y0 = axis_position(m_extent[2], m_extent[3], ny);
 
-        auto const & [bx, by, bz] = m_b;
-        auto const index = [ny] (int ix, int iy) { return std::size_t(ix) * ny + iy; };
-        for (auto & component : a) { std::fill(component.begin(), component.end(), 0.0); }
+        // the direction of the integral, and the other one
+        int const n = along_x ? nx : ny;
+        int const num_lines = along_x ? ny : nx;
+        std::size_t const stride = along_x ? ny : 1;
+        std::size_t const line_stride = along_x ? 1 : ny;
+        amrex::ParticleReal const first = m_extent[along_x ? 0 : 2];
+        amrex::ParticleReal const last = m_extent[along_x ? 1 : 3];
+        double const axis = axis_position(first, last, n);
+        double const h = (double(last) - double(first)) / (n - 1);
 
-        LineSpline line_x(nx);
-        LineSpline line_y(ny);
+        LineSpline line(n);
         std::vector<double> integral(std::size_t(nx) * ny);
-
-        // integral from the axis along x, of a component of B
-        auto const integrate_x = [&] (std::vector<amrex::ParticleReal> const & b) {
-            for (int iy = 0; iy < ny; ++iy) {
-                for (int ix = 0; ix < nx; ++ix) {
-                    line_x.samples()[ix] = b[index(ix, iy) * nz + iz];
-                }
-                line_x.update();
-                auto const & values = line_x.integral_from(x0);
-                for (int ix = 0; ix < nx; ++ix) { integral[index(ix, iy)] = dx * values[ix]; }
+        for (int l = 0; l < num_lines; ++l) {
+            for (int i = 0; i < n; ++i) {
+                line.samples()[i] = b[(l * line_stride + i * stride) * nz + iz];
             }
-        };
-        // integral from the axis along y, of a component of B
-        auto const integrate_y = [&] (std::vector<amrex::ParticleReal> const & b) {
-            for (int ix = 0; ix < nx; ++ix) {
-                for (int iy = 0; iy < ny; ++iy) {
-                    line_y.samples()[iy] = b[index(ix, iy) * nz + iz];
-                }
-                line_y.update();
-                auto const & values = line_y.integral_from(y0);
-                for (int iy = 0; iy < ny; ++iy) { integral[index(ix, iy)] = dy * values[iy]; }
-            }
-        };
-
-        if (!bz.empty()) {
-            integrate_y(bz);
-            for (std::size_t i = 0; i < integral.size(); ++i) { a[0][i] -= 0.5 * integral[i]; }
-            integrate_x(bz);
-            for (std::size_t i = 0; i < integral.size(); ++i) { a[1][i] += 0.5 * integral[i]; }
-        }
-        if (!by.empty()) {
-            integrate_x(by);
-            for (int ix = 0; ix < nx; ++ix) {
-                std::copy_n(&integral[index(ix, 0)], ny, line_y.samples().begin());
-                line_y.update();
-                double const on_axis = line_y.value(y0);
-                for (int iy = 0; iy < ny; ++iy) {
-                    a[2][index(ix, iy)] -= 0.5 * (integral[index(ix, iy)] + on_axis);
-                }
+            line.update();
+            auto const & values = line.integral_from(axis);
+            for (int i = 0; i < n; ++i) {
+                integral[l * line_stride + i * stride] = h * values[i];
             }
         }
-        if (!bx.empty()) {
-            integrate_y(bx);
+        return integral;
+    }
+
+    void
+    FieldMap::path_integral (
+        std::vector<amrex::ParticleReal> const & fx,
+        std::vector<amrex::ParticleReal> const & fy,
+        double sign_x,
+        double sign_y,
+        int iz,
+        std::vector<double> & f
+    ) const
+    {
+        int const nx = m_shape[0];
+        int const ny = m_shape[1];
+        std::fill(f.begin(), f.end(), 0.0);
+        if (!fx.empty()) {
+            // along x at y, and along x on the axis
+            auto const integral = line_integral(fx, true, iz);
+            double const y0 = axis_position(m_extent[2], m_extent[3], ny);
+            LineSpline line(ny);
+            for (int ix = 0; ix < nx; ++ix) {
+                std::size_t const i = std::size_t(ix) * ny;
+                std::copy_n(&integral[i], ny, line.samples().begin());
+                line.update();
+                double const on_axis = line.value(y0);
+                for (int iy = 0; iy < ny; ++iy) {
+                    f[i + iy] += 0.5 * sign_x * (integral[i + iy] + on_axis);
+                }
+            }
+        }
+        if (!fy.empty()) {
+            // along y at x, and along y on the axis
+            auto const integral = line_integral(fy, false, iz);
+            double const x0 = axis_position(m_extent[0], m_extent[1], nx);
+            LineSpline line(nx);
             for (int iy = 0; iy < ny; ++iy) {
                 for (int ix = 0; ix < nx; ++ix) {
-                    line_x.samples()[ix] = integral[index(ix, iy)];
+                    line.samples()[ix] = integral[std::size_t(ix) * ny + iy];
                 }
-                line_x.update();
-                double const on_axis = line_x.value(x0);
+                line.update();
+                double const on_axis = line.value(x0);
                 for (int ix = 0; ix < nx; ++ix) {
-                    a[2][index(ix, iy)] += 0.5 * (integral[index(ix, iy)] + on_axis);
+                    std::size_t const i = std::size_t(ix) * ny + iy;
+                    f[i] += 0.5 * sign_y * (integral[i] + on_axis);
                 }
             }
         }
     }
 
     void
-    FieldMap::plane (double u, amrex::ParticleReal * values) const
+    FieldMap::vector_potential (
+        Samples const & b,
+        int iz,
+        std::array<std::vector<double>, 4> & a
+    ) const
+    {
+        auto const & [bx, by, bz] = b;
+        std::fill(a[0].begin(), a[0].end(), 0.0);
+        std::fill(a[1].begin(), a[1].end(), 0.0);
+        if (!bz.empty()) {
+            auto const along_y = line_integral(bz, false, iz);
+            auto const along_x = line_integral(bz, true, iz);
+            for (std::size_t i = 0; i < along_x.size(); ++i) {
+                a[0][i] = -0.5 * along_y[i];
+                a[1][i] = 0.5 * along_x[i];
+            }
+        }
+        path_integral(by, bx, -1.0, 1.0, iz, a[2]);
+    }
+
+    void
+    FieldMap::scalar_potential (int iz, std::vector<double> & phi) const
+    {
+        path_integral(m_e[0], m_e[1], -1.0, -1.0, iz, phi);
+    }
+
+    void
+    FieldMap::plane (double u, double k, amrex::ParticleReal * values) const
     {
         int const nz = m_shape[2];
         double const w = std::clamp(u, 0.0, 1.0) * (nz - 1);
@@ -328,10 +403,24 @@ namespace
         };
         std::size_t const size = plane_size();
         double const * const c = m_coefficients.data() + std::size_t(iz) * size;
+        auto const sum = [&weight, size] (double const * f) {
+            return weight[0] * f[0] + weight[1] * f[size] +
+                weight[2] * f[2 * size] + weight[3] * f[3 * size];
+        };
         for (std::size_t i = 0; i < size; ++i) {
-            values[i] = static_cast<amrex::ParticleReal>(
-                weight[0] * c[i] + weight[1] * c[i + size] +
-                weight[2] * c[i + 2 * size] + weight[3] * c[i + 3 * size]);
+            values[i] = static_cast<amrex::ParticleReal>(sum(c + i));
+        }
+        if (!m_has_cb) { return; }
+
+        // the RF vector potential: from A to -w A, plus the part from Ez on the axis
+        double ez = 0.0;
+        for (int i = 0; i < 4; ++i) { ez += weight[i] * m_axis_ez[iz + i]; }
+        std::size_t const nf = num_functions();
+        std::size_t const rf = m_has_b ? num_components : 0;
+        for (std::size_t i = rf; i < size; i += nf) {
+            values[i] = static_cast<amrex::ParticleReal>(-k * sum(c + i));
+            values[i + 1] = static_cast<amrex::ParticleReal>(-k * sum(c + i + 1));
+            values[i + 2] = static_cast<amrex::ParticleReal>(ez - k * sum(c + i + 2));
         }
     }
 
@@ -451,6 +540,12 @@ namespace
 
         FieldMap::Samples b = read("B");
         FieldMap::Samples e = read("E");
+        FieldMap::Samples cb = read("B_rf");
+        for (auto & component : cb) {
+            for (auto & value : component) {
+                value *= static_cast<amrex::ParticleReal>(ablastr::constant::SI::c);
+            }
+        }
         if (!found) { throw error("neither a mesh B nor a mesh E found"); }
 
         auto const last = [&] (int d) { return first[d] + (shape[d] - 1) * spacing[d]; };
@@ -458,10 +553,15 @@ namespace
             static_cast<amrex::ParticleReal>((shape[2] - 1) * spacing[2]),
             FieldMap(
                 shape,
-                {static_cast<amrex::ParticleReal>(first[0]), static_cast<amrex::ParticleReal>(last(0)),
-                 static_cast<amrex::ParticleReal>(first[1]), static_cast<amrex::ParticleReal>(last(1))},
+                {
+                    static_cast<amrex::ParticleReal>(first[0]),
+                    static_cast<amrex::ParticleReal>(last(0)),
+                    static_cast<amrex::ParticleReal>(first[1]),
+                    static_cast<amrex::ParticleReal>(last(1))
+                },
                 std::move(b),
-                std::move(e))
+                std::move(e),
+                std::move(cb))
         };
 #else
         throw std::runtime_error("read_field_map: ImpactX was compiled without openPMD support");

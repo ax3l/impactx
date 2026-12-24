@@ -803,16 +803,19 @@ def test_RFWaveform(sim):
 
 
 @pytest.mark.parametrize("int_order", [2, 4])
-@pytest.mark.parametrize("fields", ["static", "rf", "overlap", "bend"])
+@pytest.mark.parametrize("fields", ["static", "rf_e", "rf_eb", "overlap", "bend"])
 def test_FieldMap3D(sim, fields, int_order):
     # the scheme is symmetric in time for any samples: random numbers switch on all terms
     rng = np.random.default_rng(seed=1)
     bx, by, bz, ex, ey, ez = rng.uniform(-1.0, 1.0, size=(6, 4, 5, 9))
+    cbx, cby, cbz = rng.uniform(-1.0, 1.0, size=(3, 4, 5, 9))
     kwargs = {}
     if fields in ["static", "overlap"]:
         kwargs.update(bx=bx, by=by, bz=bz, bscale=0.8)
-    if fields in ["rf", "overlap"]:
+    if fields in ["rf_e", "rf_eb", "overlap"]:
         kwargs.update(ex=ex, ey=ey, ez=ez, escale=62.0, freq=1.3e9, phase=85.5)
+    if fields in ["rf_eb", "overlap"]:
+        kwargs.update(cbx=cbx, cby=cby, cbz=cbz)
     if fields == "bend":
         by = by + 2.0
         for b in [bx, by, bz]:

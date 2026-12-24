@@ -78,48 +78,52 @@ namespace
             return value;
         };
 
-        // value, first and second derivatives in q of each component of the potential
-        std::array<double, 3> a{};
-        Matrix3 da{};
-        std::array<Matrix3, 3> dda{};
-        auto const add = [&] (int first, double s, double ds, double dds) {
-            for (int i = 0; i < 3; ++i) {
-                double const f = sum(first + i, 0, 0);
-                double const fx = sum(first + i, 1, 0);
-                double const fy = sum(first + i, 0, 1);
-                double const fxy = sum(first + i, 1, 1);
-                a[i] += s * f;
-                da[i][0] += s * fx;
-                da[i][1] += s * fy;
-                da[i][2] += ds * f;
-                dda[i][0][0] += s * sum(first + i, 2, 0);
-                dda[i][1][1] += s * sum(first + i, 0, 2);
-                dda[i][2][2] += dds * f;
-                dda[i][0][1] += s * fxy;
-                dda[i][1][0] += s * fxy;
-                dda[i][0][2] += ds * fx;
-                dda[i][2][0] += ds * fx;
-                dda[i][1][2] += ds * fy;
-                dda[i][2][1] += ds * fy;
-            }
+        // Value, first and second derivatives in q of the three components of the vector
+        // potential and of the scalar potential
+        std::array<double, 4> a{};
+        std::array<std::array<double, 3>, 4> da{};
+        std::array<Matrix3, 4> dda{};
+        auto const add = [&] (int i, int function, double s, double ds, double dds) {
+            double const f = sum(function, 0, 0);
+            double const fx = sum(function, 1, 0);
+            double const fy = sum(function, 0, 1);
+            double const fxy = sum(function, 1, 1);
+            a[i] += s * f;
+            da[i][0] += s * fx;
+            da[i][1] += s * fy;
+            da[i][2] += ds * f;
+            dda[i][0][0] += s * sum(function, 2, 0);
+            dda[i][1][1] += s * sum(function, 0, 2);
+            dda[i][2][2] += dds * f;
+            dda[i][0][1] += s * fxy;
+            dda[i][1][0] += s * fxy;
+            dda[i][0][2] += ds * fx;
+            dda[i][2][0] += ds * fx;
+            dda[i][1][2] += ds * fy;
+            dda[i][2][1] += ds * fy;
         };
-        if (pusher.m_static_factor != 0) { add(0, pusher.m_static_factor, 0.0, 0.0); }
+        if (pusher.m_static_factor != 0) {
+            for (int i = 0; i < 3; ++i) { add(i, i, pusher.m_static_factor, 0.0, 0.0); }
+        }
         if (pusher.m_k > 0) {
             double const k = pusher.m_k;
             double const psi = k * double(c.t) + double(pusher.m_planes[j].phase);
-            double const e = pusher.m_rf_factor;
-            add(nf - 3, -e * std::sin(psi) / k, -e * std::cos(psi), e * k * std::sin(psi));
+            double const s = pusher.m_rf_factor * std::sin(psi);
+            double const co = pusher.m_rf_factor * std::cos(psi);
+            int const first = nf - (pusher.m_has_scalar ? 4 : 3);
+            for (int i = 0; i < 3; ++i) { add(i, first + i, -s / k, -co, k * s); }
+            if (pusher.m_has_scalar) { add(3, first + 3, co, -k * s, -k * k * co); }
         }
 
-        // H = -w - az - pt/beta, with
-        //   w^2 = (1/beta - pt)^2 - 1/(beta gamma)^2 - ux^2 - uy^2 and u = p - a
+        // H = -w - az - pt/beta, with the energy e = 1/beta - pt - phi, u = p - a, and
+        //   w^2 = e^2 - 1/(beta gamma)^2 - ux^2 - uy^2
         double const ib = pusher.m_inv_beta;
-        double const energy = ib - double(c.pt);
+        double const energy = ib - double(c.pt) - a[3];
         std::array<double, 2> const u = {double(c.px) - a[0], double(c.py) - a[1]};
         double const w = std::sqrt(energy * energy - (ib * ib - 1.0) - u[0] * u[0] - u[1] * u[1]);
 
         // first derivatives of the energy and of u, and of w^2/2: q first, then p
-        std::array<double, 6> const de = {0.0, 0.0, 0.0, 0.0, 0.0, -1.0};
+        std::array<double, 6> const de = {-da[3][0], -da[3][1], -da[3][2], 0.0, 0.0, -1.0};
         std::array<std::array<double, 6>, 2> du{};
         std::array<double, 6> dw2{};
         for (int i = 0; i < 2; ++i) {
@@ -130,13 +134,15 @@ namespace
             dw2[v] = energy * de[v] - u[0] * du[0][v] - u[1] * du[1][v];
         }
         auto const second = [&] (int v1, int v2) {
+            bool const positions = v1 < 3 && v2 < 3;
             double ddw2 = de[v1] * de[v2];
+            if (positions) { ddw2 -= energy * dda[3][v1][v2]; }
             for (int i = 0; i < 2; ++i) {
                 ddw2 -= du[i][v1] * du[i][v2];
-                if (v1 < 3 && v2 < 3) { ddw2 += u[i] * dda[i][v1][v2]; }
+                if (positions) { ddw2 += u[i] * dda[i][v1][v2]; }
             }
             double value = -ddw2 / w + dw2[v1] * dw2[v2] / (w * w * w);
-            if (v1 < 3 && v2 < 3) { value -= dda[2][v1][v2]; }
+            if (positions) { value -= dda[2][v1][v2]; }
             return value;
         };
         Hessian h;
@@ -228,6 +234,7 @@ namespace
         m_ny = ny;
         m_num_functions = m_field->num_functions();
         m_plane_size = m_field->plane_size();
+        m_has_scalar = m_field->has_scalar();
         m_xmin = xmin;
         m_ymin = ymin;
         m_inv_dx = static_cast<amrex::ParticleReal>((nx - 1) / (double(xmax) - double(xmin)));
@@ -288,6 +295,7 @@ namespace
                 std::fmod(phase + double(m_k) * double(m_inv_beta) * dz, 2.0 * pi));
             m_field->plane(
                 (double(z0) + dz) / std::abs(double(m_ds)),
+                m_k,
                 coefficients.data() + std::size_t(j) * std::size_t(m_plane_size));
             ++j;
         };
@@ -329,10 +337,12 @@ namespace
                 // the momenta between the kicks
                 for (int i = 0; linear && i < 20; ++i) {
                     amrex::ParticleReal const ux = half.px - a.ax;
+                    amrex::ParticleReal const ut = half.pt + a.phi;
                     amrex::ParticleReal const g =
-                        hh * kinematic_terms(ux, 0_prt, half.pt, m_inv_beta).inv_pz;
-                    half.px = start.px + g * ux * a.dax_dx + hh * a.daz_dx;
-                    half.pt = start.pt + g * ux * a.dax_dt + hh * a.daz_dt;
+                        hh * kinematic_terms(ux, 0_prt, ut, m_inv_beta).inv_pz;
+                    amrex::ParticleReal const ge = g * (m_inv_beta - ut);
+                    half.px = start.px + g * ux * a.dax_dx - ge * a.dphi_dx + hh * a.daz_dx;
+                    half.pt = start.pt + g * ux * a.dax_dt - ge * a.dphi_dt + hh * a.daz_dt;
                 }
                 valid = pusher.step<true>(j, ref, a);
             }

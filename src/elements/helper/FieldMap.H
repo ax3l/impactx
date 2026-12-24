@@ -19,25 +19,31 @@
 
 namespace impactx::elements
 {
-    /** A static magnetic field and an RF electric field on a uniform 3D grid (host only)
+    /** A static magnetic field and an RF field on a uniform 3D grid (host only)
      *
      * The grid includes its boundaries. In z, it spans an element from its entrance to its exit.
      * In x and y, it is relative to the axis of the element, which it must contain.
      *
-     * The class provides the vector potential that a symplectic integrator needs, as a cubic
-     * B-spline in all directions:
+     * The class provides the potentials that a symplectic integrator needs, as cubic B-splines
+     * in all directions:
      *
      * - The static vector potential A follows from integrals of B along the grid lines,
-     *   @see static_potential. It depends on z only through B in the same plane, and its
+     *   @see vector_potential. It depends on z only through B in the same plane, and its
      *   transverse components vanish where Bz vanishes: outside of the field, canonical and
      *   kinetic momenta are the same.
-     * - The electric field E of an RF field E(x,y,z) cos(w t + phase) is, up to a factor and a
-     *   phase, its own vector potential in the gauge without a scalar potential:
-     *   A = -E(x,y,z) sin(w t + phase) / w. The magnetic field is curl A, it fulfills Faraday's
-     *   law exactly.
+     * - An RF field consists of the electric field E(x,y,z) cos(w t + phase) and the magnetic
+     *   field B(x,y,z) sin(w t + phase), with B = -curl(E) / w from Faraday's law.
+     *   With samples of both, the vector potential follows from B as for a static field, plus
+     *   the part -Ez(0,0,z) / w of its component in z. A scalar potential follows from integrals
+     *   of the transverse components of E, @see scalar_potential. Integrals do not amplify the
+     *   errors of the samples close to the axis.
+     * - With samples of E only, E is up to a factor and a phase its own vector potential in the
+     *   gauge without a scalar potential, A = -E(x,y,z) sin(w t + phase) / w. The magnetic field
+     *   is curl(A). It contains derivatives of the samples: errors of E are amplified by
+     *   c / (w h) for samples at a distance h.
      *
-     * For any samples, the magnetic field that acts on the particles is the curl of a smooth
-     * function, and thus free of divergence.
+     * For any samples, the fields that act on the particles are derivatives of smooth
+     * potentials, and thus fulfill Faraday's law and div(B) = 0.
      *
      * An object does not change after its construction, so that elements can share it.
      */
@@ -63,32 +69,39 @@ namespace impactx::elements
          * @param extent first and last position in x and in y, in m: (xmin, xmax, ymin, ymax)
          * @param b static magnetic field (Bx, By, Bz)
          * @param e electric field of the RF field (Ex, Ey, Ez)
+         * @param cb magnetic field of the RF field times c (cBx, cBy, cBz), in the unit of e
          */
         FieldMap (
             std::array<int, 3> shape,
             std::array<amrex::ParticleReal, 4> extent,
             Samples b,
-            Samples e
+            Samples e,
+            Samples cb = {}
         );
 
         /** Number of samples (nx, ny, nz) */
         [[nodiscard]] std::array<int, 3> const & shape () const { return m_shape; }
         /** First and last position in x and in y, in m: (xmin, xmax, ymin, ymax) */
-        [[nodiscard]] std::array<amrex::ParticleReal, 4> const & extent () const { return m_extent; }
+        [[nodiscard]] std::array<amrex::ParticleReal, 4> const &
+        extent () const { return m_extent; }
         /** Samples of the static magnetic field */
         [[nodiscard]] Samples const & b () const { return m_b; }
         /** Samples of the electric field of the RF field */
         [[nodiscard]] Samples const & e () const { return m_e; }
+        /** Samples of the magnetic field of the RF field times c */
+        [[nodiscard]] Samples const & cb () const { return m_cb; }
 
         /** Is there a static magnetic field? */
         [[nodiscard]] bool has_b () const { return m_has_b; }
         /** Is there an RF field? */
         [[nodiscard]] bool has_e () const { return m_has_e; }
+        /** Is there a scalar potential of the RF field? This requires its magnetic field. */
+        [[nodiscard]] bool has_scalar () const { return m_has_cb; }
 
         /** Number of functions per plane, @see plane */
         [[nodiscard]] int num_functions () const
         {
-            return num_components * (int(m_has_b) + int(m_has_e));
+            return num_components * (int(m_has_b) + int(m_has_e)) + int(m_has_cb);
         }
 
         /** Number of values per plane, @see plane */
@@ -100,17 +113,19 @@ namespace impactx::elements
         /** Coefficients of the cubic B-splines in x and y in a plane of constant z
          *
          * For each direction, a spline through n samples has n + 2 coefficients. The functions
-         * are the components of the static vector potential in T m, if there is a static field,
-         * followed by the components of the RF electric field, if there is one.
-         * The index of the function runs fastest, followed by the one in y.
+         * are the components of the static vector potential in T m, if there is a static field.
+         * If there is an RF field, they are followed by the three components of -w A, the part of
+         * the electric field from the vector potential, and by the scalar potential, if there is
+         * one. The index of the function runs fastest, followed by the one in y.
          *
          * @param u position of the plane, from 0 at the first to 1 at the last sample in z
+         * @param k wavenumber w/c of the RF field in 1/m
          * @param[out] values the coefficients, @see plane_size
          */
-        void plane (double u, amrex::ParticleReal * values) const;
+        void plane (double u, double k, amrex::ParticleReal * values) const;
 
     private:
-        /** Integrate the static magnetic field in one plane of samples to a vector potential
+        /** Integrate a magnetic field in one plane of samples to a vector potential
          *
          * This is the average of the two vector potentials that follow from paths along x, then
          * y, and along y, then x, starting on the axis:
@@ -121,20 +136,73 @@ namespace impactx::elements
          * Its curl is B, if the divergence of B is zero. For a uniform Bz, it is the potential
          * (-y, x, 0) Bz/2 of the solenoid elements.
          *
+         * @param b samples of the magnetic field
          * @param iz index of the plane
          * @param[out] a the components of the vector potential at the samples (nx, ny)
          */
-        void static_potential (int iz, std::array<std::vector<double>, 3> & a) const;
+        void vector_potential (
+            Samples const & b,
+            int iz,
+            std::array<std::vector<double>, 4> & a
+        ) const;
+
+        /** Integrate the RF electric field in one plane of samples to a scalar potential
+         *
+         * This is the average for the same paths as in @see vector_potential, for which the
+         * contributions of Ax and Ay cancel:
+         *
+         *   phi = -1/2 [int_0^x (Ex(x',y) + Ex(x',0)) dx' + int_0^y (Ey(x,y') + Ey(0,y')) dy']
+         *
+         * @param iz index of the plane
+         * @param[out] phi the scalar potential at the samples (nx, ny)
+         */
+        void scalar_potential (int iz, std::vector<double> & phi) const;
+
+        /** Average of the integrals of a transverse vector field over both paths from the axis
+         *
+         * @param fx samples of the component that is integrated along x, can be empty
+         * @param fy samples of the component that is integrated along y, can be empty
+         * @param sign_x factor for the integral of fx
+         * @param sign_y factor for the integral of fy
+         * @param iz index of the plane
+         * @param[out] f the integral at the samples (nx, ny)
+         */
+        void path_integral (
+            std::vector<amrex::ParticleReal> const & fx,
+            std::vector<amrex::ParticleReal> const & fy,
+            double sign_x,
+            double sign_y,
+            int iz,
+            std::vector<double> & f
+        ) const;
+
+        /** Integral of a component from the axis along x or y, at the samples (nx, ny)
+         *
+         * @param b the samples
+         * @param along_x integrate in x, or in y?
+         * @param iz index of the plane
+         * @return the integral
+         */
+        [[nodiscard]] std::vector<double> line_integral (
+            std::vector<amrex::ParticleReal> const & b,
+            bool along_x,
+            int iz
+        ) const;
 
         std::array<int, 3> m_shape; //!< number of samples
         std::array<amrex::ParticleReal, 4> m_extent; //!< transverse extent in m
         Samples m_b; //!< static magnetic field
         Samples m_e; //!< electric field of the RF field
+        Samples m_cb; //!< magnetic field of the RF field times c
         bool m_has_b = false; //!< is there a static magnetic field?
         bool m_has_e = false; //!< is there an RF field?
+        bool m_has_cb = false; //!< is there a magnetic field of the RF field?
 
         /** B-spline coefficients, with nz + 2 planes as described in @see plane */
         std::vector<double> m_coefficients;
+
+        /** B-spline coefficients of Ez on the axis, if there is a magnetic field of the RF field */
+        std::vector<double> m_axis_ez;
     };
 
     /** A field map from a file, @see read_field_map */
@@ -146,9 +214,10 @@ namespace impactx::elements
 
     /** Read a field map from an openPMD file
      *
-     * Reads the first iteration in the file, with a static magnetic field from the mesh "B" and
-     * the electric field of an RF field from the mesh "E", both on the same Cartesian grid. One
-     * of them can be missing or zero. WarpX reads external fields from the same files.
+     * Reads the first iteration in the file, with a static magnetic field from the mesh "B", and
+     * the electric and magnetic field of an RF field from the meshes "E" and "B_rf", all on the
+     * same Cartesian grid. Fields can be missing or zero. WarpX reads external fields from the
+     * same files, from the meshes "B" and "E".
      *
      * @param openpmd_path path to openPMD series as accepted by openPMD::Series
      * @return the field map in SI units

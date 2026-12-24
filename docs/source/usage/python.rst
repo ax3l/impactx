@@ -2893,6 +2893,75 @@ The aperture is disabled entirely only if both planes are zero or less, which is
    :param nslice: number of slices used for the application of space charge
    :param name: an optional name for the element
 
+.. py:class:: impactx.elements.FieldMap3D(*, ds, xmin, xmax, ymin, ymax, bx=None, by=None, bz=None, bscale=1, ex=None, ey=None, ez=None, cbx=None, cby=None, cbz=None, escale=1, freq=0, phase=0, follow_orbit=False, x_in=0, phi_in=0, dx=0, dy=0, rotation=0, aperture_x=0, aperture_y=0, int_order=2, mapsteps=10, nslice=1, name=None)
+
+   A static magnetic field and an RF field on a uniform 3D grid, which can overlap.
+   See :ref:`theory-field-maps`.
+
+   Particles are tracked with a symplectic integrator and without a paraxial approximation.
+   The map is symplectic for any samples of the fields.
+
+   The samples are arrays with the shape ``(nx, ny, nz)``, with at least four samples in every direction.
+   Components that are ``None`` vanish.
+   The first and last sample in z are at the entrance and exit of the element, and the axis of the element is at :math:`x = y = 0`.
+   Particles that leave the grid in x or y are lost.
+   The functions in :ref:`usage-python-field-maps` read, complete and write field maps, and return the samples and the grid as keyword arguments of this element.
+
+   The RF field for the global time :math:`t` is
+
+   .. math::
+
+      \mathbf{E}(x,y,z,t) = \mathbf{E}(x,y,z) \cos(2 \pi f t + \phi) , \qquad
+      \mathbf{B}(x,y,z,t) = \mathbf{B}(x,y,z) \sin(2 \pi f t + \phi) , \qquad
+      c \mathbf{B}(x,y,z) = - \frac{c}{2 \pi f} \nabla \times \mathbf{E}(x,y,z) .
+
+   The sign of the magnetic field depends on this convention for the phase: check it for fields from other programs.
+   Without ``cbx``, ``cby`` and ``cbz``, the magnetic field follows from derivatives of the samples of the electric field.
+   This needs accurate samples: their errors are amplified by :math:`c / (2 \pi f h)` for the distance :math:`h` of the samples, which changes the focusing.
+   Provide the magnetic field for fields from a numerical field solver.
+
+   By default, the reference particle stays on the axis of the element, and only its energy and time change.
+   This is for elements that do not deflect particles on the axis, such as quadrupoles, solenoids, and RF cavities.
+   With ``follow_orbit``, the reference particle follows its orbit in the horizontal plane :math:`y = 0`, as in dipole magnets.
+   Then, the field must vanish at the entrance and exit of the element.
+
+   .. note::
+
+      At slices inside of the field, the momenta of the particles are canonical momenta.
+      They are the same as the kinetic momenta where the longitudinal magnetic field and the transverse electric field vanish.
+
+   :param ds: length of the map in m
+   :param xmin: position of the first samples in x in m
+   :param xmax: position of the last samples in x in m
+   :param ymin: position of the first samples in y in m
+   :param ymax: position of the last samples in y in m
+   :param bx: samples of the x component of the static magnetic field
+   :param by: samples of the y component of the static magnetic field
+   :param bz: samples of the z component of the static magnetic field
+   :param bscale: scaling factor for the static magnetic field; the scaled field is in T
+   :param ex: samples of the x component of the RF electric field
+   :param ey: samples of the y component of the RF electric field
+   :param ez: samples of the z component of the RF electric field
+   :param cbx: samples of the x component of the RF magnetic field times the speed of light, in the unit of the electric field
+   :param cby: samples of the y component of the RF magnetic field times the speed of light, in the unit of the electric field
+   :param cbz: samples of the z component of the RF magnetic field times the speed of light, in the unit of the electric field
+   :param escale: scaling factor for the RF field in 1/m
+                  = charge / (particle rest energy in MeV) for samples in MV/m
+   :param freq: RF frequency in Hz
+   :param phase: RF driven phase in degrees
+   :param follow_orbit: does the reference particle follow its orbit in the field?
+   :param x_in: with ``follow_orbit``, horizontal position of the reference particle in the map at the entrance in m
+   :param phi_in: with ``follow_orbit``, horizontal angle of the reference particle to the axis of the map at the entrance in degrees
+   :param dx: horizontal translation error in m
+   :param dy: vertical translation error in m
+   :param rotation: rotation error in the transverse plane [degrees]
+   :param aperture_x: horizontal half-aperture (elliptical) in m
+   :param aperture_y: vertical half-aperture (elliptical) in m
+   :param int_order: order of the symplectic integration in the step size (2 or 4)
+   :param mapsteps: number of integration steps per slice; a step of fourth order consists of five steps of second order
+   :param nslice: number of slices used for the application of space charge
+   :param name: an optional name for the element
+
 .. py:class:: impactx.elements.SoftSolenoid(*, ds, bscale, cos_coefficients=None, sin_coefficients=None, z=None, field_on_axis=None, ncoef=None, unit=0, dx=0, dy=0, rotation=0, aperture_x=0, aperture_y=0, mapsteps=10, nslice=1, name=None)
 
    A soft-edge solenoid.  See :ref:`Models of Soft-Edge Elements <theory-softedge-elements>`.
@@ -3335,6 +3404,99 @@ Each lattice element provides a ``.to_dict()`` method, which can be used to seri
    :param list: element lattice list
    :param ds: spacing in meters along s to add an element
    :param element: the extra element to add every s
+
+
+.. _usage-python-field-maps:
+
+Field Maps
+----------
+
+The module ``impactx.field_maps`` reads, completes and writes the fields of :py:class:`impactx.elements.FieldMap3D` elements.
+All functions describe a field map as a dictionary with keyword arguments of this element: ``ds``, ``xmin``, ``xmax``, ``ymin``, ``ymax``, and the components of the fields.
+
+.. code-block:: python
+
+   from impactx import elements, field_maps
+
+   # one octant of a dipole magnet, positions in cm and field in Gauss
+   fields = field_maps.read_table("magnet.txt", length_unit=1.0e-2, field_unit=1.0e-4)
+   fields = field_maps.mirror(fields, "x", "tangential")
+   fields = field_maps.mirror(fields, "y", "normal")
+   fields = field_maps.mirror(fields, "-z", "tangential")
+   magnet = elements.FieldMap3D(**fields, follow_orbit=True, int_order=4, mapsteps=50)
+
+   # RF cavity with rotational symmetry
+   fields = field_maps.read_superfish("cavity.txt", max_radius=0.03)
+   cavity = elements.FieldMap3D(**fields, escale=1.0 / ref.mass_MeV, freq=805.0e6, phase=-20.0)
+
+Field maps in openPMD files have the layout of the external fields of WarpX: a mesh ``B`` for a static magnetic field, and a mesh ``E`` for the electric field of an RF field.
+ImpactX adds an optional mesh ``B_rf`` for the magnetic field of the RF field.
+
+.. py:function:: impactx.field_maps.read_table(file, columns=("x", "y", "z", "bx", "by", "bz"), length_unit=1.0, field_unit=1.0, **kwargs)
+
+   Read a field map from a text file with one line per grid point, in any order.
+
+   :param file: file name
+   :param columns: names of the columns: ``x``, ``y``, ``z``, and the components of the fields (``bx``, ..., ``ex``, ..., ``cbx``, ...); columns with other names are ignored
+   :param length_unit: unit of the positions in m
+   :param field_unit: factor for the samples, e.g., ``1.0e-4`` for a magnetic field in Gauss
+   :param kwargs: further arguments of :py:func:`numpy.loadtxt`, such as ``skiprows``
+   :return: field map
+
+.. py:function:: impactx.field_maps.mirror(fields, axis, field_lines)
+
+   Complete a field map that covers only one side of a symmetry plane.
+   The plane contains the first or the last samples in the direction of ``axis``. For ``"x"`` and ``"y"``, this is the plane :math:`x = 0` or :math:`y = 0`.
+
+   :param fields: field map
+   :param axis: direction normal to the symmetry plane: ``"x"``, ``"y"``, ``"-z"`` to add the mirror image before the first plane in z, or ``"z"`` to add it after the last one
+   :param field_lines: ``"normal"`` if the field lines cross the plane at a right angle, such as the midplane :math:`y = 0` of a dipole magnet, or ``"tangential"`` if they do not cross it, such as its plane :math:`x = 0`. For an RF field, these are the lines of the electric field.
+   :return: completed field map
+
+.. py:function:: impactx.field_maps.from_axisymmetric(r, z, radial, axial, half_width=None, num_samples=None, field="e", azimuthal=None)
+
+   Field map on a Cartesian grid from a field with rotational symmetry.
+
+   :param r: radii of the samples in m, starting at the axis
+   :param z: positions of the samples in m, with a uniform distance
+   :param radial: samples of the radial component, with the shape ``(nr, nz)``
+   :param axial: samples of the longitudinal component, with the shape ``(nr, nz)``
+   :param half_width: half of the width of the Cartesian grid in m, by default the largest radius. The field is extrapolated outside of the largest radius, in the corners of the grid: use the aperture of the element for particles that do not stay inside.
+   :param num_samples: number of samples in x and in y, by default two per sample in the radius
+   :param field: ``"e"`` for the electric field of an RF field, or ``"b"`` for a static magnetic field
+   :param azimuthal: samples of the azimuthal component of the magnetic field of the RF field, times the speed of light, in the unit of the electric field
+   :return: field map
+
+.. py:function:: impactx.field_maps.read_superfish(file, max_radius=None, half_width=None, num_samples=None)
+
+   Read the field of an RF cavity from a table of the program SF7 of Poisson Superfish.
+
+   :param file: file name of a table on a rectangular grid, with the columns Z, R, Ez, Er, \|E\| and H
+   :param max_radius: ignore samples at larger radii in m, for tables that extend into the walls of the cavity
+   :param half_width: half of the width of the Cartesian grid in m, see :py:func:`impactx.field_maps.from_axisymmetric`
+   :param num_samples: number of samples in x and in y, see :py:func:`impactx.field_maps.from_axisymmetric`
+   :return: field map, with the electric field and the magnetic field times the speed of light in MV/m
+
+.. py:function:: impactx.field_maps.read_openpmd(openpmd_path)
+
+   Read a field map from the first iteration in an openPMD file.
+   Samples of the RF magnetic field are multiplied with the speed of light.
+
+   :param openpmd_path: path to the openPMD series
+   :return: field map in SI units
+
+.. py:function:: impactx.field_maps.write_openpmd(openpmd_path, *, ds, xmin, xmax, ymin, ymax, **components)
+
+   Write a field map to an openPMD file, e.g., for the inputs file of ImpactX.
+   This needs the Python package ``openpmd-api``.
+
+   :param openpmd_path: path to the openPMD series
+   :param ds: length of the map in m
+   :param xmin: position of the first samples in x in m
+   :param xmax: position of the last samples in x in m
+   :param ymin: position of the first samples in y in m
+   :param ymax: position of the last samples in y in m
+   :param components: samples of the fields, with a static magnetic field in T and an RF field in V/m
 
 
 .. _usage-python-linac:

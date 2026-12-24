@@ -101,7 +101,13 @@ def straight_fields(magnet, rf):
     return fields
 
 
-def straight_map(magnet, rf, nx=25, nz=121, deflect=1.0, **kwargs):
+def straight_map(magnet, rf, nx=25, nz=121, deflect=1.0, rf_b=False, **kwargs):
+    """A field map with the samples of the fields
+
+    @param magnet scaling factor of the static magnetic field
+    @param rf scaling factor of the RF field
+    @param rf_b with samples of the magnetic field of the RF field?
+    """
     x = np.linspace(-half_width, half_width, nx)
     X, Y, Z = np.meshgrid(x, x, np.linspace(0.0, ds, nz), indexing="ij")
     if magnet:
@@ -110,6 +116,9 @@ def straight_map(magnet, rf, nx=25, nz=121, deflect=1.0, **kwargs):
     if rf:
         ex, ey, ez = rf_e(X, Y, Z, deflect=deflect)
         kwargs.update(ex=ex, ey=ey, ez=ez, escale=rf, freq=freq, phase=phase)
+        if rf_b:
+            cb = [-b / k for b in curl(rf_e, X, Y, Z, deflect=deflect)]
+            kwargs.update(zip(["cbx", "cby", "cbz"], cb))
     return elements.FieldMap3D(
         ds=ds,
         xmin=-half_width,
@@ -117,6 +126,28 @@ def straight_map(magnet, rf, nx=25, nz=121, deflect=1.0, **kwargs):
         ymin=-half_width,
         ymax=half_width,
         **kwargs,
+    )
+
+
+# RF gap with rotational symmetry
+KZ = 40.0  # 1/m
+
+
+def gap_field(r, z):
+    """Amplitudes of an RF field with Ez = cos(KZ z) on the axis: Er, Ez, and c Bphi"""
+    kr = np.sqrt(KZ**2 - k**2)
+
+    def bessel_i(n, u):
+        """modified Bessel functions I_0(u) and I_1(u)"""
+        angle = (np.arange(32) + 0.5) * np.pi / 32
+        return np.mean(
+            np.exp(np.multiply.outer(u, np.cos(angle))) * np.cos(n * angle), axis=-1
+        )
+
+    return (
+        KZ / kr * bessel_i(1, kr * r) * np.sin(KZ * z),
+        bessel_i(0, kr * r) * np.cos(KZ * z),
+        -k / kr * bessel_i(1, kr * r) * np.cos(KZ * z),
     )
 
 
@@ -240,9 +271,17 @@ PARTICLES = np.array(
 
 @double_only
 @pytest.mark.parametrize(
-    ("magnet", "rf"), [(1.0, 0.0), (0.0, 1.0), (1.0, 1.0)], ids=["static", "rf", "both"]
+    ("magnet", "rf", "rf_b"),
+    [
+        (1.0, 0.0, False),
+        (0.0, 1.0, False),
+        (1.0, 1.0, False),
+        (0.0, 1.0, True),
+        (1.0, 1.0, True),
+    ],
+    ids=["static", "rf_e", "static_rf_e", "rf_eb", "static_rf_eb"],
 )
-def test_vs_integration(sim, magnet, rf):
+def test_vs_integration(sim, magnet, rf, rf_b):
     """Tracking converges to the motion under the Lorentz force"""
     kin_energy_MeV = 20.0
     ref = sim.beam.ref
@@ -261,7 +300,14 @@ def test_vs_integration(sim, magnet, rf):
     for int_order, mapsteps in [(2, 10), (2, 20), (4, 5), (4, 10)]:
         out = push(
             sim,
-            straight_map(magnet, rf, int_order=int_order, mapsteps=mapsteps, nslice=2),
+            straight_map(
+                magnet,
+                rf,
+                rf_b=rf_b,
+                int_order=int_order,
+                mapsteps=mapsteps,
+                nslice=2,
+            ),
             PARTICLES,
             kin_energy_MeV,
         )
@@ -357,17 +403,18 @@ def test_bend_vs_integration(sim):
 
 
 @double_only
-@pytest.mark.parametrize("name", ["straight", "bend"])
+@pytest.mark.parametrize("name", ["straight", "straight_rf_b", "bend"])
 def test_slices_and_transfer_map(sim, name):
     """Slices do not change the result, and the linear map is the Jacobian of the tracking"""
-    kin_energy_MeV = 20.0 if name == "straight" else 1000.0
+    kin_energy_MeV = 1000.0 if name == "bend" else 20.0
 
     def field_map(mapsteps, nslice):
         kwargs = dict(mapsteps=mapsteps, nslice=nslice)
-        if name == "straight":
-            # without a deflection, so that the axis is an orbit
-            return straight_map(1.0, 1.0, deflect=0.0, **kwargs)
-        return bend_map(1.1, **kwargs)
+        if name == "bend":
+            return bend_map(1.1, **kwargs)
+        # without a deflection, so that the axis is an orbit
+        rf_b = name == "straight_rf_b"
+        return straight_map(1.0, 1.0, deflect=0.0, rf_b=rf_b, **kwargs)
 
     one = push(sim, field_map(40, 1), PARTICLES, kin_energy_MeV)
     four = push(sim, field_map(10, 4), PARTICLES, kin_energy_MeV)
@@ -387,6 +434,44 @@ def test_slices_and_transfer_map(sim, name):
     M = np.array(lattice.transfer_map(ref).to_numpy())
     np.testing.assert_allclose(jacobian, M, rtol=0, atol=1.0e-6 * np.abs(M).max())
     np.testing.assert_allclose(M.T @ J @ M, bg_in / bg_out * J, rtol=0, atol=1.0e-11)
+
+
+@double_only
+@pytest.mark.parametrize("num_samples", [11, 41])
+def test_rounded_samples(sim, num_samples):
+    """With both fields of an RF cavity, the errors of the samples are not amplified
+
+    Tables of field solvers are accurate to a few digits. If the magnetic field follows from the
+    samples of the electric field, their errors are divided by the distance of the samples.
+    """
+    kin_energy_MeV = (
+        16.0  # the particles see the accelerating phase over the whole length
+    )
+    r = np.linspace(0.0, 0.015, 21)
+    z = np.linspace(-np.pi / KZ, np.pi / KZ, 81)
+    samples = np.array(gap_field(*np.meshgrid(r, z, indexing="ij")))
+    noise = np.random.default_rng(seed=1).uniform(-1.0e-3, 1.0e-3, samples.shape)
+    noise[[0, 2], 0] = 0.0  # Er and Bphi vanish on the axis
+
+    ref = sim.beam.ref
+    maps = []
+    for e_r, e_z, cb_phi in [samples, samples * (1.0 + noise)]:
+        fields = field_maps.from_axisymmetric(
+            r, z, e_r, e_z, num_samples=num_samples, azimuthal=cb_phi
+        )
+        ref.reset()
+        ref.set_charge_qe(1.0).set_mass_MeV(mass_MeV).set_kin_energy_MeV(kin_energy_MeV)
+        el = elements.FieldMap3D(
+            escale=0.02, freq=freq, phase=-120.0, mapsteps=80, **fields
+        )
+        lattice = elements.KnownElementsList([el])
+        maps.append(np.array(lattice.transfer_map(ref).to_numpy()))
+    exact, rounded = maps
+    print(exact[1, 0], rounded[1, 0], exact[5, 4], rounded[5, 4])
+    assert abs(exact[1, 0]) > 0.05
+    assert rounded[1, 0] == pytest.approx(exact[1, 0], rel=1.0e-2)
+    assert rounded[3, 2] == pytest.approx(exact[3, 2], rel=1.0e-2)
+    assert rounded[5, 4] == pytest.approx(exact[5, 4], rel=1.0e-3)
 
 
 def test_uniform_gradient(sim):
@@ -464,6 +549,8 @@ def test_invalid_parameters():
         elements.FieldMap3D(bx=np.nan * b, **kwargs)
     with pytest.raises(ValueError, match="contain the axis"):
         elements.FieldMap3D(bx=b, **{**kwargs, "xmin": 0.05})
+    with pytest.raises(ValueError, match="needs its electric field"):
+        elements.FieldMap3D(cbx=b, freq=1.0e9, **kwargs)
     with pytest.raises(ValueError, match="freq"):
         elements.FieldMap3D(ez=b, **kwargs)
     with pytest.raises(ValueError, match="int_order"):
@@ -495,7 +582,7 @@ def random_map(shape=(5, 6, 7)):
         xmax=0.3,
         ymin=-0.2,
         ymax=0.3,
-        **{name: rng.normal(size=shape) for name in ["bx", "bz", "ey"]},
+        **{name: rng.normal(size=shape) for name in ["bx", "bz", "ey", "cbx"]},
     )
 
 
@@ -530,7 +617,7 @@ def test_openpmd_axis_order(tmp_path, data_order):
     series = io.Series(path, io.Access.create)
     # like WarpX, which writes z, y, x or, from Fortran, x, y, z with inverse attributes
     order = [2, 1, 0] if data_order == "C" else [0, 1, 2]
-    for name in ["B", "E"]:
+    for name, prefix in [("B", "b"), ("E", "e"), ("B_rf", "cb")]:
         mesh = series.iterations[3].meshes[name]
         mesh.geometry = io.Geometry.cartesian
         mesh.data_order = data_order
@@ -539,8 +626,10 @@ def test_openpmd_axis_order(tmp_path, data_order):
         mesh.grid_global_offset = [[-10.0, -20.0, 5.0][d] for d in order]
         mesh.grid_unit_SI = 0.01
         for axis in "xyz":
-            samples = expected.get(name.lower() + axis, np.zeros((5, 6, 7)))
+            samples = expected.get(prefix + axis, np.zeros((5, 6, 7)))
             samples = np.ascontiguousarray(0.5 * samples.T)
+            if name == "B_rf":
+                samples = samples / c
             component = mesh[axis]
             component.position = [0.0, 0.0, 0.0]
             component.unit_SI = 2.0
@@ -627,8 +716,8 @@ def test_table(tmp_path):
     y = np.linspace(expected["ymin"], expected["ymax"], ny)
     z = np.linspace(-0.2, 0.4, nz)
     X, Y, Z = np.meshgrid(x, y, z, indexing="ij")
-    columns = ("z", "x", "y", "unused", "bx", "ey", "bz")
-    data = [Z, X, Y, 0.0 * X, expected["bx"], expected["ey"], expected["bz"]]
+    columns = ("z", "x", "y", "unused", "bx", "ey", "bz", "cbx")
+    data = [Z, X, Y, 0.0 * X, *[expected[name] for name in columns[4:]]]
     table = np.array([100.0 * a.ravel() for a in data]).T
     np.random.default_rng(seed=2).shuffle(table)
     path = tmp_path / "map.txt"
@@ -685,35 +774,27 @@ def test_mirror():
 
 def test_axisymmetric(tmp_path):
     """Fields with rotational symmetry, and tables of Superfish"""
-    kz = 40.0
-    kr = np.sqrt(kz**2 - k**2)
-
-    def bessel_i(n, u):
-        """modified Bessel functions I_0(u) and I_1(u)"""
-        angle = (np.arange(32) + 0.5) * np.pi / 32
-        return np.mean(
-            np.exp(np.multiply.outer(u, np.cos(angle))) * np.cos(n * angle), axis=-1
-        )
-
-    def field(r, z):
-        return (
-            kz / kr * bessel_i(1, kr * r) * np.sin(kz * z),
-            bessel_i(0, kr * r) * np.cos(kz * z),
-        )
-
     r = np.linspace(0.0, 0.015, 31)
     z = np.linspace(-0.05, 0.05, 41)
     R, Z = np.meshgrid(r, z, indexing="ij")
-    e_r, e_z = field(R, Z)
-    fields = field_maps.from_axisymmetric(r, z, e_r, e_z, num_samples=25)
+    e_r, e_z, cb_phi = gap_field(R, Z)
+    fields = field_maps.from_axisymmetric(
+        r, z, e_r, e_z, num_samples=25, azimuthal=cb_phi
+    )
 
     x = np.linspace(-0.015, 0.015, 25)
     X, Y, Z = np.meshgrid(x, x, z, indexing="ij")
     R = np.hypot(X, Y)
-    f_r, f_z = field(R, Z)
+    f_r, f_z, f_phi = gap_field(R, Z)
     cos = np.divide(X, R, out=np.zeros_like(X), where=R > 0.0)
     sin = np.divide(Y, R, out=np.zeros_like(Y), where=R > 0.0)
-    for name, expected in [("ex", f_r * cos), ("ey", f_r * sin), ("ez", f_z)]:
+    for name, expected in [
+        ("ex", f_r * cos),
+        ("ey", f_r * sin),
+        ("ez", f_z),
+        ("cbx", -f_phi * sin),
+        ("cby", f_phi * cos),
+    ]:
         error = np.abs(fields[name] - expected)
         assert np.max(error[R <= 0.015]) < 1.0e-8
         # extrapolated
@@ -729,12 +810,27 @@ def test_axisymmetric(tmp_path):
         f.write("    (cm)   (cm)   (MV/m)   (MV/m)   (MV/m)   (A/m)\n")
         for j in range(len(r)):
             for i in range(len(z)):
-                row = [100.0 * z[i], 100.0 * r[j], e_z[j, i], e_r[j, i], 0.0, 0.0]
+                h = -cb_phi[j, i] * 1.0e6 / 376.730313  # from MV/m to A/m
+                row = [100.0 * z[i], 100.0 * r[j], e_z[j, i], e_r[j, i], 0.0, h]
                 f.write(" ".join(f"{value:.12e}" for value in row) + "\n")
         f.write("\nPower and stored energy integrals\n")
     from_file = field_maps.read_superfish(path, num_samples=25)
     for name in fields:
         np.testing.assert_allclose(from_file[name], fields[name], atol=1.0e-9)
+
+    # one half of the gap is enough
+    half = field_maps.from_axisymmetric(
+        r,
+        z[20:],
+        e_r[:, 20:],
+        e_z[:, 20:],
+        num_samples=25,
+        azimuthal=cb_phi[:, 20:],
+    )
+    half = field_maps.mirror(half, "-z", "normal")
+    for name in fields:
+        np.testing.assert_allclose(half[name], fields[name], atol=1.0e-12)
+
     small = field_maps.read_superfish(path, max_radius=0.01)
     assert small["xmax"] == pytest.approx(0.01)
     assert small["ez"].shape == (41, 41, 41)

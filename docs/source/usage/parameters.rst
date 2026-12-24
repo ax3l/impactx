@@ -1074,6 +1074,112 @@ This requires these additional parameters:
     Number of slices used for the application of space charge.
 
 
+``fieldmap_3d``
+^^^^^^^^^^^^^^^
+
+``fieldmap_3d`` for a static magnetic field and an RF field on a uniform 3D grid, see :py:class:`impactx.elements.FieldMap3D`,
+e.g. for an element ``<field_map_name>.type = fieldmap_3d``.
+This requires these additional parameters:
+
+.. pp:param:: <field_map_name>.openpmd_path
+    :type: ``string``
+
+    Path to an openPMD series with the fields on a Cartesian grid.
+    Its first iteration has a mesh ``B`` for a static magnetic field, a mesh ``E`` for the electric field of an RF field, or both.
+    A mesh ``B_rf`` for the magnetic field of the RF field is optional.
+    See :ref:`usage-python-field-maps` to write such files.
+
+.. pp:param:: <field_map_name>.ds
+    :type: ``float``
+    :unit: m
+
+    The segment length.
+    By default, this is the length of the grid in the file.
+
+.. pp:param:: <field_map_name>.bscale
+    :type: ``float``
+    :default: ``1``
+
+    Scaling factor for the static magnetic field.
+
+.. pp:param:: <field_map_name>.escale
+    :type: ``float``
+    :default: ``1``
+
+    Scaling factor for the RF field: charge divided by the particle rest energy, in 1/V for a field in V/m.
+
+.. pp:param:: <field_map_name>.freq
+    :type: ``float``
+    :unit: Hz
+    :default: ``0``
+
+    The RF frequency.
+
+.. pp:param:: <field_map_name>.phase
+    :type: ``float``
+    :unit: degree
+    :default: ``0``
+
+    The RF driven phase: the phase at the time ``t=0``.
+
+.. pp:param:: <field_map_name>.follow_orbit
+    :type: ``boolean``
+    :default: ``false``
+
+    Whether the reference particle follows its orbit in the horizontal plane, as in dipole magnets, or stays on the axis of the element.
+
+.. pp:param:: <field_map_name>.x_in
+    :type: ``float``
+    :unit: m
+    :default: ``0``
+
+    Horizontal position of the reference particle in the map at the entrance, with ``follow_orbit``.
+
+.. pp:param:: <field_map_name>.phi_in
+    :type: ``float``
+    :unit: degree
+    :default: ``0``
+
+    Horizontal angle of the reference particle to the axis of the map at the entrance, with ``follow_orbit``.
+
+.. pp:param:: <field_map_name>.dx/dy
+    :link_aliases: <field_map_name>.dx <field_map_name>.dy
+    :type: ``float``
+    :unit: m
+
+    Horizontal / vertical translation error.
+
+.. pp:param:: <field_map_name>.rotation
+    :type: ``float``
+    :unit: degree
+
+    Rotation error in the transverse plane.
+
+.. pp:param:: <field_map_name>.aperture_x/y
+    :link_aliases: <field_map_name>.aperture_x <field_map_name>.aperture_y
+    :type: ``float``
+    :unit: m
+
+    Horizontal / vertical half-aperture (elliptical).
+
+.. pp:param:: <field_map_name>.int_order
+    :type: ``integer``
+    :default: ``2``
+
+    The order used for the symplectic integration (2 or 4).
+
+.. pp:param:: <field_map_name>.mapsteps
+    :type: ``integer``
+    :default: ``10``
+
+    The number of integration steps per slice.
+
+.. pp:param:: <field_map_name>.nslice
+    :type: ``integer``
+
+    The number of slices used for the application of space charge.
+
+
 ``foil``
 ^^^^^^^^
 

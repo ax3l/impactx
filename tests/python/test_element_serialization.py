@@ -393,7 +393,8 @@ def all_elements():
         )
     )
 
-    bx, by, bz, ex, ey, ez = np.random.default_rng(seed=1).normal(size=(6, 4, 5, 6))
+    rng = np.random.default_rng(seed=1)
+    bx, by, bz, ex, ey, ez, cbx, cby, cbz = rng.normal(size=(9, 4, 5, 6))
     lattice.append(
         elements.FieldMap3D(
             ds=0.5,
@@ -408,6 +409,9 @@ def all_elements():
             ex=ex,
             ey=ey,
             ez=ez,
+            cbx=cbx,
+            cby=cby,
+            cbz=cbz,
             escale=2.0,
             freq=1.3e9,
             phase=45.0,
