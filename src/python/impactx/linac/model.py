@@ -83,6 +83,7 @@ class LinacModel:
     * :py:class:`CurrentMonitor`: ``current`` [A]
 
     Changes are tracked from the last checkpoint in front of the first changed element.
+    Particle spin is not supported.
 
     Parameters
     ----------
@@ -124,7 +125,9 @@ class LinacModel:
         self._initial = _save_beam(sim.beam)
         self._elements = {}
         for name, cavity in linac.cavities.items():
-            first = min(e.s for e in linac.select("gap") if e.settings["cavity"] == name)
+            first = min(
+                e.s for e in linac.select("gap") if e.settings["cavity"] == name
+            )
             self._elements[name] = ("cavity", cavity, first)
         for e in linac.elements:
             if e.kind in _SETTINGS:

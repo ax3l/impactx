@@ -87,7 +87,9 @@ class BeamPositionMonitor(Instrument):
         if moments is None:
             return {"x": 0.0, "y": 0.0, "phase": 0.0, "amplitude": 0.0}
         k = 2.0 * math.pi * self.frequency / C0
-        phase = math.degrees(math.remainder(k * (beam.ref.t + moments["mean_t"]), math.tau))
+        phase = math.degrees(
+            math.remainder(k * (beam.ref.t + moments["mean_t"]), math.tau)
+        )
         damping = math.exp(-0.5 * (k * moments["sigma_t"]) ** 2)
         return {
             "x": moments["mean_x"],

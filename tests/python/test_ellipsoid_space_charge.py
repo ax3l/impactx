@@ -137,9 +137,7 @@ def test_ellipsoid_vs_analytic():
 def test_ellipsoid_vs_3D():
     """The kicks of a uniformly charged ellipsoid agree with the particle-in-cell model"""
     positions = ellipsoid(400_000) * SEMI_AXES
-    weights = np.full(
-        len(positions), bunch_charge_C / 1.602176634e-19 / len(positions)
-    )
+    weights = np.full(len(positions), bunch_charge_C / 1.602176634e-19 / len(positions))
     out, _ = kick("Ellipsoid3D", positions, weights)
     pic, _ = kick("3D", positions, weights)
 

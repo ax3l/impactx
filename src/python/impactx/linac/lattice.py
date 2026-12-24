@@ -61,7 +61,9 @@ class LinacElement:
     kind: str
     s: float  #: position of the center from the start of the lattice, in m
     length: float = 0.0  #: length, in m
-    sequence: str = ""  #: name of the sequence of elements that this element is a part of
+    sequence: str = (
+        ""  #: name of the sequence of elements that this element is a part of
+    )
     settings: dict = field(default_factory=dict)
 
     @property
@@ -81,7 +83,8 @@ class Cavity:
 
     The phase is the one of the reference particle in the center of the first gap, for the
     settings of the linac for which the cavities were timed, see
-    :py:meth:`LinacLattice.set_timing`.
+    :py:meth:`LinacLattice.set_timing`. The energy gain is proportional to the charge and to the
+    cosine of the phase: negative ions are accelerated at phases around 180 degrees.
     """
 
     name: str
@@ -206,7 +209,9 @@ class LinacLattice:
                     amplitude=float(cavity.get("ampl")),
                 )
             has_phase = set()
-            items = sorted(node.iterfind("accElement"), key=lambda n: float(n.get("pos")))
+            items = sorted(
+                node.iterfind("accElement"), key=lambda n: float(n.get("pos"))
+            )
             for item in items:
                 element = self._read_element(item, sequence)
                 self.elements.append(element)
@@ -374,6 +379,8 @@ class LinacLattice:
         """
         if field_sequences is True:
             field_sequences = list(self.sequences)
+        elif not field_sequences:
+            field_sequences = []
         unknown = set(field_sequences) - set(self.sequences)
         if unknown:
             raise ValueError(f"unknown sequences: {', '.join(sorted(unknown))}")
@@ -675,9 +682,13 @@ class _Builder:
         elif e.kind == "gap":
             self.append_gap(e)
         elif e.kind == "hcorrector":
-            self.append_kick(e, 0.0, e.settings["field"], e.settings["effective_length"])
+            self.append_kick(
+                e, 0.0, e.settings["field"], e.settings["effective_length"]
+            )
         elif e.kind == "vcorrector":
-            self.append_kick(e, e.settings["field"], 0.0, e.settings["effective_length"])
+            self.append_kick(
+                e, e.settings["field"], 0.0, e.settings["effective_length"]
+            )
         elif e.kind == "marker":
             self.append(elements.Marker(e.name))
         elif e.kind == "window":
@@ -698,6 +709,10 @@ class _Builder:
         p = e.settings
         cavity = self.linac.cavities[p["cavity"]]
         if self.gap_model == "ttf":
+            if not p["ttf_T"] and not p["ttf_S"]:
+                raise ValueError(
+                    f"{e.name} has no transit time factors: use gap_model='constant'"
+                )
             voltage, ttf = p["voltage"], {"ttf_T": p["ttf_T"], "ttf_S": p["ttf_S"]}
         else:
             voltage, ttf = p["effective_voltage"], {"ttf_T": [1.0]}
@@ -747,7 +762,9 @@ class _Builder:
         )
         cuts = set()
         for f in fields:
-            if f.hard_edge or (self.apertures and "aperture_shape" in f.element.settings):
+            if f.hard_edge or (
+                self.apertures and "aperture_shape" in f.element.settings
+            ):
                 cuts.update((f.element.start, f.element.end))
         for left, right in zip(gaps[:-1], gaps[1:]):
             if left.element.settings["cavity"] != right.element.settings["cavity"]:
@@ -770,9 +787,7 @@ class _Builder:
 
         out = []
         for start, end, content in regions:
-            inner = sorted(
-                c for c in cuts if start + TOLERANCE < c < end - TOLERANCE
-            )
+            inner = sorted(c for c in cuts if start + TOLERANCE < c < end - TOLERANCE)
             edges = [start]
             for c in inner:
                 if c > edges[-1] + TOLERANCE:
@@ -780,7 +795,9 @@ class _Builder:
             edges.append(end)
             for a, b in zip(edges[:-1], edges[1:]):
                 inside = [
-                    f for f in content if f.start < b - TOLERANCE and f.end > a + TOLERANCE
+                    f
+                    for f in content
+                    if f.start < b - TOLERANCE and f.end > a + TOLERANCE
                 ]
                 out.append((a, b, inside))
         return out
@@ -846,7 +863,9 @@ class _Builder:
             ez += sign * p["voltage"] * f.sample(z, z[0], z[-1])
         return {
             "ez": ez,
-            "escale": self.ref.charge_qe * cavity.amplitude / (self.ref.mass_MeV * 1.0e6),
+            "escale": self.ref.charge_qe
+            * cavity.amplitude
+            / (self.ref.mass_MeV * 1.0e6),
             "freq": cavity.frequency,
         }
 

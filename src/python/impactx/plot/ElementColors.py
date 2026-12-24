@@ -35,6 +35,8 @@ def get_element_color_palette(palette="cern-lhc", plot_library="mpl"):
             "SoftSolenoid": "tab:red",
             "TaperedPL": "tab:red",
             "RFCavity": "tab:brown",
+            "RFGap": "tab:brown",
+            "OnAxisFieldMap": "tab:brown",
             "ShortRF": "tab:brown",
             "Buncher": "tab:purple",
             "Aperture": "black",
@@ -59,6 +61,8 @@ def get_element_color_palette(palette="cern-lhc", plot_library="mpl"):
             "SoftSolenoid": "tab:cyan",
             "TaperedPL": "tab:cyan",
             "RFCavity": "tab:brown",
+            "RFGap": "tab:brown",
+            "OnAxisFieldMap": "tab:brown",
             "ShortRF": "tab:brown",
             "Buncher": "tab:purple",
             "Aperture": "black",
@@ -78,6 +82,8 @@ def get_element_color_palette(palette="cern-lhc", plot_library="mpl"):
             "NonlinearLens": "tab:red",
             # RF cavity
             "RFCavity": "tan",
+            "RFGap": "tan",
+            "OnAxisFieldMap": "tan",
             "ShortRF": "tan",
             # other elements: colors that differ from the magnets above
             "CFbend": "tab:orange",

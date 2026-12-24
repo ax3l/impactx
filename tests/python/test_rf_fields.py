@@ -408,9 +408,7 @@ def test_LongitudinalAperture(sim):
     ]:
         beam = sim.beam
         beam.clear_particles()
-        beam.add_n_particles(
-            zero, zero, tt, zero, zero, pp, ref.qm_ratio_SI, 1.0e-15
-        )
+        beam.add_n_particles(zero, zero, tt, zero, zero, pp, ref.qm_ratio_SI, 1.0e-15)
         elements.LongitudinalAperture(**kwargs).push(beam)
         n = beam.total_number_of_particles(only_valid=True, only_local=True)
         assert n == expected.sum(), kwargs

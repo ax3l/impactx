@@ -1122,6 +1122,40 @@ This element is defined via ``<linear_map_name>.type = linear_map`` and requires
     Horizontal / vertical half-aperture (elliptical).
 
 
+``longitudinal_aperture``
+^^^^^^^^^^^^^^^^^^^^^^^^^
+
+``longitudinal_aperture`` for a thin element that removes particles by their arrival time and energy,
+e.g. for an element ``<aperture_name>.type = longitudinal_aperture``.
+This requires these additional parameters:
+
+.. pp:param:: <aperture_name>.aperture_t
+    :type: ``float``
+    :unit: m
+    :default: ``0``
+
+    Half-width of the accepted range in ``t``. Zero or less removes this boundary.
+
+.. pp:param:: <aperture_name>.aperture_pt
+    :type: ``float``
+    :default: ``0``
+
+    Half-width of the accepted range in ``pt``. Zero or less removes this boundary.
+
+.. pp:param:: <aperture_name>.offset_t
+    :type: ``float``
+    :unit: m
+    :default: ``0``
+
+    Center of the accepted range in ``t``, relative to the reference particle.
+
+.. pp:param:: <aperture_name>.offset_pt
+    :type: ``float``
+    :default: ``0``
+
+    Center of the accepted range in ``pt``, relative to the reference particle.
+
+
 ``multipole``
 ^^^^^^^^^^^^^
 
@@ -1287,6 +1321,104 @@ This requires these additional parameters:
     :unit: m
 
     Horizontal / vertical half-aperture (elliptical).
+
+
+``onaxis_fieldmap``
+^^^^^^^^^^^^^^^^^^^
+
+``onaxis_fieldmap`` for superimposed fields of an RF cavity, a solenoid and quadrupoles, given by their profiles on the axis, see :py:class:`impactx.elements.OnAxisFieldMap`,
+e.g. for an element ``<map_name>.type = onaxis_fieldmap``.
+This requires these additional parameters:
+
+.. pp:param:: <map_name>.ds
+    :type: ``float``
+    :unit: m
+
+    The segment length.
+
+.. pp:param:: <map_name>.ez
+    :type: list of ``float``
+
+    Profile of the on-axis RF electric field on a uniform grid from the entrance to the exit (at least two values).
+    The field vanishes by default.
+
+.. pp:param:: <map_name>.bz
+    :type: list of ``float``
+
+    Profile of the on-axis solenoid field on a uniform grid from the entrance to the exit (at least two values).
+    The field vanishes by default.
+
+.. pp:param:: <map_name>.gradient
+    :type: list of ``float``
+
+    Profile of the quadrupole gradient on a uniform grid from the entrance to the exit (at least two values).
+    The field vanishes by default.
+
+.. pp:param:: <map_name>.escale
+    :type: ``float``
+    :unit: 1/m
+    :default: ``1``
+
+    Scaling factor for ``ez``: peak on-axis electric field times charge, divided by the particle rest energy.
+
+.. pp:param:: <map_name>.bscale
+    :type: ``float``
+    :unit: T
+    :default: ``1``
+
+    Scaling factor for ``bz``.
+
+.. pp:param:: <map_name>.gscale
+    :type: ``float``
+    :unit: T/m
+    :default: ``1``
+
+    Scaling factor for ``gradient``.
+
+.. pp:param:: <map_name>.freq
+    :type: ``float``
+    :unit: Hz
+    :default: ``0``
+
+    The RF frequency.
+
+.. pp:param:: <map_name>.phase
+    :type: ``float``
+    :unit: degree
+    :default: ``0``
+
+    The RF driven phase: the phase at the time ``t=0``.
+
+.. pp:param:: <map_name>.dx/dy
+    :link_aliases: <map_name>.dx <map_name>.dy
+    :type: ``float``
+    :unit: m
+
+    Horizontal / vertical translation error.
+
+.. pp:param:: <map_name>.rotation
+    :type: ``float``
+    :unit: degree
+
+    Rotation error in the transverse plane.
+
+.. pp:param:: <map_name>.aperture_x/y
+    :link_aliases: <map_name>.aperture_x <map_name>.aperture_y
+    :type: ``float``
+    :unit: m
+
+    Horizontal / vertical half-aperture (elliptical).
+
+.. pp:param:: <map_name>.mapsteps
+    :type: ``integer``
+    :default: ``10``
+
+    The number of integration steps per slice used for map and reference particle push in applied fields.
+
+.. pp:param:: <map_name>.nslice
+    :type: ``integer``
+
+    The number of slices used for the application of space charge.
 
 
 ``plane_xyrotation``
@@ -1951,6 +2083,65 @@ This element is defined via ``<rfcavity_name>.type = rfcavity`` and requires the
     Number of slices used for the application of space charge.
 
 
+``rfgap``
+^^^^^^^^^
+
+``rfgap`` for a thin accelerating gap of an RF cavity with transit time factors, see :py:class:`impactx.elements.RFGap`,
+e.g. for an element ``<gap_name>.type = rfgap``.
+This requires these additional parameters:
+
+.. pp:param:: <gap_name>.V
+    :type: ``float``
+
+    Normalized gap voltage: charge times the integral of the on-axis electric field, divided by the particle rest energy.
+
+.. pp:param:: <gap_name>.freq
+    :type: ``float``
+    :unit: Hz
+
+    The RF frequency.
+
+.. pp:param:: <gap_name>.phase
+    :type: ``float``
+    :unit: degree
+    :default: ``-90``
+
+    The RF phase in the center of the gap, of the reference particle or, for ``driven = true``, at the time ``t=0``.
+
+.. pp:param:: <gap_name>.ttf_T/ttf_S
+    :link_aliases: <gap_name>.ttf_T <gap_name>.ttf_S
+    :type: list of ``float``
+
+    Coefficients of the polynomials for the even and odd transit time factor in ascending order (up to 8), as a function of :math:`\kappa = 2 \pi f / (\beta c)` in 1/m.
+    The defaults are ``1`` for the even and ``0`` for the odd transit time factor.
+
+.. pp:param:: <gap_name>.driven
+    :type: ``boolean``
+    :default: ``false``
+
+    The RF phase follows the global time instead of the reference particle.
+
+.. pp:param:: <gap_name>.dx/dy
+    :link_aliases: <gap_name>.dx <gap_name>.dy
+    :type: ``float``
+    :unit: m
+
+    Horizontal / vertical translation error.
+
+.. pp:param:: <gap_name>.rotation
+    :type: ``float``
+    :unit: degree
+
+    Rotation error in the transverse plane.
+
+.. pp:param:: <gap_name>.aperture_x/y
+    :link_aliases: <gap_name>.aperture_x <gap_name>.aperture_y
+    :type: ``float``
+    :unit: m
+
+    Horizontal / vertical half-aperture (elliptical).
+
+
 ``sbend``
 ^^^^^^^^^
 
@@ -2596,6 +2787,11 @@ See there ``nslice`` option on lattice elements for slicing.
     * ``3D``: Space charge forces are computed in three dimensions, assuming the beam is bunched.
 
       When running in envelope mode (when :pp:param:`algo.track = envelope`), this model currently assumes that ``<xy> = <yt> = <tx> = 0``.
+
+    * ``Ellipsoid3D``: Calculate 3D space charge forces as if the beam was a uniformly charged ellipsoid with the same rms sizes.
+      The ellipsoid is upright in :math:`(x,y,z)` in the rest frame of the beam.
+      This is a fast and smooth model for bunches in proton and ion linacs, since it needs no mesh.
+      This model is supported only in particle tracking mode (when :pp:param:`algo.track = particles`).
 
     * ``Gauss3D``: Calculate 3D space charge forces as if the beam was a Gaussian distribution.
 

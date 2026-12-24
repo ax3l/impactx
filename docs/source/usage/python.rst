@@ -110,6 +110,11 @@ Collective Effects & Overall Simulation Parameters
 
         When running in envelope mode (when :pp:param:`algo.track = envelope`), this model currently assumes that ``<xy> = <yt> = <tx> = 0``.
 
+      * ``"Ellipsoid3D"``: Calculate 3D space charge forces as if the beam was a uniformly charged ellipsoid with the same rms sizes.
+        The ellipsoid is upright in :math:`(x,y,z)` in the rest frame of the beam.
+        This is a fast and smooth model for bunches in proton and ion linacs, since it needs no mesh.
+        This model is supported only in particle tracking mode (when :pp:param:`algo.track = particles`).
+
       * ``"Gauss3D"``: Calculate 3D space charge forces as if the beam was a Gaussian distribution.
 
       * ``"Gauss2p5D"``: Calculate 2.5D space charge forces as if the beam was a transverse Gaussian distribution.
@@ -2744,6 +2749,72 @@ The aperture is disabled entirely only if both planes are zero or less, which is
    :param aperture_y: vertical half-aperture (elliptical) in m
    :param name: an optional name for the element
 
+.. py:class:: impactx.elements.RFGap(*, V, freq, phase=-90.0, ttf_T=[1], ttf_S=[], driven=False, dx=0, dy=0, rotation=0, aperture_x=0, aperture_y=0, name=None)
+
+   A thin accelerating gap of an RF cavity, e.g., in a drift tube linac.
+
+   The energy gain in the gap depends on the velocity of a particle through the transit time factors :math:`T` and :math:`S`
+
+   .. math::
+
+      \Delta\gamma = V \, I_0(K r) \left[ T(\kappa) \cos\phi - S(\kappa) \sin\phi \right], \qquad
+      \kappa = \frac{2 \pi f}{\beta c}, \qquad K = \frac{\kappa}{\gamma}
+
+   where :math:`\phi` is the RF phase when the particle is in the center of the gap, and :math:`r` its radius.
+   The transit time factors are the Fourier components of the on-axis field :math:`E_z(z)` that are even and odd around the center
+
+   .. math::
+
+      T(\kappa) = \frac{\int E_z \cos(\kappa z) \, dz}{\int E_z \, dz}, \qquad
+      S(\kappa) = \frac{\int E_z \sin(\kappa z) \, dz}{\int E_z \, dz}.
+
+   The map is symplectic. It includes the RF defocusing, and the changes of position and arrival time in the gap that follow from the dependence of the transit time factors on the energy.
+
+   :param V: Normalized gap voltage :math:`V = q \int E_z \, dz / (m c^2)`
+   :param freq: RF frequency in Hz
+   :param phase: RF phase in the center of the gap in degrees (phase = 0 corresponds to maximum energy gain for ``ttf_S = []``).
+      For ``driven=False``, this is the phase of the reference particle, for ``driven=True``, it is the phase at the time :math:`t=0`.
+   :param ttf_T: coefficients of the polynomial :math:`T(\kappa) = \sum_i T_i \kappa^i` (up to 8), with :math:`\kappa` in 1/m
+   :param ttf_S: coefficients of the polynomial :math:`S(\kappa) = \sum_i S_i \kappa^i` (up to 8), with :math:`\kappa` in 1/m
+   :param driven: the RF phase follows the global time instead of the reference particle.
+      Changes of the arrival time, e.g., from cavities upstream, then change the phase that the reference particle sees.
+   :param dx: horizontal translation error in m
+   :param dy: vertical translation error in m
+   :param rotation: rotation error in the transverse plane [degrees]
+   :param aperture_x: horizontal half-aperture (elliptical) in m
+   :param aperture_y: vertical half-aperture (elliptical) in m
+   :param name: an optional name for the element
+
+.. py:class:: impactx.elements.OnAxisFieldMap(*, ds, ez=[], escale=1, freq=0, phase=0, bz=[], bscale=1, gradient=[], gscale=1, dx=0, dy=0, rotation=0, aperture_x=0, aperture_y=0, mapsteps=10, nslice=1, name=None)
+
+   Superimposed fields of an RF cavity, a solenoid and quadrupoles, given by their profiles on the axis.
+
+   The fields can overlap, e.g., for a solenoid around an RF cavity, or for the fringe fields of quadrupoles that extend into RF gaps or other quadrupoles.
+   Off-axis fields follow from Maxwell's equations.
+   Particles are tracked with symplectic steps of second order in the step size ``ds/nslice/mapsteps``.
+
+   Every profile is a list of at least two values on a uniform grid from the entrance to the exit of the element.
+   An empty list is a vanishing field.
+
+   :param ds: Segment length in m
+   :param ez: profile of the on-axis RF electric field
+   :param escale: scaling factor for ``ez`` in 1/m
+                  = (peak on-axis electric field Ez in MV/m) * charge / (particle rest energy in MeV)
+   :param freq: RF frequency in Hz
+   :param phase: RF driven phase in degrees: the RF field is proportional to :math:`\cos(2 \pi f t + \phi)`, with the global time :math:`t`
+   :param bz: profile of the on-axis solenoid field
+   :param bscale: scaling factor for ``bz`` in T
+   :param gradient: profile of the quadrupole gradient :math:`\partial B_y / \partial x`
+   :param gscale: scaling factor for ``gradient`` in T/m
+   :param dx: horizontal translation error in m
+   :param dy: vertical translation error in m
+   :param rotation: rotation error in the transverse plane [degrees]
+   :param aperture_x: horizontal half-aperture (elliptical) in m
+   :param aperture_y: vertical half-aperture (elliptical) in m
+   :param mapsteps: number of integration steps per slice used for map and reference particle push in applied fields
+   :param nslice: number of slices used for the application of space charge
+   :param name: an optional name for the element
+
 .. py:class:: impactx.elements.SoftSolenoid(*, ds, bscale, cos_coefficients=None, sin_coefficients=None, z=None, field_on_axis=None, ncoef=None, unit=0, dx=0, dy=0, rotation=0, aperture_x=0, aperture_y=0, mapsteps=10, nslice=1, name=None)
 
    A soft-edge solenoid.  See :ref:`Models of Soft-Edge Elements <theory-softedge-elements>`.
@@ -2847,6 +2918,18 @@ The aperture is disabled entirely only if both planes are zero or less, which is
    .. py:property:: aperture_y
 
       maximum vertical coordinate in m; zero or less removes the vertical boundary
+
+.. py:class:: impactx.elements.LongitudinalAperture(*, aperture_t=0, aperture_pt=0, offset_t=0, offset_pt=0, name=None)
+
+   A thin element that removes particles by their arrival time and energy, e.g., particles that are lost from the RF bucket.
+
+   Particles are kept for :math:`|t - t_0| \leq a_t` and :math:`|p_t - p_{t0}| \leq a_{pt}`.
+
+   :param aperture_t: half-width :math:`a_t` of the accepted range in :math:`t` in m; zero or less removes this boundary
+   :param aperture_pt: half-width :math:`a_{pt}` of the accepted range in :math:`p_t`; zero or less removes this boundary
+   :param offset_t: center :math:`t_0` of the accepted range in :math:`t` in m, relative to the reference particle
+   :param offset_pt: center :math:`p_{t0}` of the accepted range in :math:`p_t`, relative to the reference particle
+   :param name: an optional name for the element
 
 .. py:class:: impactx.elements.PolygonAperture(*, vertices_x, vertices_y, min_radius2=0.0, repeat_x=0, repeat_y=0, shift_odd_x=False, action="transmit", dx=0, dy=0, rotation=0, name=None)
 
@@ -3052,6 +3135,225 @@ Each lattice element provides a ``.to_dict()`` method, which can be used to seri
    :param list: element lattice list
    :param ds: spacing in meters along s to add an element
    :param element: the extra element to add every s
+
+
+.. _usage-python-linac:
+
+Linacs and Online Models
+------------------------
+
+The module ``impactx.linac`` describes linacs in the units and names of the machine, creates ImpactX lattices from this description, and provides beam instrumentation and an online model, e.g., for a virtual accelerator.
+See the :ref:`SNS <examples-sns-linac>` and :ref:`ESS <examples-ess-linac>` examples.
+
+.. py:class:: impactx.linac.LinacLattice
+
+   Elements and RF cavities of a linac.
+   The settings of the elements and of the cavities can be changed at any time, :py:meth:`~impactx.linac.LinacLattice.build` creates the ImpactX lattice for the current settings.
+
+   For example:
+
+   .. code-block:: python
+
+      from impactx.linac import LinacLattice
+
+      linac = LinacLattice.from_xml("sns_linac.xml", ["MEBT", "DTL1"])
+      linac.set_timing(sim.beam.ref)
+
+      linac["MEBT_Mag:QH01"].settings["gradient"] = -34.0  # T/m
+      linac["MEBT1"].phase += 5.0  # degrees
+
+      sim.lattice.extend(linac.build(sim.beam.ref, ds_max=0.01))
+
+   .. py:property:: elements
+
+      list of :py:class:`~impactx.linac.LinacElement`
+
+   .. py:property:: cavities
+
+      dictionary of :py:class:`~impactx.linac.Cavity`
+
+   .. py:property:: sequences
+
+      dictionary with the positions of the start and end of each sequence in m
+
+   .. py:property:: length
+
+      total length in m
+
+   .. py:staticmethod:: from_xml(file, sequences=None)
+
+      Read a lattice from a linac XML file, in the format of the linac lattices of PyORBIT for SNS and ESS.
+
+      :param file: file name
+      :param sequences: names of the consecutive sequences to read; all sequences by default
+
+   .. py:method:: select(kind=None, sequence=None)
+
+      List of all elements of a kind and/or in a sequence.
+      A single element or cavity is available by its name, as ``linac[name]``.
+
+   .. py:method:: add_marker(name, s, sequence="")
+
+      Add a marker at a position, in m from the start of the lattice, e.g., for an instrument.
+
+   .. py:method:: set_timing(ref, **kwargs)
+
+      Time the RF cavities to the arrival of the reference particle for the current settings, with the same options as :py:meth:`~impactx.linac.LinacLattice.build`.
+      The phase of the reference particle in the center of the first gap of each cavity becomes the phase of the cavity.
+
+      Each cavity keeps its timing when settings are changed later.
+      The phase that the particles see then changes with their time of flight, as in the accelerator.
+
+      :param ref: reference particle at the entrance of the lattice
+
+   .. py:method:: build(ref, *, gap_model="ttf", field_sequences=(), quad_profile=None, gap_profile=None, ds_max=None, dz_field=1e-3, dz_step=2e-3, apertures=True, insert=None)
+
+      Create the list of ImpactX elements for the current settings.
+      Cavities that are not timed yet are timed here.
+
+      :param ref: reference particle at the entrance of the lattice, which is not modified
+      :param gap_model: model of the thin RF gaps, see :py:class:`impactx.elements.RFGap`: ``"ttf"`` uses transit time factors that depend on the velocity, ``"constant"`` uses the constant effective voltage of the gap
+      :param field_sequences: sequences in which all RF gaps and quadrupoles are represented by their distributed, possibly overlapping on-axis fields, see :py:class:`impactx.elements.OnAxisFieldMap`; ``True`` selects all sequences
+      :param quad_profile: function that returns the profile of the gradient for a :py:class:`~impactx.linac.LinacElement`, e.g., from :py:func:`impactx.linac.enge_profile`, or ``None`` for a hard-edge quadrupole
+      :param gap_profile: function that returns the profile of the RF field for a :py:class:`~impactx.linac.LinacElement`; by default, the field file of the gap is read
+      :param ds_max: maximum distance of space charge kicks in m
+      :param dz_field: distance of the samples of distributed fields in m
+      :param dz_step: step size of the tracking in distributed fields in m
+      :param apertures: include the apertures of the magnets and gaps
+      :param insert: dictionary of ImpactX elements, or lists of these, that replace the markers of the given names
+
+.. py:class:: impactx.linac.LinacElement
+
+   An element of a linac at a fixed position, with the attributes ``name``, ``kind``, ``s`` (center, in m), ``length`` (in m), ``sequence``, and the dictionary ``settings``.
+   The settings depend on the ``kind``:
+
+   * ``"quad"``: ``gradient`` [T/m]; ``multipoles``
+   * ``"bend"``: ``angle``, ``e1``, ``e2`` [rad]; ``multipoles``
+   * ``"solenoid"``: ``field`` [T]
+   * ``"gap"``: ``cavity`` (name); ``voltage`` [V]; ``effective_voltage`` [V], including the transit time factor; ``ttf_T``, ``ttf_S``; ``mode``; ``field_file``
+   * ``"hcorrector"``, ``"vcorrector"``: ``field`` [T], ``effective_length`` [m]
+   * ``"kicker"``: ``field_x``, ``field_y`` [T]
+   * ``"marker"``: ``type``
+
+   Magnets and gaps can also have ``aperture_x``, ``aperture_y`` (half-apertures in m) and ``aperture_shape``, and the alignment errors ``dx``, ``dy`` [m] and ``rotation`` [degrees].
+
+.. py:class:: impactx.linac.Cavity
+
+   An RF cavity, i.e., one or more gaps that share a power source, with the attributes ``name``, ``frequency`` [Hz], ``amplitude`` (relative to the voltage of the gaps), and ``phase`` [degrees] of the reference particle in the center of the first gap, see :py:meth:`impactx.linac.LinacLattice.set_timing`.
+   The energy gain is proportional to the charge and to the cosine of the phase: negative ions are accelerated at phases around 180 degrees.
+
+.. py:function:: impactx.linac.enge_profile(length, diameter, coefficients=ENGE_COEFFICIENTS, cutoff=1e-3, dz=2e-4)
+
+   Profile of a quadrupole gradient with Enge fall-off at both ends.
+
+   :param length: effective length of the quadrupole in m
+   :param diameter: diameter of the aperture in m, which is the length scale of the fringe fields
+   :param coefficients: coefficients of the polynomial in the exponent of the Enge function
+   :param cutoff: relative level at which the profile ends
+   :param dz: distance of the samples in m
+   :return: positions relative to the center in m, and the profile in 1/m with an integral of 1
+
+.. py:function:: impactx.linac.pmq_profile(length, inner_radius, outer_radius, cutoff=1e-2, dz=2e-4)
+
+   Profile of the gradient of a permanent magnet quadrupole of the Halbach type, see `DOI:10.1016/0029-554X(81)90477-8 <https://doi.org/10.1016/0029-554X(81)90477-8>`__.
+
+   :param length: length of the magnet in m
+   :param inner_radius: inner radius of the magnet material in m
+   :param outer_radius: outer radius of the magnet material in m
+   :param cutoff: relative level at which the profile ends
+   :param dz: distance of the samples in m
+   :return: positions relative to the center in m, and the profile in 1/m with an integral of 1
+
+.. py:function:: impactx.linac.read_axis_field(file)
+
+   Read an on-axis field from a text file with two columns: the position relative to the center in m, and the field in arbitrary units.
+
+   :return: positions relative to the center in m, and the profile in 1/m with an integral of 1
+
+.. py:class:: impactx.linac.Instrument(name)
+
+   Base class of all instruments. An instrument reads the beam during tracking.
+
+   .. py:property:: element
+
+      ImpactX element for the lattice
+
+   .. py:property:: reading
+
+      dictionary of the values that were measured when the beam passed the element for the last time
+
+   .. py:method:: measure(beam, moments)
+
+      To be implemented by an instrument: measure the beam and return a dictionary.
+
+      :param beam: the particle container
+      :param moments: dictionary of the beam moments, or ``None`` if all particles are lost
+
+.. py:class:: impactx.linac.BeamPositionMonitor(name, frequency)
+
+   Reads the position ``x``, ``y`` [m] of the centroid, its arrival ``phase`` [degrees] at the frequency of the monitor [Hz], and the ``amplitude`` [C] of the Fourier component of the beam at this frequency, for a Gaussian beam of the same rms length.
+
+.. py:class:: impactx.linac.CurrentMonitor(name)
+
+   Reads the ``charge`` [C] of the beam.
+
+.. py:class:: impactx.linac.WireScanner(name, bins=50)
+
+   Reads the projected profiles of the beam: ``x_axis`` [m], ``x_profile`` [C], ``x_mean``, ``x_rms`` [m], and the same for ``y``.
+
+.. py:class:: impactx.linac.Screen(name, bins=(50, 50))
+
+   Reads the transverse ``image`` [C] of the beam, with the index order y, x; and ``x_axis``, ``y_axis``, ``x_mean``, ``y_mean`` [m].
+
+.. py:class:: impactx.linac.LinacModel(sim, linac, bunch_frequency, instruments=(), checkpoint_distance=10.0, margin=1.0, options=None)
+
+   Online model of a linac that is updated and tracked repeatedly.
+   Changes are tracked from the last checkpoint in front of the first changed element.
+   Particle spin is not supported.
+
+   This class has the interface of the models of the virtual accelerator `virtaccl <https://github.com/PyORBIT-Collaboration/virtual-accelerator>`__.
+
+   The settings are, by the names of the elements and cavities: ``dB/dr`` [T/m] of quadrupoles, ``B`` [T] of correctors, and ``phase`` [rad] and ``amp`` of RF cavities.
+
+   The measurements are, by the names of the instruments:
+
+   * :py:class:`~impactx.linac.BeamPositionMonitor`: ``x_avg``, ``y_avg`` [m], ``phi_avg`` [rad], ``amp_avg`` [A], ``frequency`` [Hz].
+     The phase is the one of the arrival time of the centroid, plus 180 degrees.
+   * :py:class:`~impactx.linac.WireScanner`: ``x_histogram`` with columns for the position [m] and the profile, ``x_avg``, ``x_sigma`` [m], and the same for ``y``, ``bin_number``
+   * :py:class:`~impactx.linac.Screen`: ``xy_histogram``, ``x_axis``, ``y_axis``, ``x_avg``, ``y_avg`` [m]
+   * :py:class:`~impactx.linac.CurrentMonitor`: ``current`` [A]
+
+   :param sim: simulation with initialized grids; its beam and reference particle are the beam at the entrance of the linac, and its lattice is replaced
+   :param linac: lattice with the design settings
+   :param bunch_frequency: frequency of the bunches in Hz, for the conversion from charge to average current
+   :param instruments: instruments, which replace the markers of the same names
+   :param checkpoint_distance: distance of the checkpoints from which tracking can continue in m
+   :param margin: distance between a changed element and the checkpoint in front of it in m; for distributed fields, this must be longer than the extent of a field from the center of its element
+   :param options: dictionary with options of :py:meth:`impactx.linac.LinacLattice.build`
+
+   .. py:method:: get_settings(setting_names=None)
+
+      Current settings, as a dictionary of dictionaries.
+
+   .. py:method:: update_optics(changed_optics)
+
+      Change settings, given as a dictionary of dictionaries. The beam is not tracked yet.
+
+   .. py:method:: reset_optics()
+
+      Return to the design settings.
+
+   .. py:method:: track()
+
+      Track the beam, if settings have changed.
+
+   .. py:method:: force_track()
+
+      Track the beam from the start of the linac.
+
+   .. py:method:: get_measurements(measurement_names=None)
+
+      Measurements of the last tracking, as a dictionary of dictionaries.
 
 
 Coordinate Transformation
