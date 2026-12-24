@@ -25,7 +25,8 @@ nslice = 1
 mapsteps = 4
 
 # Aperture-style elements do not change the phase space of the particles that they keep, and the
-# scattering in Collimator and Foil is random: no test here.
+# scattering in Collimator and Foil is random: no test here. LongitudinalImpedance and
+# TransverseImpedance are collective: the push of a particle depends on the other particles.
 
 # no apertures: the particles are far off axis
 ALIGNMENT_KWARGS = dict(dx=1.0e-3, dy=-2.0e-3, rotation=0.5)
@@ -572,6 +573,21 @@ def test_RFGap(sim, driven):
             ttf_T=[1.0, 0.0, -2.0e-4],
             ttf_S=[0.0, 1.0e-3],
             driven=driven,
+            **ALIGNMENT_KWARGS,
+        ),
+        sim,
+    )
+
+
+def test_RFWaveform(sim):
+    scale = ELECTRON_MASS_MeV / sim.beam.ref.mass_MeV
+    phase = 2.0 * np.pi * np.arange(63) / 63
+    # the particles of the Jacobian are between two values of the waveform
+    check_symplectic(
+        elements.RFWaveform(
+            V=1000.0 * scale,
+            waveform=np.cos(phase + 0.4).tolist(),
+            circumference=10.0,
             **ALIGNMENT_KWARGS,
         ),
         sim,

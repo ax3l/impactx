@@ -2785,6 +2785,24 @@ The aperture is disabled entirely only if both planes are zero or less, which is
    :param aperture_y: vertical half-aperture (elliptical) in m
    :param name: an optional name for the element
 
+.. py:class:: impactx.elements.RFWaveform(*, V, waveform, circumference, dx=0, dy=0, rotation=0, aperture_x=0, aperture_y=0, name=None)
+
+   A short RF cavity of a ring with a tabulated waveform, e.g., a barrier cavity or a cavity with feedforward.
+
+   A particle gains the energy :math:`\Delta\gamma = V \, w(t)`.
+   The values of the waveform :math:`w` are at equidistant times over one revolution period :math:`C / (\beta c)`, with linear interpolation in between, and repeat with this period.
+   The first value is half a revolution period before the reference particle, which gains the energy in the center of the waveform.
+
+   :param V: normalized voltage: energy gain/(m*c^2) for a value of one in the waveform
+   :param waveform: values of the waveform, at least two. See :py:func:`impactx.programs.barrier_waveform`.
+   :param circumference: circumference :math:`C` of the ring in m
+   :param dx: horizontal translation error in m
+   :param dy: vertical translation error in m
+   :param rotation: rotation error in the transverse plane [degrees]
+   :param aperture_x: horizontal half-aperture (elliptical) in m
+   :param aperture_y: vertical half-aperture (elliptical) in m
+   :param name: an optional name for the element
+
 .. py:class:: impactx.elements.OnAxisFieldMap(*, ds, ez=[], escale=1, freq=0, phase=0, bz=[], bscale=1, gradient=[], gscale=1, dx=0, dy=0, rotation=0, aperture_x=0, aperture_y=0, mapsteps=10, nslice=1, name=None)
 
    Superimposed fields of an RF cavity, a solenoid and quadrupoles, given by their profiles on the axis.
@@ -2930,6 +2948,38 @@ The aperture is disabled entirely only if both planes are zero or less, which is
    :param offset_t: center :math:`t_0` of the accepted range in :math:`t` in m, relative to the reference particle
    :param offset_pt: center :math:`p_{t0}` of the accepted range in :math:`p_t`, relative to the reference particle
    :param name: an optional name for the element
+
+.. py:class:: impactx.elements.LongitudinalImpedance(*, circumference, frequency=[], real=[], imag=[], geometry_factor=0, num_harmonics=64, name=None)
+
+   The longitudinal impedance of a ring, concentrated at one position, and the longitudinal space charge.
+   See :ref:`Impedances of Rings <theory-ring-impedances>` for the model.
+
+   The beam changes its energy in the periodic wakefields of its own line density, at the harmonics of the revolution frequency.
+   The impedance is that of a whole turn. Use the impedance :math:`Z`, not :math:`Z/n`.
+
+   .. code-block:: python
+
+      from impactx import elements, impedance
+
+      f = np.linspace(0.0, 100.0e6, 1001)
+      Z = impedance.resonator(f, shunt_impedance=50.0, quality_factor=1.0, resonance=30.0e6)
+      elements.LongitudinalImpedance(circumference=248.0, geometry_factor=2.5, **impedance.table(f, Z))
+
+   For ``geometry_factor`` larger than zero, do not use the longitudinal kick of the 2.5D space charge model in addition: set :py:attr:`~impactx.ImpactX.space_charge_apply_longitudinal_kick` to ``False``.
+   The reference particle does not lose energy.
+
+   :param circumference: circumference of the ring in m
+   :param frequency: frequencies of the impedance in Hz, not negative and increasing.
+      The impedance is interpolated linearly, constant below the first frequency, and zero above the last frequency.
+   :param real: real part of the impedance in Ohm at these frequencies
+   :param imag: imaginary part of the impedance in Ohm at these frequencies, which is negative for an inductance
+   :param geometry_factor: factor :math:`g` of the space charge impedance per turn :math:`Z/n = i Z_0 g / (2 \beta \gamma^2)`, e.g., :math:`g = 1 + 2 \ln(b/a)` on the axis of a uniform beam with the radius :math:`a` in a pipe with the radius :math:`b`; zero without space charge
+   :param num_harmonics: number of harmonics of the revolution frequency
+   :param name: an optional name for the element
+
+   .. py:method:: set_impedance(frequency, real, imag)
+
+      Replace the impedance, e.g., in a hook if the impedance depends on the energy of the beam.
 
 .. py:class:: impactx.elements.PolygonAperture(*, vertices_x, vertices_y, min_radius2=0.0, repeat_x=0, repeat_y=0, shift_odd_x=False, action="transmit", dx=0, dy=0, rotation=0, name=None)
 
@@ -3140,6 +3190,33 @@ The aperture is disabled entirely only if both planes are zero or less, which is
    Reference:
 
    * G. Ripken and F. Schmidt, Thin-Lens Formalism for Tracking, CERN/SL/95-12 (AP), 1995.
+
+.. py:class:: impactx.elements.TransverseImpedance(*, plane, circumference, tune, beta, frequency, real, imag, alpha=0, num_harmonics=64, name=None)
+
+   The transverse (dipole) impedance of a ring in one plane, concentrated at one position.
+   See :ref:`Impedances of Rings <theory-ring-impedances>` for the model and its sign convention.
+
+   The beam is deflected by the wakefields of its oscillations in this turn and in all previous turns.
+   The positions in the previous turns follow from the tune and the Twiss parameters at the position of the element.
+
+   Do not use this element with :py:attr:`~impactx.ImpactX.particle_bc` ``"periodic"``: for a beam that fills the ring, the element needs the arrival time of the particles without a wrap to the revolution period.
+   The element cannot be reversed.
+
+   :param plane: plane of the oscillation and of the deflection: ``"x"`` or ``"y"``
+   :param circumference: circumference of the ring in m
+   :param tune: betatron tune in this plane, including the integer part
+   :param beta: Twiss :math:`\beta` at the element in m
+   :param frequency: frequencies of the impedance in Hz, not negative and increasing.
+      The impedance is interpolated linearly, constant below the first frequency, and zero above the last frequency.
+   :param real: real part of the impedance in Ohm/m at these frequencies
+   :param imag: imaginary part of the impedance in Ohm/m at these frequencies, which is negative for an inductive impedance
+   :param alpha: Twiss :math:`\alpha` at the element
+   :param num_harmonics: number of harmonics of the revolution frequency
+   :param name: an optional name for the element
+
+   .. py:method:: set_impedance(frequency, real, imag)
+
+      Replace the impedance, e.g., in a hook if the impedance depends on the energy of the beam.
 
 .. py:class:: impactx.elements.TaperedPL(*, k, taper, unit=0, dx=0, dy=0, rotation=0, aperture_x=0, aperture_y=0, name=None)
 
@@ -3556,6 +3633,156 @@ See the :ref:`SNS example <examples-sns-ring-injection>`.
    :param areal_density: mass per area of the foil in kg/m\ :sup:`2`; 1 µg/cm\ :sup:`2` is 1e-5 kg/m\ :sup:`2`
    :param kin_energy_MeV: kinetic energy of the ions in MeV
    :return: named tuple with the fractions ``h_minus``, ``h_zero``, and ``proton``
+
+
+.. _usage-python-programs:
+
+Time-Dependent Elements
+-----------------------
+
+The module ``impactx.programs`` changes elements during tracking, e.g., the voltage and phase of the RF cavities in a ring, or the strength of magnets.
+See the :ref:`SNS example <examples-sns-ring-rf>`.
+
+.. py:class:: impactx.programs.RFProgram(lattice, names, harmonic, voltage, *, phase=None, rigidity=None, above_transition=False, circumference=None)
+
+   Voltage, frequency and phase of the RF cavities in a ring as functions of the time.
+   Use it as the hook ``before_period``.
+
+   .. code-block:: python
+
+      from impactx.programs import RFProgram, table
+
+      # ramp the voltage to 40 kV in 0.5 ms
+      sim.hook["before_period"] = RFProgram(
+          sim.lattice, "cavity", harmonic=1, voltage=table([0.0, 0.5e-3], [0.0, 40.0e3])
+      )
+
+   In every turn, the frequency is the harmonic of the revolution frequency of the reference particle.
+   The phase is relative to the arrival of the reference particle at each cavity: it does not gain energy at -90 degrees, which is stable below transition, and at +90 degrees, which is stable above transition.
+   Magnets that are normalized by the momentum of the reference particle follow its energy.
+
+   For several harmonics or several programs, call them in one hook:
+
+   .. code-block:: python
+
+      programs = [first_harmonic, second_harmonic]
+      sim.hook["before_period"] = lambda sim: [program(sim) for program in programs]
+
+   :param lattice: the ring, a :py:class:`impactx.elements.KnownElementsList`
+   :param names: name or list of names of the :py:class:`impactx.elements.ShortRF` cavities, which share the voltage equally
+   :param harmonic: harmonic number
+   :param voltage: peak voltage per turn of all cavities in V, constant or as a function of the time in s
+   :param phase: phase in degrees, constant or as a function of the time in s. The default is no acceleration.
+   :param rigidity: magnetic rigidity of the ring in T m as a function of the time in s, instead of ``phase``: the phase is such that the momentum of the reference particle follows it
+   :param above_transition: select the stable phase above transition for ``rigidity`` and for the default of ``phase``
+   :param circumference: circumference in m, by default the length of the lattice
+
+.. py:class:: impactx.programs.ElementProgram(lattice, names, *, of="time", relative=False, **attributes)
+
+   Change attributes of elements as functions of the time or of the turn.
+   Use it as the hook ``before_period``, or as the hook ``before_element`` for changes within a turn.
+
+   .. code-block:: python
+
+      from impactx.programs import ElementProgram, table
+
+      # increase the strength of two quadrupoles by 1 % within 1 ms
+      sim.hook["before_period"] = ElementProgram(
+          sim.lattice, ["qf", "qd"], relative=True, k=table([0.0, 1.0e-3], [1.0, 1.01])
+      )
+
+   :param lattice: a :py:class:`impactx.elements.KnownElementsList`
+   :param names: name or list of names. All elements with these names are changed.
+   :param of: ``"time"`` for functions of the time of the reference particle in s, or ``"turn"`` for functions of the turn, which is zero in the first turn
+   :param relative: multiply the attributes at the creation of the program with the functions, also all entries of attributes that are lists
+   :param attributes: functions or numbers for the attributes of the elements
+
+.. py:function:: impactx.programs.table(times, values)
+
+   Linear interpolation of a table, constant before the first and after the last time.
+
+   :param times: increasing times in s, or turns
+   :param values: values at these times
+   :return: the value as a function of the time
+
+.. py:function:: impactx.programs.barrier_waveform(early, late, width, num_values=1024)
+
+   Waveform of a barrier cavity, for :py:class:`impactx.elements.RFWaveform`.
+
+   Two half waves of a sine confine the beam between them: particles that arrive early lose energy and particles that arrive late gain energy.
+   This is the stable direction below transition. Use a negative voltage above transition.
+
+   :param early: center of the first half wave relative to the reference particle, in units of the revolution period
+   :param late: center of the second half wave relative to the reference particle, in units of the revolution period
+   :param width: full width of a half wave in units of the revolution period
+   :param num_values: number of values in a revolution period
+   :return: list of values with a peak of one
+
+
+.. _usage-python-impedance:
+
+Impedance Models
+----------------
+
+The module ``impactx.impedance`` calculates impedances for the elements :py:class:`impactx.elements.LongitudinalImpedance` and :py:class:`impactx.elements.TransverseImpedance`.
+Fields are proportional to :math:`\exp(-i \omega t)`: the impedance of an inductance has a negative imaginary part.
+
+.. py:function:: impactx.impedance.table(frequency, impedance)
+
+   Arguments ``frequency``, ``real``, and ``imag`` of the impedance elements.
+
+   :param frequency: frequencies in Hz, not negative and increasing
+   :param impedance: complex impedance at these frequencies
+   :return: dictionary of keyword arguments
+
+.. py:function:: impactx.impedance.resonator(frequency, shunt_impedance, quality_factor, resonance)
+
+   Longitudinal impedance of a resonator in Ohm,
+
+   .. math::
+
+      Z_\parallel = \frac{R}{1 + i Q (f_r / f - f / f_r)}
+
+   :param frequency: frequencies :math:`f` in Hz
+   :param shunt_impedance: shunt impedance :math:`R` in Ohm
+   :param quality_factor: quality factor :math:`Q`
+   :param resonance: resonance frequency :math:`f_r` in Hz
+
+.. py:function:: impactx.impedance.transverse_resonator(frequency, shunt_impedance, quality_factor, resonance)
+
+   Transverse impedance of a resonator in Ohm/m,
+
+   .. math::
+
+      Z_\perp = \frac{f_r}{f} \frac{R}{1 + i Q (f_r / f - f / f_r)}
+
+   :param frequency: frequencies :math:`f` in Hz
+   :param shunt_impedance: shunt impedance :math:`R` in Ohm/m
+   :param quality_factor: quality factor :math:`Q`
+   :param resonance: resonance frequency :math:`f_r` in Hz
+
+.. py:function:: impactx.impedance.resistive_wall(frequency, length, radius, conductivity)
+
+   Longitudinal impedance of a round pipe with a thick resistive wall in Ohm,
+
+   .. math::
+
+      Z_\parallel = \frac{L (1 - i)}{2 \pi b} \sqrt{\frac{\mu_0 \omega}{2 \sigma}}
+
+   :param frequency: frequencies in Hz
+   :param length: length :math:`L` of the pipe in m
+   :param radius: inner radius :math:`b` of the pipe in m
+   :param conductivity: conductivity :math:`\sigma` of the wall in S/m
+
+.. py:function:: impactx.impedance.transverse_resistive_wall(frequency, length, radius, conductivity, beta=1.0)
+
+   Transverse impedance of a round pipe with a thick resistive wall in Ohm/m, :math:`Z_\perp = 2 \beta c / (b^2 \omega) \, Z_\parallel`.
+
+   :param frequency: frequencies in Hz, larger than zero
+   :param length: length of the pipe in m
+   :param radius: inner radius of the pipe in m
+   :param conductivity: conductivity of the wall in S/m
+   :param beta: velocity of the beam in units of the speed of light
 
 
 Coordinate Transformation

@@ -1,0 +1,437 @@
+#!/usr/bin/env python3
+#
+# Copyright 2022-2026 The ImpactX Community
+#
+# Authors: Axel Huebl
+# License: BSD-3-Clause-LBNL
+#
+# This set of tests verifies the elements for the impedance of a ring, LongitudinalImpedance and
+# TransverseImpedance, against the wakefields of all previous turns in the time domain and against
+# the theory of space charge and of coasting beams.
+#
+# -*- coding: utf-8 -*-
+
+import numpy as np
+import pytest
+
+from impactx import Config, ImpactX, Map6x6, elements, impedance
+
+c0 = 299792458.0
+e_SI = 1.602176634e-19
+eps0 = 8.8541878188e-12
+mass_eV = 938.27208943e6
+
+circumference = 248.0
+rtol = 2.0e-3 if Config.precision == "SINGLE" else 5.0e-4
+
+
+@pytest.fixture
+def sim():
+    sim = ImpactX()
+    sim.space_charge = False
+    sim.diagnostics = False
+    sim.verbose = 0
+    sim.init_grids()
+    sim.beam.ref.set_species("proton").set_kin_energy_MeV(1000.0)
+    yield sim
+    sim.finalize()
+
+
+def add_beam(sim, t, w, x=0.0, px=0.0, y=0.0, py=0.0):
+    """Add particles with the weights w to the beam"""
+    ones = np.ones_like(t)
+    sim.beam.add_n_particles(
+        x * ones,
+        y * ones,
+        t,
+        px * ones,
+        py * ones,
+        0.0 * ones,
+        sim.beam.ref.qm_ratio_SI,
+        w=w,
+    )
+
+
+def get_beam(sim):
+    """The particles of the beam in the order in which they were added"""
+    df = sim.beam.to_df(local=True).reset_index(drop=True).sort_values("idcpu")
+    beam = {
+        name: df[column].to_numpy(dtype=np.float64)
+        for name, column in [
+            ("x", "position_x"),
+            ("y", "position_y"),
+            ("t", "position_t"),
+            ("px", "momentum_x"),
+            ("py", "momentum_y"),
+            ("pt", "momentum_t"),
+        ]
+    }
+    assert all(np.all(np.isfinite(values)) for values in beam.values())
+    return beam
+
+
+def period(ref):
+    """Revolution period times the speed of light in m"""
+    return circumference / ref.beta
+
+
+def smooth_bunch(ref, center=0.1, npart=4001, protons=1.0e14):
+    """Particles at equidistant times with the weights of an asymmetric bunch
+
+    @return coordinate t in m, weights, time in s, and electric current in A
+    """
+    T = period(ref)
+    u = np.linspace(-0.35, 0.35, npart)
+    density = np.exp(-0.5 * ((u + 0.05) / 0.05) ** 2)
+    density += 0.6 * np.exp(-0.5 * ((u - 0.08) / 0.045) ** 2)
+    w = protons * density / density.sum()
+    t = (u + center) * T
+    current = e_SI * w / ((u[1] - u[0]) * T / c0)
+    return t, w, t / c0, current
+
+
+def energy_change(ref, voltage):
+    """Change of pt for a voltage in V"""
+    return -voltage / (mass_eV * ref.beta_gamma)
+
+
+@pytest.mark.parametrize("center", [0.0, 0.43, -2.2])
+def test_longitudinal_space_charge(sim, center):
+    """The space charge accelerates the head of a bunch and decelerates its tail"""
+    ref = sim.beam.ref
+    g = 2.7
+    t, w, time, current = smooth_bunch(ref, center)
+    add_beam(sim, t, w)
+
+    el = elements.LongitudinalImpedance(circumference=circumference, geometry_factor=g)
+    el.push(sim.beam)
+
+    dIdt = np.gradient(current, time)
+    voltage = (
+        circumference
+        * g
+        / (4.0 * np.pi * eps0 * (ref.gamma * ref.beta * c0) ** 2)
+        * dIdt
+    )
+    pt = get_beam(sim)["pt"]
+    expected = energy_change(ref, voltage)
+    np.testing.assert_allclose(pt, expected, rtol=0.0, atol=rtol * np.ptp(expected))
+    # early particles gain energy (negative pt)
+    assert pt[: len(pt) // 4].min() < 0.0 < pt[-len(pt) // 4 :].max()
+
+
+def test_longitudinal_resistance(sim):
+    """A constant resistance decelerates the beam with the current, without its average"""
+    ref = sim.beam.ref
+    t, w, _, current = smooth_bunch(ref)
+    add_beam(sim, t, w)
+
+    el = elements.LongitudinalImpedance(
+        circumference=circumference, **impedance.table([0.0, 1.0e12], 100.0)
+    )
+    el.push(sim.beam)
+
+    average = e_SI * w.sum() / (period(ref) / c0)
+    expected = energy_change(ref, -100.0 * (current - average))
+    pt = get_beam(sim)["pt"]
+    np.testing.assert_allclose(pt, expected, rtol=0.0, atol=rtol * np.ptp(expected))
+
+
+@pytest.mark.parametrize("Q", [1.0, 20.0])
+def test_longitudinal_resonator(sim, Q):
+    """The voltage is the sum over the wakefields of the current turn and all previous turns"""
+    ref = sim.beam.ref
+    t, w, time, _ = smooth_bunch(ref, npart=2001)
+    add_beam(sim, t, w)
+
+    T = period(ref) / c0
+    R, f_r = 200.0, 6.3 / T
+    f = np.linspace(0.0, 70.0 / T, 20001)
+    el = elements.LongitudinalImpedance(
+        circumference=circumference,
+        **impedance.table(f, impedance.resonator(f, R, Q, f_r)),
+    )
+    el.push(sim.beam)
+
+    # wake function 2 alpha R exp(-alpha tau) (cos(omega tau) - alpha / omega sin(omega tau)),
+    # with half of its value at tau = 0, and the geometric series over the previous turns
+    omega_r = 2.0 * np.pi * f_r
+    alpha = omega_r / (2.0 * Q)
+    omega = np.sqrt(omega_r**2 - alpha**2)
+    s = -alpha + 1j * omega
+    tau = time[:, None] - time[None, :]
+    phasor = np.exp(s * tau) * (
+        np.heaviside(tau, 0.5) + np.exp(s * T) / (1.0 - np.exp(s * T))
+    )
+    wake = 2.0 * alpha * R * (phasor.real - alpha / omega * phasor.imag)
+    expected = energy_change(ref, -e_SI * wake @ w)
+
+    pt = get_beam(sim)["pt"]
+    np.testing.assert_allclose(
+        pt, expected, rtol=0.0, atol=2.0 * rtol * np.ptp(expected)
+    )
+
+
+@pytest.mark.parametrize("plane", ["x", "y"])
+@pytest.mark.parametrize("tune", [6.23, 5.81])
+@pytest.mark.parametrize("Q", [1.0, 20.0])
+def test_transverse_resonator(sim, plane, tune, Q):
+    """The deflection is the sum over the wakefields of an oscillating beam in all turns"""
+    ref = sim.beam.ref
+    t, w, time, _ = smooth_bunch(ref, npart=2001)
+    beta, alpha_twiss = 9.0, 0.7
+    # the oscillation of the slices changes along the bunch
+    q = 1.0e-3 * np.cos(0.11 * t)
+    p = 2.0e-4 * np.sin(0.07 * t + 0.4)
+    add_beam(sim, t, w, **{plane: q, f"p{plane}": p})
+
+    T = period(ref) / c0
+    R, f_r = 3.0e4, 7.4 / T
+    f = np.linspace(0.0, 70.0 / T, 20001)
+    el = elements.TransverseImpedance(
+        plane=plane,
+        circumference=circumference,
+        tune=tune,
+        beta=beta,
+        alpha=alpha_twiss,
+        **impedance.table(f, impedance.transverse_resonator(f, R, Q, f_r)),
+    )
+    el.push(sim.beam)
+
+    # wake function omega_r^2 R / (Q omega) exp(-alpha tau) sin(omega tau) and the positions
+    # m turns ago, the real part of (q + i (beta p + alpha q)) exp(2 pi i tune m)
+    omega_r = 2.0 * np.pi * f_r
+    alpha = omega_r / (2.0 * Q)
+    omega = np.sqrt(omega_r**2 - alpha**2)
+    a = q + 1j * (beta * p + alpha_twiss * q)
+    tau = time[:, None] - time[None, :]
+    wake = np.zeros_like(time)
+    for sign in (1.0, -1.0):
+        s = -alpha + sign * 1j * omega
+        turn = np.exp(s * T + 2j * np.pi * tune)
+        wakes = np.exp(s * tau) * (np.heaviside(tau, 0.5) + turn / (1.0 - turn))
+        wake += (wakes @ (w * a) * sign / 2j).real
+    voltage = e_SI * omega_r**2 * R / (Q * omega) * wake
+    expected = voltage / (mass_eV * ref.beta * ref.beta_gamma)
+
+    beam = get_beam(sim)
+    kick = beam[f"p{plane}"] - p.astype(beam["x"].dtype)
+    atol = 2.0 * rtol * np.ptp(expected)
+    np.testing.assert_allclose(kick, expected, rtol=0.0, atol=atol)
+    other = "y" if plane == "x" else "x"
+    assert np.all(beam[f"p{other}"] == 0.0)
+
+
+@pytest.mark.parametrize("n", [-12, -4, 3])
+def test_coasting_beam_growth(sim, n):
+    """Slow waves of a coasting beam grow and fast waves decay with the known rate"""
+    ref = sim.beam.ref
+    tune, beta = 6.23, 12.9
+    protons, resistance, reactance = 1.0e14, 4.0e4, -2.0e4
+    turns = 100
+
+    # one oscillation with the frequency (n + tune) times the revolution frequency
+    npart = 4096
+    T = period(ref)
+    t = T * (np.arange(npart) / npart - 0.5)
+    phase = -2.0 * np.pi * (n + tune) * t / T
+    # the oscillation of the particles that pass at t, for one passage per particle and turn
+    a = 1.0e-5 * np.exp(1j * phase)
+    add_beam(sim, t, np.full(npart, protons / npart), x=a.real, px=a.imag / beta)
+
+    cos, sin = np.cos(2.0 * np.pi * tune), np.sin(2.0 * np.pi * tune)
+    R = Map6x6.identity()
+    R[1, 1], R[1, 2], R[2, 1], R[2, 2] = cos, beta * sin, -sin / beta, cos
+    impedance_element = elements.TransverseImpedance(
+        plane="x",
+        circumference=circumference,
+        tune=tune,
+        beta=beta,
+        **impedance.table([0.0, 1.0e9], resistance + 1j * reactance),
+        num_harmonics=16,
+    )
+    sim.lattice.extend([elements.LinearMap(R=R), impedance_element])
+    sim.periods = turns
+    sim.track_particles()
+
+    beam = get_beam(sim)
+    a_end = beam["x"] + 1j * beta * beam["px"]
+    ratio = np.mean(a_end * np.conj(a)) / np.mean(np.abs(a) ** 2)
+
+    current = protons * e_SI * c0 / T
+    rate = beta * current / (2.0 * ref.beta**2 * ref.gamma * mass_eV)
+    sign = np.sign(n + tune)
+    growth = -sign * rate * resistance
+    # the measured tune is shifted by the reactance
+    shift = rate * reactance
+    assert np.log(abs(ratio)) / turns == pytest.approx(growth, rel=2.0e-2)
+    turn_phase = np.angle(ratio * np.exp(2j * np.pi * tune * turns)) / turns
+    assert -turn_phase == pytest.approx(shift, rel=2.0e-2)
+
+
+def test_tables(sim):
+    """An impedance is constant below its first frequency and zero above its last frequency"""
+    ref = sim.beam.ref
+    t, w, _, _ = smooth_bunch(ref)
+    f0 = c0 / period(ref)
+
+    def kick(frequency, Z):
+        sim.beam.clear(keep_mass=True, keep_charge=True)
+        ref.set_kin_energy_MeV(1000.0)
+        add_beam(sim, t, w)
+        el = elements.LongitudinalImpedance(
+            circumference=circumference, **impedance.table(frequency, Z)
+        )
+        el.push(sim.beam)
+        return get_beam(sim)["pt"]
+
+    atol = rtol * np.abs(kick([0.0, 3.5 * f0], [70.0, 70.0])).max()
+    np.testing.assert_allclose(
+        kick([1.5 * f0, 3.5 * f0], [70.0, 70.0]),
+        kick([0.0, 3.5 * f0], [70.0, 70.0]),
+        atol=atol,
+    )
+    # the harmonics 1 to 3 with 30, 40, 50 Ohm
+    np.testing.assert_allclose(
+        kick([0.0, 3.2 * f0], [20.0, 52.0]),
+        kick([1.0 * f0, 2.0 * f0, 3.0 * f0], [30.0, 40.0, 50.0]),
+        atol=atol,
+    )
+
+
+def test_no_impedance(sim):
+    """An element without an impedance and an empty beam are allowed"""
+    el = elements.LongitudinalImpedance(
+        circumference=circumference, geometry_factor=2.0
+    )
+    el.push(sim.beam)
+
+    t, w, _, _ = smooth_bunch(sim.beam.ref)
+    add_beam(sim, t, w, x=1.0e-3)
+    elements.LongitudinalImpedance(circumference=circumference).push(sim.beam)
+    elements.TransverseImpedance(
+        plane="x",
+        circumference=circumference,
+        tune=6.2,
+        beta=1.0,
+        frequency=[],
+        real=[],
+        imag=[],
+    ).push(sim.beam)
+    beam = get_beam(sim)
+    assert np.all(beam["pt"] == 0.0)
+    assert np.all(beam["px"] == 0.0)
+
+
+def test_invalid_arguments():
+    """Wrong arguments are rejected, and leave an existing element unchanged"""
+    valid = dict(
+        circumference=248.0, frequency=[1.0, 2.0], real=[3.0, 4.0], imag=[5.0, 6.0]
+    )
+    for change in (
+        dict(circumference=0.0),
+        dict(num_harmonics=0),
+        dict(real=[1.0]),
+        dict(imag=[]),
+        dict(frequency=[2.0, 1.0]),
+        dict(frequency=[1.0, 1.0]),
+        dict(frequency=[-1.0, 1.0]),
+    ):
+        with pytest.raises(ValueError):
+            elements.LongitudinalImpedance(**{**valid, **change})
+        with pytest.raises(ValueError):
+            elements.TransverseImpedance(
+                plane="x", tune=6.2, beta=9.0, **{**valid, **change}
+            )
+    with pytest.raises(ValueError):
+        elements.TransverseImpedance(plane="x", tune=6.2, beta=0.0, **valid)
+    with pytest.raises(RuntimeError):
+        elements.TransverseImpedance(plane="z", tune=6.2, beta=9.0, **valid)
+    with pytest.raises(RuntimeError):
+        elements.TransverseImpedance(plane="x", tune=6.2, beta=9.0, **valid).reverse()
+
+    el = elements.LongitudinalImpedance(**valid)
+    with pytest.raises(ValueError):
+        el.set_impedance(frequency=[1.0], real=[1.0, 2.0], imag=[1.0])
+    assert el.frequency == [1.0, 2.0]
+    el.set_impedance(frequency=[4.0], real=[5.0], imag=[6.0])
+    assert (el.frequency, el.real, el.imag) == ([4.0], [5.0], [6.0])
+
+
+def test_impedance_functions():
+    """Resonators and the resistive wall"""
+    f_r, R, Q = 2.0e8, 40.0, 3.0
+    f = np.array([1.0e7, 2.0e8, 9.0e8])
+    denominator = 1.0 + 1j * Q * (f_r / f - f / f_r)
+    np.testing.assert_allclose(impedance.resonator(f, R, Q, f_r), R / denominator)
+    np.testing.assert_allclose(
+        impedance.transverse_resonator(f, R, Q, f_r), f_r / f * R / denominator
+    )
+    # low frequencies are inductive
+    assert impedance.resonator(0.0, R, Q, f_r) == 0.0
+    assert impedance.transverse_resonator(0.0, R, Q, f_r) == pytest.approx(-1j * R / Q)
+
+    # copper pipe with a radius of 5 cm: skin depth of 6.6 micron at 100 MHz
+    wall = dict(length=10.0, radius=0.05, conductivity=5.8e7)
+    skin_depth = 6.6085e-6
+    Z = impedance.resistive_wall(1.0e8, **wall)
+    assert Z == pytest.approx(
+        (1.0 - 1.0j) * 10.0 / (2.0 * np.pi * 0.05 * 5.8e7 * skin_depth), rel=1.0e-4
+    )
+    Zt = impedance.transverse_resistive_wall(1.0e8, **wall, beta=0.9)
+    assert Zt == pytest.approx(
+        0.9 * 2.0 * c0 / (2.0 * np.pi * 1.0e8 * 0.05**2) * Z, rel=1.0e-12
+    )
+    with pytest.raises(ValueError):
+        impedance.transverse_resistive_wall(0.0, **wall)
+
+
+def test_inputs_file(tmp_path):
+    """Impedances and waveforms can be defined in an inputs file"""
+    inputs = tmp_path / "input_ring"
+    inputs.write_text(
+        """
+lattice.elements = long trans wave
+long.type = longitudinal_impedance
+long.circumference = 248.0
+long.frequency = 0.0 1.0e6 2.0e6
+long.real = 1.0 2.0 3.0
+long.imag = -1.0 -2.0 -3.0
+long.geometry_factor = 2.5
+long.num_harmonics = 16
+trans.type = transverse_impedance
+trans.plane = y
+trans.circumference = 248.0
+trans.tune = 6.25
+trans.beta = 9.5
+trans.alpha = 0.5
+trans.frequency = 0.0 1.0e6
+trans.real = 1.0e4 2.0e4
+trans.imag = 0.0 -1.0e4
+wave.type = rfwaveform
+wave.V = 0.5
+wave.waveform = 0.0 -1.0 0.0 1.0
+wave.circumference = 248.0
+wave.aperture_x = 0.25
+"""
+    )
+    sim = ImpactX()
+    sim.load_inputs_file(str(inputs))
+    sim.init_lattice_elements_from_inputs()
+    long, trans, wave = (el.to_dict() for el in sim.lattice)
+
+    assert long["type"] == "LongitudinalImpedance"
+    assert long["frequency"] == [0.0, 1.0e6, 2.0e6]
+    assert (long["real"], long["imag"]) == ([1.0, 2.0, 3.0], [-1.0, -2.0, -3.0])
+    assert (long["geometry_factor"], long["num_harmonics"]) == (2.5, 16)
+
+    assert trans["type"] == "TransverseImpedance"
+    assert (trans["plane"], trans["tune"]) == ("y", 6.25)
+    assert (trans["beta"], trans["alpha"]) == (9.5, 0.5)
+    assert (trans["real"], trans["imag"]) == ([1.0e4, 2.0e4], [0.0, -1.0e4])
+    assert trans["num_harmonics"] == 64
+
+    assert wave["type"] == "RFWaveform"
+    assert (wave["V"], wave["aperture_x"]) == (0.5, 0.25)
+    assert wave["waveform"] == [0.0, -1.0, 0.0, 1.0]
+    sim.finalize()

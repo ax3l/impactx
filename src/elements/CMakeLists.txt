@@ -21,6 +21,7 @@ target_sources(lib
     Kicker.cpp
     LinearMap.cpp
     LongitudinalAperture.cpp
+    LongitudinalImpedance.cpp
     Multipole.cpp
     NonlinearLens.cpp
     OnAxisFieldMap.cpp
@@ -32,6 +33,7 @@ target_sources(lib
     QuadEdge.cpp
     RFCavity.cpp
     RFGap.cpp
+    RFWaveform.cpp
     Sbend.cpp
     ShortRF.cpp
     SoftQuad.cpp
@@ -41,6 +43,7 @@ target_sources(lib
     SpinMap.cpp
     TaperedPL.cpp
     ThinDipole.cpp
+    TransverseImpedance.cpp
 )
 
 add_subdirectory(diagnostics)

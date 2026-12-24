@@ -10,6 +10,7 @@
 #include "ImpactX.H"
 #include "elements/All.H"
 #include "elements/mixin/lineartransport.H"
+#include "particles/wakefields/RingImpedance.H"
 
 #include <ablastr/warn_manager/WarnManager.H>
 
@@ -54,6 +55,21 @@ namespace detail
             pp.addarr(name, ref);
         }
         return exist;
+    }
+
+    /** Read an impedance that is tabulated as a function of the frequency
+     *
+     * @param pp_element the element being read
+     * @return the impedance
+     */
+    particles::wakefields::ImpedanceTable
+    query_impedance (amrex::ParmParse& pp_element)
+    {
+        std::vector<amrex::ParticleReal> frequency, real, imag;
+        queryAddResize(pp_element, "frequency", frequency);
+        queryAddResize(pp_element, "real", real);
+        queryAddResize(pp_element, "imag", imag);
+        return {frequency, real, imag};
     }
 
     /** Read the Thick element parameters ds and nslice
@@ -292,6 +308,42 @@ namespace detail
             pp_element.queryAdd("driven", driven);
 
             m_lattice.emplace_back( RFGap(V, freq, phase, ttf_T, ttf_S, driven, a["dx"], a["dy"], a["rotation_degree"], b["aperture_x"], b["aperture_y"], element_name) );
+        } else if (element_type == "rfwaveform")
+        {
+            auto a = detail::query_alignment<RFWaveform>(pp_element);
+            auto b = detail::query_aperture<RFWaveform>(pp_element);
+
+            amrex::ParticleReal V, circumference;
+            std::vector<amrex::ParticleReal> waveform;
+            pp_element.getWithParser("V", V);
+            pp_element.getWithParser("circumference", circumference);
+            detail::queryAddResize(pp_element, "waveform", waveform);
+
+            m_lattice.emplace_back( RFWaveform(V, waveform, circumference, a["dx"], a["dy"], a["rotation_degree"], b["aperture_x"], b["aperture_y"], element_name) );
+        } else if (element_type == "longitudinal_impedance")
+        {
+            amrex::ParticleReal circumference;
+            amrex::ParticleReal geometry_factor = LongitudinalImpedance::DEFAULT_geometry_factor;
+            int num_harmonics = LongitudinalImpedance::DEFAULT_num_harmonics;
+            pp_element.getWithParser("circumference", circumference);
+            pp_element.queryAddWithParser("geometry_factor", geometry_factor);
+            pp_element.queryAddWithParser("num_harmonics", num_harmonics);
+
+            m_lattice.emplace_back( LongitudinalImpedance(circumference, detail::query_impedance(pp_element), geometry_factor, num_harmonics, element_name) );
+        } else if (element_type == "transverse_impedance")
+        {
+            std::string plane;
+            amrex::ParticleReal circumference, tune, beta;
+            amrex::ParticleReal alpha = TransverseImpedance::DEFAULT_alpha;
+            int num_harmonics = TransverseImpedance::DEFAULT_num_harmonics;
+            pp_element.get("plane", plane);
+            pp_element.getWithParser("circumference", circumference);
+            pp_element.getWithParser("tune", tune);
+            pp_element.getWithParser("beta", beta);
+            pp_element.queryAddWithParser("alpha", alpha);
+            pp_element.queryAddWithParser("num_harmonics", num_harmonics);
+
+            m_lattice.emplace_back( TransverseImpedance(amrex::getEnum<TransverseImpedance::Plane>(plane), circumference, tune, beta, alpha, detail::query_impedance(pp_element), num_harmonics, element_name) );
         } else if (element_type == "onaxis_fieldmap")
         {
             auto const [ds, nslice] = detail::query_ds(pp_element, nslice_default);

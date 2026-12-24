@@ -444,6 +444,18 @@ def all_elements():
     )
 
     lattice.append(
+        elements.LongitudinalImpedance(
+            circumference=248.0,
+            frequency=[0.0, 1.0e6, 1.0e7],
+            real=[0.0, 20.0, 10.0],
+            imag=[0.0, -10.0, 5.0],
+            geometry_factor=2.5,
+            num_harmonics=32,
+            name="test_longitudinalimpedance",
+        )
+    )
+
+    lattice.append(
         elements.Multipole(
             multipole=2,
             K_normal=0.1,
@@ -584,6 +596,20 @@ def all_elements():
     )
 
     lattice.append(
+        elements.RFWaveform(
+            V=0.5,
+            waveform=[0.0, -1.0, 0.0, 1.0],
+            circumference=248.0,
+            dx=0.001,
+            dy=0.002,
+            rotation=0.05,
+            aperture_x=0.02,
+            aperture_y=0.02,
+            name="test_rfwaveform",
+        )
+    )
+
+    lattice.append(
         elements.Sbend(
             ds=0.5,
             rc=5.0,
@@ -700,6 +726,21 @@ def all_elements():
             aperture_x=0.03,
             aperture_y=0.04,
             name="test_thindipole",
+        )
+    )
+
+    lattice.append(
+        elements.TransverseImpedance(
+            plane="y",
+            circumference=248.0,
+            tune=6.2,
+            beta=9.3,
+            alpha=0.5,
+            frequency=[0.0, 1.0e6, 1.0e7],
+            real=[1.0e3, 2.0e4, 1.0e4],
+            imag=[-1.0e4, -2.0e4, 5.0e3],
+            num_harmonics=32,
+            name="test_transverseimpedance",
         )
     )
 

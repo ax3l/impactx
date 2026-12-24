@@ -1276,6 +1276,48 @@ This requires these additional parameters:
     Center of the accepted range in ``pt``, relative to the reference particle.
 
 
+``longitudinal_impedance``
+^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+``longitudinal_impedance`` for the longitudinal impedance of a ring and the longitudinal space charge, concentrated at one position, see :py:class:`impactx.elements.LongitudinalImpedance`,
+e.g. for an element ``<impedance_name>.type = longitudinal_impedance``.
+See :ref:`Impedances of Rings <theory-ring-impedances>` for the model.
+
+This requires these additional parameters:
+
+.. pp:param:: <impedance_name>.circumference
+    :type: ``float``
+    :unit: m
+
+    Circumference of the ring.
+
+.. pp:param:: <impedance_name>.frequency
+    :type: list of ``float``
+    :unit: Hz
+
+    Frequencies of the impedance, not negative and increasing.
+    The impedance is interpolated linearly, constant below the first frequency, and zero above the last frequency.
+
+.. pp:param:: <impedance_name>.real/imag
+    :link_aliases: <impedance_name>.real <impedance_name>.imag
+    :type: list of ``float``
+    :unit: Ohm
+
+    Real and imaginary part of the impedance at these frequencies. The imaginary part of an inductance is negative.
+
+.. pp:param:: <impedance_name>.geometry_factor
+    :type: ``float``
+    :default: ``0``
+
+    Factor :math:`g` of the space charge impedance per turn :math:`Z/n = i Z_0 g / (2 \beta \gamma^2)`. Zero without space charge.
+
+.. pp:param:: <impedance_name>.num_harmonics
+    :type: ``integer``
+    :default: ``64``
+
+    Number of harmonics of the revolution frequency.
+
+
 ``multipole``
 ^^^^^^^^^^^^^
 
@@ -2262,6 +2304,54 @@ This requires these additional parameters:
     Horizontal / vertical half-aperture (elliptical).
 
 
+``rfwaveform``
+^^^^^^^^^^^^^^
+
+``rfwaveform`` for a short RF cavity of a ring with a tabulated waveform, see :py:class:`impactx.elements.RFWaveform`,
+e.g. for an element ``<waveform_name>.type = rfwaveform``.
+This requires these additional parameters:
+
+.. pp:param:: <waveform_name>.V
+    :type: ``float``
+
+    Normalized voltage: energy gain/(m*c^2) for a value of one in the waveform.
+
+.. pp:param:: <waveform_name>.waveform
+    :type: list of ``float``
+
+    Values of the waveform at equidistant times over one revolution period, at least two.
+    The first value is half a revolution period before the reference particle.
+
+.. pp:param:: <waveform_name>.circumference
+    :type: ``float``
+    :unit: m
+
+    Circumference of the ring.
+
+.. pp:param:: <waveform_name>.dx/dy
+    :link_aliases: <waveform_name>.dx <waveform_name>.dy
+    :type: ``float``
+    :unit: m
+    :default: ``0``
+
+    Horizontal / vertical translation error.
+
+.. pp:param:: <waveform_name>.rotation
+    :type: ``float``
+    :unit: degrees
+    :default: ``0``
+
+    Rotation error in the transverse plane.
+
+.. pp:param:: <waveform_name>.aperture_x/y
+    :link_aliases: <waveform_name>.aperture_x <waveform_name>.aperture_y
+    :type: ``float``
+    :unit: m
+    :default: ``0``
+
+    Horizontal / vertical half-aperture (elliptical).
+
+
 ``sbend``
 ^^^^^^^^^
 
@@ -2770,6 +2860,64 @@ This requires these additional parameters:
     :unit: m
 
     Horizontal / vertical half-aperture (elliptical).
+
+
+``transverse_impedance``
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+``transverse_impedance`` for the transverse (dipole) impedance of a ring in one plane, concentrated at one position, see :py:class:`impactx.elements.TransverseImpedance`,
+e.g. for an element ``<transverse_impedance_name>.type = transverse_impedance``.
+See :ref:`Impedances of Rings <theory-ring-impedances>` for the model.
+
+This requires these additional parameters:
+
+.. pp:param:: <transverse_impedance_name>.plane
+    :type: ``string``
+
+    Plane of the oscillation and of the deflection: ``x`` or ``y``.
+
+.. pp:param:: <transverse_impedance_name>.circumference
+    :type: ``float``
+    :unit: m
+
+    Circumference of the ring.
+
+.. pp:param:: <transverse_impedance_name>.tune
+    :type: ``float``
+
+    Betatron tune in this plane, including the integer part.
+
+.. pp:param:: <transverse_impedance_name>.beta
+    :type: ``float``
+    :unit: m
+
+    Twiss beta function at the element.
+
+.. pp:param:: <transverse_impedance_name>.alpha
+    :type: ``float``
+    :default: ``0``
+
+    Twiss alpha function at the element.
+
+.. pp:param:: <transverse_impedance_name>.frequency
+    :type: list of ``float``
+    :unit: Hz
+
+    Frequencies of the impedance, not negative and increasing.
+    The impedance is interpolated linearly, constant below the first frequency, and zero above the last frequency.
+
+.. pp:param:: <transverse_impedance_name>.real/imag
+    :link_aliases: <transverse_impedance_name>.real <transverse_impedance_name>.imag
+    :type: list of ``float``
+    :unit: Ohm/m
+
+    Real and imaginary part of the impedance at these frequencies. The imaginary part of an inductance is negative.
+
+.. pp:param:: <transverse_impedance_name>.num_harmonics
+    :type: ``integer``
+    :default: ``64``
+
+    Number of harmonics of the revolution frequency.
 
 
 ``uniform_acc_chromatic``

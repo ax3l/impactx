@@ -102,6 +102,7 @@ Theory
    theory/bending_elements
    theory/softedge_elements
    theory/protons_in_material
+   theory/ring_impedances
    theory/beam_distribution
    theory/assumptions
 

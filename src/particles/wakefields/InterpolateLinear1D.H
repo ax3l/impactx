@@ -81,6 +81,63 @@ namespace impactx::particles::wakefields
         return (1_rt - w) * values[k] + w * values[k + 1];
     }
 
+    /** Linear weights of a position on equidistant and periodic 1D values
+     *
+     * Value k of values belongs to the position k / num_values. The position x lies between the
+     * values k and k_next, which is the first value again behind the last one: value k gets the
+     * weight 1 - w and value k_next the weight w.
+     *
+     * @param[in] x position in units of the period, not limited to the first period
+     * @param[in] num_values number of values in a period
+     * @param[out] k index of the value at or below x
+     * @param[out] k_next index of the value above x
+     * @param[out] w weight of the value k_next, in [0, 1]
+     */
+    AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
+    void PeriodicLinearWeights1D (
+        amrex::Real x,
+        int num_values,
+        int & k,
+        int & k_next,
+        amrex::Real & w
+    )
+    {
+        using namespace amrex::literals;
+
+        amrex::Real const v = (x - amrex::Math::floor(x)) * static_cast<amrex::Real>(num_values);
+        // rounding can move a position just below the end of the period to its end
+        k = amrex::Clamp(static_cast<int>(v), 0, num_values - 1);
+        k_next = (k + 1 == num_values) ? 0 : k + 1;
+        w = amrex::Clamp(v - static_cast<amrex::Real>(k), 0_rt, 1_rt);
+    }
+
+    /** Interpolate equidistant and periodic 1D values linearly to a position
+     *
+     * @see PeriodicLinearWeights1D
+     *
+     * @param[in] x position in units of the period, not limited to the first period
+     * @param[in] values values in a period
+     * @param[in] num_values number of values in a period
+     * @return value at x
+     */
+    template <typename T>
+    AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
+    amrex::Real InterpolatePeriodicLinear1D (
+        amrex::Real x,
+        T const * values,
+        int num_values
+    )
+    {
+        using namespace amrex::literals;
+
+        int k = 0;
+        int k_next = 0;
+        amrex::Real w = 0_rt;
+        PeriodicLinearWeights1D(x, num_values, k, k_next, w);
+
+        return (1_rt - w) * values[k] + w * values[k_next];
+    }
+
 } // namespace impactx::particles::wakefields
 
 #endif // IMPACTX_PARTICLES_WAKEFIELDS_INTERPOLATE_LINEAR_1D_H

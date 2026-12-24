@@ -32,6 +32,7 @@
 #include "Kicker.H"
 #include "LinearMap.H"
 #include "LongitudinalAperture.H"
+#include "LongitudinalImpedance.H"
 #include "Marker.H"
 #include "Multipole.H"
 #include "NonlinearLens.H"
@@ -44,6 +45,7 @@
 #include "QuadEdge.H"
 #include "RFCavity.H"
 #include "RFGap.H"
+#include "RFWaveform.H"
 #include "Sbend.H"
 #include "ShortRF.H"
 #include "SoftSol.H"
@@ -53,6 +55,7 @@
 #include "Source.H"
 #include "TaperedPL.H"
 #include "ThinDipole.H"
+#include "TransverseImpedance.H"
 #include "diagnostics/BeamMonitor.H"
 
 #include <variant>
@@ -83,6 +86,7 @@ namespace impactx::elements
         Kicker,
         LinearMap,
         LongitudinalAperture,
+        LongitudinalImpedance,
         Marker,
         Multipole,
         NonlinearLens,
@@ -95,6 +99,7 @@ namespace impactx::elements
         QuadEdge,
         RFCavity,
         RFGap,
+        RFWaveform,
         Sbend,
         ShortRF,
         SoftSolenoid,
@@ -103,7 +108,8 @@ namespace impactx::elements
         Source,
         SpinMap,
         TaperedPL,
-        ThinDipole
+        ThinDipole,
+        TransverseImpedance
     >;
 
 } // namespace impactx

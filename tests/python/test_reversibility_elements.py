@@ -30,7 +30,7 @@ nslice = 1
 mapsteps = 4
 
 # Aperture-style elements lose particles, and the scattering in Collimator and Foil is random:
-# neither can be reversed.
+# neither can be reversed. TransverseImpedance depends on the momenta that it changes.
 
 ALIGNMENT_KWARGS = dict(dx=1.0e-3, dy=-2.0e-3, rotation=0.5)
 PIPE_KWARGS = dict(ALIGNMENT_KWARGS, aperture_x=0.03, aperture_y=0.04)
@@ -657,6 +657,20 @@ def test_ThinDipole(sim):
     )
 
 
+def test_LongitudinalImpedance(sim):
+    # a large geometry factor for a visible effect of the short beam
+    roundtrip(
+        elements.LongitudinalImpedance(
+            circumference=1.0,
+            frequency=[0.0, 1.0e12],
+            real=[1.0e4, 1.0e4],
+            imag=[-1.0e4, 0.0],
+            geometry_factor=1.0e6,
+        ),
+        sim,
+    )
+
+
 # =============================================================================
 # Rotation elements
 # =============================================================================
@@ -768,6 +782,20 @@ def test_RFGap(sim, driven):
             ttf_T=[1.0, 0.0, -2.0e-4],
             ttf_S=[0.0, 1.0e-3],
             driven=driven,
+            **ALIGNMENT_KWARGS,
+        ),
+        sim,
+    )
+
+
+def test_RFWaveform(sim):
+    # a waveform with a period of about 1 mm and an accelerating phase
+    phase = 2.0 * np.pi * np.arange(64) / 64
+    roundtrip(
+        elements.RFWaveform(
+            V=1000.0,
+            waveform=np.cos(phase + 0.4).tolist(),
+            circumference=1.0e-3,
             **ALIGNMENT_KWARGS,
         ),
         sim,

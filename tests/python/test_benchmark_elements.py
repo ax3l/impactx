@@ -33,6 +33,13 @@ else:
 nslice = 1
 mapsteps = 4
 
+# impedance in Ohm or Ohm/m
+RESONATOR = dict(
+    frequency=[0.0, 1.0e7, 2.0e7, 1.0e8],
+    real=[0.0, 2.0e4, 1.0e4, 1.0e3],
+    imag=[-1.0e4, 0.0, 1.0e4, 5.0e3],
+)
+
 
 @pytest.fixture(scope="function")
 def sim(request):
@@ -326,6 +333,17 @@ def test_Multipole(benchmark, sim):
 def test_LongitudinalAperture(benchmark, sim):
     el = elements.LongitudinalAperture(
         name="longitudinal_collimator", aperture_t=1.0e-3, aperture_pt=1.0e-3
+    )
+    benchmark.pedantic(el.push, setup=partial(pc_setup, sim), rounds=rounds)
+
+
+def test_LongitudinalImpedance(benchmark, sim):
+    el = elements.LongitudinalImpedance(
+        name="impedance",
+        circumference=248.0,
+        geometry_factor=2.0,
+        num_harmonics=64,
+        **RESONATOR,
     )
     benchmark.pedantic(el.push, setup=partial(pc_setup, sim), rounds=rounds)
 
@@ -626,4 +644,17 @@ def test_TaperedPL(benchmark, sim):
 @pytest.mark.parametrize("sim", [True, False], indirect=True, ids=["spin", "nospin"])
 def test_ThinDipole(benchmark, sim):
     el = elements.ThinDipole(name="kick", theta=0.45, rc=1.0)
+    benchmark.pedantic(el.push, setup=partial(pc_setup, sim), rounds=rounds)
+
+
+def test_TransverseImpedance(benchmark, sim):
+    el = elements.TransverseImpedance(
+        name="impedance",
+        plane="x",
+        circumference=248.0,
+        tune=6.23,
+        beta=9.3,
+        num_harmonics=64,
+        **RESONATOR,
+    )
     benchmark.pedantic(el.push, setup=partial(pc_setup, sim), rounds=rounds)
