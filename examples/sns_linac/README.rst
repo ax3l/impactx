@@ -104,3 +104,44 @@ We run the following script to analyze correctness:
    .. literalinclude:: analysis_sns_vacuum_window.py
       :language: python3
       :caption: You can copy this file from ``examples/sns_linac/analysis_sns_vacuum_window.py``.
+
+
+.. _examples-sns-lebt:
+
+Electrostatic Low Energy Beam Transport of the SNS Linac
+========================================================
+
+The low energy beam transport (LEBT) of the SNS focuses the H\ :sup:`-` ions from the ion source into the radio-frequency quadrupole (RFQ).
+At an energy of 65 keV, this is done on a length of only 12 cm with two electrostatic lenses.
+The second lens is split into four segments, which steer the beam.
+
+The lenses are one :py:class:`impactx.elements.FieldMap3D` element with a static electric field.
+Inside of the lenses, the ions are decelerated to less than 40% of their energy.
+The potential, relative to the grounded electrodes at both ends, is an analytical model that fulfills Laplace's equation.
+Its shape is chosen for this example and is not the one of the electrodes in the accelerator, and space charge is not included.
+
+In this test, no ion changes its energy between the entrance and the exit, to rounding errors.
+The orbits of single ions and the linear map of the lenses must agree with a numerical integration of the equations of motion in the analytical field.
+
+
+Run
+---
+
+This example can be run as a **Python** script: ``python3 run_sns_lebt.py``.
+For `MPI-parallel <https://www.mpi-forum.org>`__ runs, prefix this line with ``mpiexec -n 4 ...`` or ``srun -n 4 ...``, depending on the system.
+
+.. literalinclude:: run_sns_lebt.py
+   :language: python3
+   :caption: You can copy this file from ``examples/sns_linac/run_sns_lebt.py``.
+
+
+Analyze
+-------
+
+We run the following script to analyze correctness:
+
+.. dropdown:: Script ``analysis_sns_lebt.py``
+
+   .. literalinclude:: analysis_sns_lebt.py
+      :language: python3
+      :caption: You can copy this file from ``examples/sns_linac/analysis_sns_lebt.py``.

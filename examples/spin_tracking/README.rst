@@ -722,3 +722,47 @@ The analysis can be run using:
    .. literalinclude:: analysis_chracc_sol.py
       :language: python3
       :caption: You can copy this file from ``examples/spin_tracking/analysis_chracc_sol.py``.
+
+
+.. _examples-wien-filter-spin:
+
+Spin Rotation in a Wien Filter
+==============================
+
+The polarization of electrons from a photocathode points along the beam.
+A Wien filter turns it at a low energy, before the beam is accelerated, without bending the beam:
+the forces of an electric field in x and a magnetic field in y cancel each other for particles with the velocity :math:`v = E / B`.
+The spin turns by the angle
+
+.. math::
+
+   \theta = \frac{1 + G}{\beta \gamma^2} \frac{q}{m c} \int B_y \, ds .
+
+In this example, a filter with an effective length of 30 cm turns the spins of electrons with an energy of 130 keV by 90 degrees.
+Both fields are static and part of one :py:class:`impactx.elements.FieldMap3D` element, with fringe fields that fulfill Maxwell's equations.
+
+In this test, the polarization must turn by 90 degrees without a deflection of the beam.
+The orbits and spins of single particles must agree with a numerical integration of the equations of motion and of the Thomas-BMT equation in the analytical fields.
+
+
+Run
+---
+
+This example can be run as a **Python** script: ``python3 run_wien_filter.py``.
+For `MPI-parallel <https://www.mpi-forum.org>`__ runs, prefix this line with ``mpiexec -n 4 ...`` or ``srun -n 4 ...``, depending on the system.
+
+.. literalinclude:: run_wien_filter.py
+   :language: python3
+   :caption: You can copy this file from ``examples/spin_tracking/run_wien_filter.py``.
+
+
+Analyze
+-------
+
+We run the following script to analyze correctness:
+
+.. dropdown:: Script ``analysis_wien_filter.py``
+
+   .. literalinclude:: analysis_wien_filter.py
+      :language: python3
+      :caption: You can copy this file from ``examples/spin_tracking/analysis_wien_filter.py``.

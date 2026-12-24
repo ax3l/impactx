@@ -2235,6 +2235,14 @@ add_impactx_test(chracc-depol-eb.py
     OFF  # no plot script yet
 )
 
+# Spin Rotation in a Wien Filter ###########
+add_impactx_test(wien-filter-spin.py
+    examples/spin_tracking/run_wien_filter.py
+    OFF  # ImpactX MPI-parallel
+    examples/spin_tracking/analysis_wien_filter.py
+    OFF  # no plot script yet
+)
+
 # Expanding Beam in Uniform Accelerating Field with 3D Space Charge ###########
 add_impactx_test(expanding-acc.py
     examples/expanding_beam/run_expanding_acc_fft.py
@@ -2344,6 +2352,14 @@ add_impactx_test(sns-vacuum-window.py
     examples/sns_linac/run_sns_vacuum_window.py
     OFF  # ImpactX MPI-parallel
     examples/sns_linac/analysis_sns_vacuum_window.py
+    OFF  # no plot script yet
+)
+
+# SNS Linac: Electrostatic Low Energy Beam Transport ###########
+add_impactx_test(sns-lebt.py
+    examples/sns_linac/run_sns_lebt.py
+    OFF  # ImpactX MPI-parallel
+    examples/sns_linac/analysis_sns_lebt.py
     OFF  # no plot script yet
 )
 
