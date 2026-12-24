@@ -414,17 +414,17 @@ namespace impactx::elements
         static constexpr int n_bessel = 10; //! highest power of u in I0
         //! 1/(n!)^2
         static constexpr amrex::ParticleReal m_i0_coef[n_bessel + 1] = {
-            1.0,
-            1.0,
-            1.0 / 4.0,
-            1.0 / 36.0,
-            1.0 / 576.0,
-            1.0 / 14400.0,
-            1.0 / 518400.0,
-            1.0 / 25401600.0,
-            1.0 / 1625702400.0,
-            1.0 / 131681894400.0,
-            1.0 / 13168189440000.0
+            amrex::ParticleReal(1.0),
+            amrex::ParticleReal(1.0),
+            amrex::ParticleReal(1.0 / 4.0),
+            amrex::ParticleReal(1.0 / 36.0),
+            amrex::ParticleReal(1.0 / 576.0),
+            amrex::ParticleReal(1.0 / 14400.0),
+            amrex::ParticleReal(1.0 / 518400.0),
+            amrex::ParticleReal(1.0 / 25401600.0),
+            amrex::ParticleReal(1.0 / 1625702400.0),
+            amrex::ParticleReal(1.0 / 131681894400.0),
+            amrex::ParticleReal(1.0 / 13168189440000.0)
         };
 
         // Constants of the gap that are independent of the individually tracked particle.
