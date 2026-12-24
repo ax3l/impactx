@@ -345,6 +345,16 @@ namespace detail
             pp_element.queryAddWithParser("num_harmonics", num_harmonics);
 
             m_lattice.emplace_back( TransverseImpedance(amrex::getEnum<TransverseImpedance::Plane>(plane), circumference, tune, beta, alpha, detail::query_impedance(pp_element), num_harmonics, element_name) );
+        } else if (element_type == "detuning_impedance")
+        {
+            std::string plane;
+            amrex::ParticleReal circumference;
+            int num_harmonics = DetuningImpedance::DEFAULT_num_harmonics;
+            pp_element.get("plane", plane);
+            pp_element.getWithParser("circumference", circumference);
+            pp_element.queryAddWithParser("num_harmonics", num_harmonics);
+
+            m_lattice.emplace_back( DetuningImpedance(amrex::getEnum<DetuningImpedance::Plane>(plane), circumference, detail::query_impedance(pp_element), num_harmonics, element_name) );
         } else if (element_type == "onaxis_fieldmap")
         {
             auto const [ds, nslice] = detail::query_ds(pp_element, nslice_default);

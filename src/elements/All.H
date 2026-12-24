@@ -20,6 +20,7 @@
 #include "ChrUniformAcc.H"
 #include "Collimator.H"
 #include "ConstF.H"
+#include "DetuningImpedance.H"
 #include "DipEdge.H"
 #include "Drift.H"
 #include "Empty.H"
@@ -75,6 +76,7 @@ namespace impactx::elements
         ChrSoftQuadrupole,
         Collimator,
         ConstF,
+        DetuningImpedance,
         diagnostics::BeamMonitor,
         DipEdge,
         Drift,

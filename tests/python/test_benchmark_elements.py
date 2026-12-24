@@ -219,6 +219,17 @@ def test_ConstF(benchmark, sim):
     benchmark.pedantic(el.push, setup=partial(pc_setup, sim), rounds=rounds)
 
 
+def test_DetuningImpedance(benchmark, sim):
+    el = elements.DetuningImpedance(
+        name="impedance",
+        plane="x",
+        circumference=248.0,
+        num_harmonics=64,
+        **RESONATOR,
+    )
+    benchmark.pedantic(el.push, setup=partial(pc_setup, sim), rounds=rounds)
+
+
 @pytest.mark.parametrize("sim", [True, False], indirect=True, ids=["spin", "nospin"])
 def test_DipEdge(benchmark, sim):
     rc = 10.3462283686195526  # bend radius (meters)

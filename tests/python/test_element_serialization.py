@@ -285,6 +285,18 @@ def all_elements():
     )
 
     lattice.append(
+        elements.DetuningImpedance(
+            plane="y",
+            circumference=248.0,
+            frequency=[0.0, 1.0e6, 1.0e7],
+            real=[1.0e3, 2.0e4, 1.0e4],
+            imag=[-1.0e4, -2.0e4, 5.0e3],
+            num_harmonics=32,
+            name="test_detuningimpedance",
+        )
+    )
+
+    lattice.append(
         elements.DipEdge(
             psi=0.1,
             rc=5.0,

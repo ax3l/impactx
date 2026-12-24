@@ -5,8 +5,8 @@
 # Authors: Axel Huebl
 # License: BSD-3-Clause-LBNL
 #
-# This set of tests verifies the elements for the impedance of a ring, LongitudinalImpedance and
-# TransverseImpedance, against the wakefields of all previous turns in the time domain and against
+# This set of tests verifies the elements for the impedance of a ring, LongitudinalImpedance,
+# TransverseImpedance, and DetuningImpedance, against the wakefields of all previous turns in the time domain and against
 # the theory of space charge and of coasting beams.
 #
 # -*- coding: utf-8 -*-
@@ -269,6 +269,120 @@ def test_coasting_beam_growth(sim, n):
     assert -turn_phase == pytest.approx(shift, rel=2.0e-2)
 
 
+@pytest.mark.parametrize("plane", ["x", "y"])
+@pytest.mark.parametrize("Q", [1.0, 20.0])
+def test_detuning_resonator(sim, plane, Q):
+    """The deflection is the sum over the wakefields of the current in all turns"""
+    ref = sim.beam.ref
+    t, w, time, _ = smooth_bunch(ref, npart=2001)
+    q = 1.0e-3 * np.cos(0.11 * t)
+    p = 2.0e-4 * np.sin(0.07 * t + 0.4)
+    add_beam(sim, t, w, **{plane: q, f"p{plane}": p})
+
+    T = period(ref) / c0
+    R, f_r = 3.0e4, 7.4 / T
+    f = np.linspace(0.0, 70.0 / T, 20001)
+    el = elements.DetuningImpedance(
+        plane=plane,
+        circumference=circumference,
+        **impedance.table(f, impedance.transverse_resonator(f, R, Q, f_r)),
+    )
+    el.push(sim.beam)
+
+    # wake function omega_r^2 R / (Q omega) exp(-alpha tau) sin(omega tau)
+    omega_r = 2.0 * np.pi * f_r
+    alpha = omega_r / (2.0 * Q)
+    omega = np.sqrt(omega_r**2 - alpha**2)
+    s = -alpha + 1j * omega
+    turn = np.exp(s * T)
+    tau = time[:, None] - time[None, :]
+    wake = np.exp(s * tau) * (np.heaviside(tau, 0.5) + turn / (1.0 - turn))
+    gradient = e_SI * omega_r**2 * R / (Q * omega) * (wake.imag @ w)
+    expected = q * gradient / (mass_eV * ref.beta * ref.beta_gamma)
+
+    beam = get_beam(sim)
+    kick = beam[f"p{plane}"] - p.astype(beam["x"].dtype)
+    atol = 2.0 * rtol * np.ptp(expected)
+    np.testing.assert_allclose(kick, expected, rtol=0.0, atol=atol)
+    other = "y" if plane == "x" else "x"
+    assert np.all(beam[f"p{other}"] == 0.0)
+
+    # the reversed element restores the momenta
+    el.reverse()
+    el.push(sim.beam)
+    eps = np.finfo(beam["x"].dtype if Config.precision == "DOUBLE" else np.float32).eps
+    np.testing.assert_allclose(
+        get_beam(sim)[f"p{plane}"], p, rtol=0.0, atol=8.0 * eps * np.abs(p).max()
+    )
+
+
+@pytest.mark.parametrize("plane", ["x", "y"])
+def test_parallel_plates_tune_shifts(sim, plane):
+    """Tune shifts of a coasting beam and of single particles between two plates"""
+    ref = sim.beam.ref
+    tune, beta, n = 6.23, 12.9, -4
+    protons, reactance = 1.0e14, -2.0e5
+    turns = 100
+
+    npart = 4096
+    T = period(ref)
+    t = T * (np.arange(npart) / npart - 0.5)
+    a = 1.0e-5 * np.exp(-2.0j * np.pi * (n + tune) * t / T)
+    # pairs of particles with a negligible charge, on opposite sides of the beam
+    rng = np.random.default_rng(seed=5)
+    single = 1.0e-5 * np.exp(2.0j * np.pi * rng.uniform(size=npart))
+    a = np.concatenate([a, single, -single])
+    w = np.concatenate([np.full(npart, protons / npart), np.full(2 * npart, 1.0e-3)])
+    add_beam(sim, np.tile(t, 3), w, **{plane: a.real, f"p{plane}": a.imag / beta})
+
+    cos, sin = np.cos(2.0 * np.pi * tune), np.sin(2.0 * np.pi * tune)
+    R = Map6x6.identity()
+    i = 1 if plane == "x" else 3
+    R[i, i], R[i, i + 1], R[i + 1, i], R[i + 1, i + 1] = (
+        cos,
+        beta * sin,
+        -sin / beta,
+        cos,
+    )
+    Z = impedance.parallel_plates(1j * reactance)
+    settings = dict(plane=plane, circumference=circumference, num_harmonics=16)
+    f = [0.0, 1.0e9]
+    sim.lattice.extend(
+        [
+            elements.LinearMap(R=R),
+            elements.TransverseImpedance(
+                tune=tune,
+                beta=beta,
+                **settings,
+                **impedance.table(f, Z[f"dipole_{plane}"]),
+            ),
+            elements.DetuningImpedance(
+                **settings, **impedance.table(f, Z[f"detuning_{plane}"])
+            ),
+        ]
+    )
+    sim.periods = turns
+    sim.track_particles()
+
+    beam = get_beam(sim)
+    a_end = beam[plane] + 1j * beta * beam[f"p{plane}"]
+    ratio = a_end * np.conj(a) / np.abs(a) ** 2 * np.exp(2j * np.pi * tune * turns)
+    # tune shifts in units of the one of a round pipe times pi^2 / 24
+    current = protons * e_SI * c0 / T
+    unit = beta * current * reactance / (4.0 * np.pi * ref.beta**2 * ref.gamma)
+    unit *= np.pi**2 / 24.0 / mass_eV
+    coherent, single = (
+        -np.angle(np.mean(r)) / (2.0 * np.pi * turns) / unit
+        for r in (ratio[:npart], ratio[npart:])
+    )
+    print(f"tune shifts in units of {unit}: {coherent} (coherent), {single} (single)")
+    # the beam moves parallel to the plates in x, which does not change the fields
+    expected = {"x": (0.0, -1.0), "y": (3.0, 1.0)}[plane]
+    assert coherent == pytest.approx(expected[0], abs=0.03)
+    # the deflection by the oscillation of the beam cancels in the average over the pairs
+    assert single == pytest.approx(expected[1], abs=0.03)
+
+
 def test_tables(sim):
     """An impedance is constant below its first frequency and zero above its last frequency"""
     ref = sim.beam.ref
@@ -318,6 +432,9 @@ def test_no_impedance(sim):
         real=[],
         imag=[],
     ).push(sim.beam)
+    elements.DetuningImpedance(
+        plane="x", circumference=circumference, frequency=[], real=[], imag=[]
+    ).push(sim.beam)
     beam = get_beam(sim)
     assert np.all(beam["pt"] == 0.0)
     assert np.all(beam["px"] == 0.0)
@@ -343,10 +460,14 @@ def test_invalid_arguments():
             elements.TransverseImpedance(
                 plane="x", tune=6.2, beta=9.0, **{**valid, **change}
             )
+        with pytest.raises(ValueError):
+            elements.DetuningImpedance(plane="x", **{**valid, **change})
     with pytest.raises(ValueError):
         elements.TransverseImpedance(plane="x", tune=6.2, beta=0.0, **valid)
     with pytest.raises(RuntimeError):
         elements.TransverseImpedance(plane="z", tune=6.2, beta=9.0, **valid)
+    with pytest.raises(RuntimeError):
+        elements.DetuningImpedance(plane="z", **valid)
     with pytest.raises(RuntimeError):
         elements.TransverseImpedance(plane="x", tune=6.2, beta=9.0, **valid).reverse()
 
@@ -386,12 +507,47 @@ def test_impedance_functions():
         impedance.transverse_resistive_wall(0.0, **wall)
 
 
+def test_parallel_plates():
+    """The factors follow from the image currents on the plates"""
+    s = np.linspace(-20.0, 20.0, 20001)
+
+    def image_current(x, y, sign):
+        """Density on the plate y = +-1 for a line current at (x, y)"""
+        denominator = np.cosh(0.5 * np.pi * (s - x)) - sign * np.sin(0.5 * np.pi * y)
+        return 0.25 * np.cos(0.5 * np.pi * y) / denominator
+
+    def losses(source, test):
+        """Longitudinal impedance, relative to a round pipe with the radius 1"""
+        products = sum(
+            image_current(*source, sign) * image_current(*test, sign)
+            for sign in (1.0, -1.0)
+        )
+        return 2.0 * np.pi * np.sum(products) * (s[1] - s[0])
+
+    # transverse impedance: derivatives in the positions of the source and of the particle, or
+    # only of the particle, divided by the mixed derivative of the round pipe, which is 2
+    h = 1.0e-3
+    expected = {}
+    for plane, axis in (("x", np.array([h, 0.0])), ("y", np.array([0.0, h]))):
+        mixed = losses(axis, axis) - losses(axis, -axis)
+        second = losses(0.0 * axis, axis) - losses(0.0 * axis, 0.0 * axis)
+        expected[f"dipole_{plane}"] = mixed / (2.0 * h**2) / 2.0
+        expected[f"detuning_{plane}"] = 2.0 * second / h**2 / 2.0
+    factors = impedance.parallel_plates(1.0)
+    assert factors.keys() == expected.keys()
+    for name, factor in factors.items():
+        assert factor == pytest.approx(expected[name], rel=1.0e-4)
+
+    Z = impedance.parallel_plates(np.array([1.0 - 1.0j, 2.0]))["detuning_x"]
+    np.testing.assert_allclose(Z, -(np.pi**2) / 24.0 * np.array([1.0 - 1.0j, 2.0]))
+
+
 def test_inputs_file(tmp_path):
     """Impedances and waveforms can be defined in an inputs file"""
     inputs = tmp_path / "input_ring"
     inputs.write_text(
         """
-lattice.elements = long trans wave
+lattice.elements = long trans detuning wave
 long.type = longitudinal_impedance
 long.circumference = 248.0
 long.frequency = 0.0 1.0e6 2.0e6
@@ -408,6 +564,13 @@ trans.alpha = 0.5
 trans.frequency = 0.0 1.0e6
 trans.real = 1.0e4 2.0e4
 trans.imag = 0.0 -1.0e4
+detuning.type = detuning_impedance
+detuning.plane = x
+detuning.circumference = 248.0
+detuning.frequency = 0.0 1.0e6
+detuning.real = 0.0 -2.0e4
+detuning.imag = 1.0e4 2.0e4
+detuning.num_harmonics = 32
 wave.type = rfwaveform
 wave.V = 0.5
 wave.waveform = 0.0 -1.0 0.0 1.0
@@ -418,7 +581,7 @@ wave.aperture_x = 0.25
     sim = ImpactX()
     sim.load_inputs_file(str(inputs))
     sim.init_lattice_elements_from_inputs()
-    long, trans, wave = (el.to_dict() for el in sim.lattice)
+    long, trans, detuning, wave = (el.to_dict() for el in sim.lattice)
 
     assert long["type"] == "LongitudinalImpedance"
     assert long["frequency"] == [0.0, 1.0e6, 2.0e6]
@@ -430,6 +593,10 @@ wave.aperture_x = 0.25
     assert (trans["beta"], trans["alpha"]) == (9.5, 0.5)
     assert (trans["real"], trans["imag"]) == ([1.0e4, 2.0e4], [0.0, -1.0e4])
     assert trans["num_harmonics"] == 64
+
+    assert detuning["type"] == "DetuningImpedance"
+    assert (detuning["plane"], detuning["num_harmonics"]) == ("x", 32)
+    assert (detuning["real"], detuning["imag"]) == ([0.0, -2.0e4], [1.0e4, 2.0e4])
 
     assert wave["type"] == "RFWaveform"
     assert (wave["V"], wave["aperture_x"]) == (0.5, 0.25)

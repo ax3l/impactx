@@ -3,9 +3,9 @@
 Impedances of Rings
 ===================
 
-The elements :py:class:`impactx.elements.LongitudinalImpedance` and :py:class:`impactx.elements.TransverseImpedance` apply the wakefields of a whole ring at one position, once per turn.
+The elements :py:class:`impactx.elements.LongitudinalImpedance`, :py:class:`impactx.elements.TransverseImpedance`, and :py:class:`impactx.elements.DetuningImpedance` apply the wakefields of a whole ring at one position, once per turn.
 In contrast to the wakefields for bends, which act within one passage of the beam, the wakefields of a ring can last for many turns.
-Both elements use the revolution period :math:`T_0 = C / (\beta c)` of the reference particle for a ring with the circumference :math:`C`, and :math:`\omega_0 = 2 \pi / T_0`.
+All of them use the revolution period :math:`T_0 = C / (\beta c)` of the reference particle for a ring with the circumference :math:`C`, and :math:`\omega_0 = 2 \pi / T_0`.
 The line density is periodic with :math:`T_0`: the beam can fill the whole ring, and particles that are more than half a period behind or ahead of the reference particle act at the corresponding position in the ring.
 
 **Sign convention.**
@@ -55,7 +55,9 @@ They follow from the betatron tune :math:`Q` and the Twiss parameters :math:`\al
 a particle had the position :math:`\mathrm{Re} [a \exp(2 \pi i Q m)]` when it passed :math:`m` turns ago.
 The dipole moment then has the frequencies :math:`(n + Q) \omega_0` for all integers :math:`n`, positive and negative.
 A large tune spread, a fast change of the amplitude within a turn, and the average closed orbit, which does not oscillate, are not described by this approximation.
-Quadrupolar (detuning) impedances are not included.
+
+The deflection is the same for all particles that pass at the same time.
+In a vacuum chamber that is not round, it also depends on their own position, see `Detuning Impedance`_.
 
 For a coasting beam with the average current :math:`I`, an oscillation with the frequency :math:`(n + Q) \omega_0` grows or decays exponentially with the rate per turn
 
@@ -72,6 +74,50 @@ The image charges on the walls of the beam pipe shift the frequency of the oscil
 They are either part of :math:`\mathrm{Im} \, Z_\perp`, or of the space charge model with :py:attr:`impactx.ImpactX.space_charge_pipe_shape`: do not include them in both.
 
 
+Detuning Impedance
+------------------
+
+In a vacuum chamber without rotational symmetry, a beam on the axis also deflects particles that are not on the axis, like a quadrupole.
+The deflecting voltage in one plane is proportional to the position :math:`x` of the deflected particle and to the current of the beam,
+
+.. math::
+
+   V_\perp(x, t) = x \, \mathrm{Re} \left[ i \, Z_\mathrm{det}(0) \, I_0 + 2 i \sum_{n=1}^{M} Z_\mathrm{det}(n \omega_0) \, I_n \exp(-i n \omega_0 t) \right] .
+
+:math:`Z_\mathrm{det}` is the detuning (or quadrupolar) impedance, with the same unit, sign convention, and symmetry in :math:`\omega` as the (dipolar) transverse impedance :math:`Z_\perp`.
+The current is the one in this turn, as for the longitudinal impedance.
+It does not depend on the positions of the beam, and :math:`Z_\mathrm{det}` is thus only needed at the harmonics of the revolution frequency.
+Only :math:`\mathrm{Im} \, Z_\mathrm{det}` contributes at zero frequency.
+
+The average current :math:`I_0` shifts the tune of every particle by
+
+.. math::
+
+   \Delta Q = \frac{q \beta_x I_0}{4 \pi \beta^2 E} \, \mathrm{Im} \, Z_\mathrm{det}(0) .
+
+The remaining harmonics change this shift along the bunch, which is a source of a tune spread.
+The frequency of a coherent oscillation in a coasting beam is shifted by the sum of :math:`\mathrm{Im} \, Z_\mathrm{det}(0)` and :math:`\mathrm{Im} \, Z_\perp((n + Q) \omega_0)`, but only :math:`\mathrm{Re} \, Z_\perp` lets it grow.
+
+For a beam with :math:`\beta \approx 1`, the detuning impedances in x and y have the same absolute value and the opposite sign.
+Two parallel resistive plates with the distance :math:`2 b` have the impedances of a round pipe with the radius :math:`b` times the factors
+
+================ ===================== =====================
+Plane            :math:`Z_\perp`       :math:`Z_\mathrm{det}`
+================ ===================== =====================
+parallel (x)     :math:`\pi^2 / 24`    :math:`-\pi^2 / 24`
+normal (y)       :math:`\pi^2 / 12`    :math:`\pi^2 / 24`
+================ ===================== =====================
+
+see :py:func:`impactx.impedance.parallel_plates`.
+The sum of both vanishes in x, because the plates do not change if the beam and the particle move together.
+
+.. note::
+
+   The value at zero frequency acts in every turn, and it is not the limit of the formula for a thick resistive wall, which diverges.
+   Static magnetic fields penetrate the wall, and only its electric image charges and magnetic materials around it remain.
+   Do not include the image charges both in :math:`Z_\mathrm{det}` and in the space charge model with :py:attr:`impactx.ImpactX.space_charge_pipe_shape`.
+
+
 Numerics
 --------
 
@@ -83,4 +129,7 @@ Choose :math:`M` such that the bunch or the unstable oscillation is resolved, an
 References:
 
 * A. W. Chao, *Physics of Collective Beam Instabilities in High Energy Accelerators*, Wiley (1993)
+* K. Yokoya, *Resistive Wall Impedance of Beam Pipes of General Cross Section*, Part. Accel. 41, 221 (1993)
+* A. Burov and V. Danilov, *Suppression of Transverse Bunch Instabilities by Asymmetries in the Chamber Geometry*, Phys. Rev. Lett. 82, 2286 (1999), `DOI:10.1103/PhysRevLett.82.2286 <https://doi.org/10.1103/PhysRevLett.82.2286>`__
+* A. Chao, S. Heifets, and B. Zotter, *Tune Shifts of Bunch Trains Due to Resistive Vacuum Chambers Without Circular Symmetry*, Phys. Rev. ST Accel. Beams 5, 111001 (2002), `DOI:10.1103/PhysRevSTAB.5.111001 <https://doi.org/10.1103/PhysRevSTAB.5.111001>`__
 * K. Y. Ng, *Physics of Intensity Dependent Beam Instabilities*, World Scientific (2006), `DOI:10.1142/5835 <https://doi.org/10.1142/5835>`__

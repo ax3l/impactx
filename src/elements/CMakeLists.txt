@@ -10,6 +10,7 @@ target_sources(lib
     ChrUniformAcc.cpp
     Collimator.cpp
     ConstF.cpp
+    DetuningImpedance.cpp
     DipEdge.cpp
     Drift.cpp
     ExactCFbend.cpp

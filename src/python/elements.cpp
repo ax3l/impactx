@@ -1482,6 +1482,104 @@ void init_elements(py::module& m)
     register_reverse(py_ConstF);
     register_copy(py_ConstF);
 
+    py::class_<DetuningImpedance, elements::mixin::Named, elements::mixin::Thin, py::smart_holder> py_DetuningImpedance(me, "DetuningImpedance");
+    py_DetuningImpedance
+        .def("__repr__",
+             [](DetuningImpedance const & el) {
+                 return element_name(
+                     el,
+                     std::make_pair("plane", amrex::getEnumNameString(el.m_plane)),
+                     std::make_pair("circumference", el.m_circumference),
+                     std::make_pair("num_harmonics", el.m_num_harmonics)
+                 );
+             }
+        )
+        .def("to_dict",
+             [](DetuningImpedance const & el) {
+                 return element_dict(
+                     el,
+                     std::make_pair("plane", amrex::getEnumNameString(el.m_plane)),
+                     std::make_pair("circumference", el.m_circumference),
+                     std::make_pair("frequency", el.m_impedance.m_frequency),
+                     std::make_pair("real", el.m_impedance.m_real),
+                     std::make_pair("imag", el.m_impedance.m_imag),
+                     std::make_pair("num_harmonics", el.m_num_harmonics)
+                 );
+             }
+        )
+        .def(py::init([](
+                 std::string const & plane,
+                 amrex::ParticleReal circumference,
+                 std::vector<amrex::ParticleReal> frequency,
+                 std::vector<amrex::ParticleReal> real,
+                 std::vector<amrex::ParticleReal> imag,
+                 int num_harmonics,
+                 std::optional<std::string> name
+             )
+             {
+                 return new DetuningImpedance(
+                     amrex::getEnum<DetuningImpedance::Plane>(plane),
+                     circumference,
+                     DetuningImpedance::ImpedanceTable(
+                         std::move(frequency), std::move(real), std::move(imag)),
+                     num_harmonics, name);
+             }),
+             py::kw_only(),
+             py::arg("plane"),
+             py::arg("circumference"),
+             py::arg("frequency"),
+             py::arg("real"),
+             py::arg("imag"),
+             py::arg("num_harmonics") = DetuningImpedance::DEFAULT_num_harmonics,
+             py::arg("name") = py::none(),
+             "The detuning (quadrupolar) impedance of a ring in one plane, concentrated at one position."
+        )
+        .def_property("plane",
+            [](DetuningImpedance & el) { return amrex::getEnumNameString(el.m_plane); },
+            [](DetuningImpedance & el, std::string const & plane) {
+                el.m_plane = amrex::getEnum<DetuningImpedance::Plane>(plane);
+            },
+            "plane of the deflection (x, y)"
+        )
+        .def_property("circumference",
+            [](DetuningImpedance & el) { return el.m_circumference; },
+            [](DetuningImpedance & el, amrex::ParticleReal circumference) { el.set_circumference(circumference); },
+            "circumference of the ring in m"
+        )
+        .def_property_readonly("frequency",
+            [](DetuningImpedance const & el) { return el.m_impedance.m_frequency; },
+            "frequencies of the impedance in Hz"
+        )
+        .def_property_readonly("real",
+            [](DetuningImpedance const & el) { return el.m_impedance.m_real; },
+            "real part of the impedance in Ohm/m"
+        )
+        .def_property_readonly("imag",
+            [](DetuningImpedance const & el) { return el.m_impedance.m_imag; },
+            "imaginary part of the impedance in Ohm/m"
+        )
+        .def("set_impedance",
+            [](DetuningImpedance & el,
+               std::vector<amrex::ParticleReal> frequency,
+               std::vector<amrex::ParticleReal> real,
+               std::vector<amrex::ParticleReal> imag) {
+                el.m_impedance = DetuningImpedance::ImpedanceTable(
+                    std::move(frequency), std::move(real), std::move(imag));
+            },
+            py::arg("frequency"), py::arg("real"), py::arg("imag"),
+            "Replace the impedance, e.g., if it depends on the energy of the beam.\n\n"
+            "The arrays are validated together, so a rejected update leaves the element unchanged."
+        )
+        .def_property("num_harmonics",
+            [](DetuningImpedance & el) { return el.m_num_harmonics; },
+            [](DetuningImpedance & el, int num_harmonics) { el.set_num_harmonics(num_harmonics); },
+            "number of harmonics of the revolution frequency"
+        )
+    ;
+    register_push(py_DetuningImpedance);
+    register_reverse(py_DetuningImpedance);
+    register_copy(py_DetuningImpedance);
+
     py::class_<DipEdge, elements::mixin::Named, elements::mixin::Thin, elements::mixin::Alignment, elements::mixin::PipeAperture, py::smart_holder> py_DipEdge(me, "DipEdge");
     py_DipEdge
         .def("__repr__",

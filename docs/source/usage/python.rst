@@ -2091,6 +2091,44 @@ The aperture is disabled entirely only if both planes are zero or less, which is
 
       focusing t strength in 1/m
 
+.. py:class:: impactx.elements.DetuningImpedance(*, plane, circumference, frequency, real, imag, num_harmonics=64, name=None)
+
+   The detuning (quadrupolar) impedance of a ring in one plane, concentrated at one position.
+   See :ref:`Impedances of Rings <theory-ring-impedances>` for the model and its sign convention.
+
+   In a vacuum chamber that is not round, the current of the beam deflects each particle in proportion to its own position.
+   This shifts the tunes of the particles, and the shift changes along a bunch.
+   Combine this element with :py:class:`~impactx.elements.TransverseImpedance` for the wakefields of the oscillations of the beam.
+
+   .. code-block:: python
+
+      from impactx import elements, impedance
+
+      # copper chamber with a full height of 8 cm
+      f = np.linspace(0.1e6, 200.0e6, 2001)
+      Z = impedance.transverse_resistive_wall(f, length=100.0, radius=0.04, conductivity=5.8e7)
+      Z = impedance.parallel_plates(Z)
+      elements.TransverseImpedance(
+          plane="y", circumference=248.0, tune=6.2, beta=9.0, **impedance.table(f, Z["dipole_y"])
+      )
+      elements.DetuningImpedance(
+          plane="y", circumference=248.0, **impedance.table(f, Z["detuning_y"])
+      )
+
+   :param plane: plane of the deflection: ``"x"`` or ``"y"``
+   :param circumference: circumference of the ring in m
+   :param frequency: frequencies of the impedance in Hz, not negative and increasing.
+      The impedance is interpolated linearly, constant below the first frequency, and zero above the last frequency.
+      The value at zero frequency acts for the average current.
+   :param real: real part of the impedance in Ohm/m at these frequencies
+   :param imag: imaginary part of the impedance in Ohm/m at these frequencies, which is negative for a defocusing impedance at low frequencies
+   :param num_harmonics: number of harmonics of the revolution frequency
+   :param name: an optional name for the element
+
+   .. py:method:: set_impedance(frequency, real, imag)
+
+      Replace the impedance, e.g., in a hook if the impedance depends on the energy of the beam.
+
 .. py:class:: impactx.elements.DipEdge(*, psi, rc, g, R=1, K0=pi**2/6, K1=0, K2=1, K3=1/6, K4=0, K5=0, K6=0, model="linear", location="entry", modify_ref_part=False, dx=0, dy=0, rotation=0, aperture_x=0, aperture_y=0, name=None)
 
    Edge focusing associated with bend entry or exit
@@ -3958,7 +3996,7 @@ See the :ref:`SNS example <examples-sns-ring-rf>`.
 Impedance Models
 ----------------
 
-The module ``impactx.impedance`` calculates impedances for the elements :py:class:`impactx.elements.LongitudinalImpedance` and :py:class:`impactx.elements.TransverseImpedance`.
+The module ``impactx.impedance`` calculates impedances for the elements :py:class:`impactx.elements.LongitudinalImpedance`, :py:class:`impactx.elements.TransverseImpedance`, and :py:class:`impactx.elements.DetuningImpedance`.
 Fields are proportional to :math:`\exp(-i \omega t)`: the impedance of an inductance has a negative imaginary part.
 
 .. py:function:: impactx.impedance.table(frequency, impedance)
@@ -4017,6 +4055,14 @@ Fields are proportional to :math:`\exp(-i \omega t)`: the impedance of an induct
    :param radius: inner radius of the pipe in m
    :param conductivity: conductivity of the wall in S/m
    :param beta: velocity of the beam in units of the speed of light
+
+.. py:function:: impactx.impedance.parallel_plates(round_impedance)
+
+   Transverse and detuning impedances of two parallel resistive plates above and below the beam.
+   They are the impedance of a round pipe times the factors in :ref:`Impedances of Rings <theory-ring-impedances>`, for a relativistic beam.
+
+   :param round_impedance: transverse impedance of a round pipe with the radius of half of the distance of the plates
+   :return: dictionary with the impedances ``dipole_x`` and ``dipole_y`` for :py:class:`impactx.elements.TransverseImpedance`, and ``detuning_x`` and ``detuning_y`` for :py:class:`impactx.elements.DetuningImpedance`
 
 
 Coordinate Transformation

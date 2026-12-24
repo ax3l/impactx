@@ -26,6 +26,7 @@ c0 = 299792458.0  # speed of light in m/s
 mu0 = 1.2566370612685e-06  # vacuum permeability in H/m
 
 __all__ = [
+    "parallel_plates",
     "resistive_wall",
     "resonator",
     "table",
@@ -47,7 +48,8 @@ def table(frequency, impedance):
     Returns
     -------
     dict
-        keyword arguments of ``LongitudinalImpedance`` and ``TransverseImpedance``
+        keyword arguments of ``LongitudinalImpedance``, ``TransverseImpedance``, and
+        ``DetuningImpedance``
     """
     frequency = np.asarray(frequency, dtype=float)
     impedance = np.broadcast_to(np.asarray(impedance, dtype=complex), frequency.shape)
@@ -178,3 +180,26 @@ def transverse_resistive_wall(frequency, length, radius, conductivity, beta=1.0)
         / (np.pi * f * radius**2)
         * resistive_wall(f, length, radius, conductivity)
     )
+
+
+def parallel_plates(round_impedance):
+    """Transverse and detuning impedances of two parallel resistive plates
+
+    The plates are above and below the beam. Their impedances are the one of a round pipe times
+    the factors pi^2/24 or pi^2/12 (Yokoya factors). This is valid for resistive walls and a
+    relativistic beam.
+
+    Parameters
+    ----------
+    round_impedance : array_like
+        transverse impedance of a round pipe with the radius of half of the distance of the
+        plates, see ``transverse_resistive_wall``
+
+    Returns
+    -------
+    dict
+        impedances with the keys ``dipole_x`` and ``dipole_y`` for ``TransverseImpedance``, and
+        ``detuning_x`` and ``detuning_y`` for ``DetuningImpedance``
+    """
+    unit = np.pi**2 / 24.0 * np.asarray(round_impedance)
+    return dict(dipole_x=unit, dipole_y=2.0 * unit, detuning_x=-unit, detuning_y=unit)

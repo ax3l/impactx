@@ -801,6 +801,48 @@ This requires these additional parameters:
     Number of slices used for the application of space charge.
 
 
+``detuning_impedance``
+^^^^^^^^^^^^^^^^^^^^^^
+
+``detuning_impedance`` for the detuning (quadrupolar) impedance of a ring in one plane, concentrated at one position, see :py:class:`impactx.elements.DetuningImpedance`,
+e.g. for an element ``<detuning_impedance_name>.type = detuning_impedance``.
+See :ref:`Impedances of Rings <theory-ring-impedances>` for the model.
+
+This requires these additional parameters:
+
+.. pp:param:: <detuning_impedance_name>.plane
+    :type: ``string``
+
+    Plane of the deflection: ``x`` or ``y``.
+
+.. pp:param:: <detuning_impedance_name>.circumference
+    :type: ``float``
+    :unit: m
+
+    Circumference of the ring.
+
+.. pp:param:: <detuning_impedance_name>.frequency
+    :type: list of ``float``
+    :unit: Hz
+
+    Frequencies of the impedance, not negative and increasing.
+    The impedance is interpolated linearly, constant below the first frequency, and zero above the last frequency.
+    The value at zero frequency acts for the average current.
+
+.. pp:param:: <detuning_impedance_name>.real/imag
+    :link_aliases: <detuning_impedance_name>.real <detuning_impedance_name>.imag
+    :type: list of ``float``
+    :unit: Ohm/m
+
+    Real and imaginary part of the impedance at these frequencies. The imaginary part of a defocusing impedance is negative at low frequencies.
+
+.. pp:param:: <detuning_impedance_name>.num_harmonics
+    :type: ``integer``
+    :default: ``64``
+
+    Number of harmonics of the revolution frequency.
+
+
 ``dipedge``
 ^^^^^^^^^^^
 

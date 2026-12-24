@@ -99,6 +99,27 @@ namespace impactx::particles::wakefields
         int num_harmonics
     );
 
+    /** Deflect the particles in the detuning (quadrupolar) impedance of a ring
+     *
+     * The deflection is proportional to the position of the deflected particle and to the current.
+     * The line density is periodic with the revolution period, i.e., the beam has the same line
+     * density in all previous turns. In contrast to the longitudinal impedance, the average
+     * current (n = 0) also deflects the particles.
+     *
+     * @param[in,out] pc particle container to push
+     * @param[in] is_horizontal deflect in x, otherwise in y
+     * @param[in] circumference circumference of the ring in m
+     * @param[in] impedance detuning impedance in Ohm/m
+     * @param[in] num_harmonics number of harmonics of the revolution frequency
+     */
+    void DetuningImpedancePush (
+        ImpactXParticleContainer & pc,
+        bool is_horizontal,
+        amrex::ParticleReal circumference,
+        ImpedanceTable const & impedance,
+        int num_harmonics
+    );
+
 } // namespace impactx::particles::wakefields
 
 #endif // IMPACTX_PARTICLES_WAKEFIELDS_RING_IMPEDANCE_H

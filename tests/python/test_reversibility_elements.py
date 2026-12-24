@@ -657,6 +657,20 @@ def test_ThinDipole(sim):
     )
 
 
+def test_DetuningImpedance(sim):
+    # a large impedance for a visible effect of the short beam
+    roundtrip(
+        elements.DetuningImpedance(
+            plane="x",
+            circumference=1.0,
+            frequency=[0.0, 1.0e12],
+            real=[1.0e10, 1.0e10],
+            imag=[-1.0e10, 0.0],
+        ),
+        sim,
+    )
+
+
 def test_LongitudinalImpedance(sim):
     # a large geometry factor for a visible effect of the short beam
     roundtrip(

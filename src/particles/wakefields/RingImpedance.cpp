@@ -116,6 +116,50 @@ namespace
     {
         return inverse_period(ref, circumference) * ablastr::constant::SI::c_v<double>;
     }
+
+    /** Deposit the particles in time on a grid over one revolution period
+     *
+     * @param pc particle container
+     * @param inv_period inverse of the revolution period, for the coordinate t
+     * @param num_points number of grid points
+     * @return number of real particles at the grid points, summed over all MPI ranks
+     */
+    std::vector<double>
+    deposit_number (ImpactXParticleContainer & pc, amrex::Real inv_period, int num_points)
+    {
+        using namespace amrex::literals;
+
+        amrex::Gpu::DeviceVector<amrex::Real> d_number(num_points, 0.0_rt);
+        amrex::Real * const number_ptr = d_number.data();
+        for (int lev = 0; lev <= pc.finestLevel(); ++lev)
+        {
+#ifdef AMREX_USE_OMP
+#pragma omp parallel if (amrex::Gpu::notInLaunchRegion())
+#endif
+            for (ParIterSoA pti(pc, lev); pti.isValid(); ++pti)
+            {
+                auto & soa = pti.GetStructOfArrays();
+                amrex::ParticleReal const * const AMREX_RESTRICT part_t =
+                    soa.GetRealData(RealSoA::t).dataPtr();
+                amrex::ParticleReal const * const AMREX_RESTRICT part_w =
+                    soa.GetRealData(RealSoA::w).dataPtr();
+
+                // amrex::For: different particles add to the same grid points
+                amrex::For(pti.numParticles(), [=] AMREX_GPU_DEVICE (long i)
+                {
+                    int k = 0;
+                    int k_next = 0;
+                    amrex::Real w = 0.0_rt;
+                    PeriodicLinearWeights1D(part_t[i] * inv_period, num_points, k, k_next, w);
+
+                    amrex::Real const number = part_w[i];
+                    amrex::HostDevice::Atomic::Add(&number_ptr[k], (1.0_rt - w) * number);
+                    amrex::HostDevice::Atomic::Add(&number_ptr[k_next], w * number);
+                });
+            }
+        }
+        return sum_to_host(d_number);
+    }
 } // namespace
 
     ImpedanceTable::ImpedanceTable (
@@ -185,37 +229,7 @@ namespace
         int const num_points = harmonics.m_num_points;
         auto const inv_period = static_cast<amrex::Real>(inverse_period(ref, circumference));
 
-        // number of real particles at the grid points in a revolution period
-        amrex::Gpu::DeviceVector<amrex::Real> d_number(num_points, 0.0_rt);
-        amrex::Real * const number_ptr = d_number.data();
-        for (int lev = 0; lev <= pc.finestLevel(); ++lev)
-        {
-#ifdef AMREX_USE_OMP
-#pragma omp parallel if (amrex::Gpu::notInLaunchRegion())
-#endif
-            for (ParIterSoA pti(pc, lev); pti.isValid(); ++pti)
-            {
-                auto & soa = pti.GetStructOfArrays();
-                amrex::ParticleReal const * const AMREX_RESTRICT part_t =
-                    soa.GetRealData(RealSoA::t).dataPtr();
-                amrex::ParticleReal const * const AMREX_RESTRICT part_w =
-                    soa.GetRealData(RealSoA::w).dataPtr();
-
-                // amrex::For: different particles add to the same grid points
-                amrex::For(pti.numParticles(), [=] AMREX_GPU_DEVICE (long i)
-                {
-                    int k = 0;
-                    int k_next = 0;
-                    amrex::Real w = 0.0_rt;
-                    PeriodicLinearWeights1D(part_t[i] * inv_period, num_points, k, k_next, w);
-
-                    amrex::Real const number = part_w[i];
-                    amrex::HostDevice::Atomic::Add(&number_ptr[k], (1.0_rt - w) * number);
-                    amrex::HostDevice::Atomic::Add(&number_ptr[k_next], w * number);
-                });
-            }
-        }
-        std::vector<double> const number = sum_to_host(d_number);
+        std::vector<double> const number = deposit_number(pc, inv_period, num_points);
 
         // Impedance of the harmonics, including the longitudinal space charge, times the current.
         // The current is I(t) = sum_n I_n exp(-i n omega_0 t), with one term per n > 0 and its
@@ -421,6 +435,91 @@ namespace
                     part_p[i] += static_cast<amrex::ParticleReal>(
                         InterpolatePeriodicLinear1D(time, dp_re_ptr, num_points) * cos_phase +
                         InterpolatePeriodicLinear1D(time, dp_im_ptr, num_points) * sin_phase);
+                });
+            }
+        }
+        // the voltage must exist until the kernels on the device are done
+        amrex::Gpu::streamSynchronize();
+    }
+
+    void
+    DetuningImpedancePush (
+        ImpactXParticleContainer & pc,
+        bool is_horizontal,
+        amrex::ParticleReal circumference,
+        ImpedanceTable const & impedance,
+        int num_harmonics
+    )
+    {
+        BL_PROFILE("impactx::particles::wakefields::DetuningImpedancePush");
+
+        if (impedance.m_frequency.empty()) { return; }
+
+        RefPart const & ref = pc.GetRefParticle();
+        Harmonics const harmonics(num_harmonics);
+        int const num_points = harmonics.m_num_points;
+        auto const inv_period = static_cast<amrex::Real>(inverse_period(ref, circumference));
+
+        int const comp_q = is_horizontal ? RealSoA::x : RealSoA::y;
+        int const comp_p = is_horizontal ? RealSoA::px : RealSoA::py;
+
+        std::vector<double> const number = deposit_number(pc, inv_period, num_points);
+
+        // Gradient of the deflecting voltage: i times the impedance times the current, with one
+        // term per n >= 0 and its complex conjugate for -n.
+        double const f0 = revolution_frequency(ref, circumference);
+        std::vector<Complex> gradient_n(num_harmonics + 1);
+        for (int n = 0; n <= num_harmonics; ++n)
+        {
+            Complex number_n = 0.0;
+            for (int j = 0; j < num_points; ++j) {
+                number_n += number[j] * harmonics.phase_factor(n, j);
+            }
+            Complex const current_n = static_cast<double>(ref.charge) * f0 * number_n;
+
+            // the wake is real: Z(-omega) = -conj(Z(omega)), which is imaginary at zero
+            Complex Z = impedance(n * f0);
+            if (n == 0) { Z.real(0.0); }
+
+            gradient_n[n] = Complex(0.0, 1.0) * Z * current_n * harmonics.weight_correction(n);
+        }
+
+        // focusing strength at the grid points: change of the momentum over the position
+        double const mc2_eV = 1.0e6 * static_cast<double>(ref.mass_MeV());
+        double const p_per_volt = static_cast<double>(ref.charge_qe()) /
+            (mc2_eV * static_cast<double>(ref.beta()) * static_cast<double>(ref.beta_gamma()));
+        std::vector<double> strength(num_points, 0.0);
+        for (int j = 0; j < num_points; ++j)
+        {
+            double gradient = gradient_n[0].real();
+            for (int n = 1; n <= num_harmonics; ++n) {
+                gradient += 2.0 * (gradient_n[n] * std::conj(harmonics.phase_factor(n, j))).real();
+            }
+            strength[j] = gradient * p_per_volt;
+        }
+
+        auto const d_strength = to_device(strength);
+        amrex::Real const * const strength_ptr = d_strength.data();
+        for (int lev = 0; lev <= pc.finestLevel(); ++lev)
+        {
+#ifdef AMREX_USE_OMP
+#pragma omp parallel if (amrex::Gpu::notInLaunchRegion())
+#endif
+            for (ParIterSoA pti(pc, lev); pti.isValid(); ++pti)
+            {
+                auto & soa = pti.GetStructOfArrays();
+                amrex::ParticleReal const * const AMREX_RESTRICT part_q =
+                    soa.GetRealData(comp_q).dataPtr();
+                amrex::ParticleReal const * const AMREX_RESTRICT part_t =
+                    soa.GetRealData(RealSoA::t).dataPtr();
+                amrex::ParticleReal * const AMREX_RESTRICT part_p =
+                    soa.GetRealData(comp_p).dataPtr();
+
+                amrex::ParallelFor(pti.numParticles(), [=] AMREX_GPU_DEVICE (long i)
+                {
+                    part_p[i] += part_q[i] * static_cast<amrex::ParticleReal>(
+                        InterpolatePeriodicLinear1D(
+                            part_t[i] * inv_period, strength_ptr, num_points));
                 });
             }
         }
