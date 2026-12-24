@@ -223,7 +223,15 @@ namespace impactx
             [this, &pc](std::string const & name)
             {
                 // a user-defined function can mark particles lost
-                if (call_hook(name)) { pc->set_may_have_lost_particles(true); }
+                if (call_hook(name))
+                {
+                    pc->set_may_have_lost_particles(true);
+                    // ... or add the first particles of the beam
+                    if (name == "before_period" && m_tracking_state.m_period == 0)
+                    {
+                        validate_beam();
+                    }
+                }
             },
             collective_kicks,
             element_push,

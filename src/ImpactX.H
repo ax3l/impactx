@@ -112,6 +112,13 @@ namespace impactx
          */
         void validate ();
 
+        /** Validate that there are particles in the beam, or a source that loads them
+         *
+         * Called by @see validate or, if there is a "before_period" hook that can add the first
+         * particles, after its first call.
+         */
+        void validate_beam ();
+
         /** Check inputs for unused parameters (e.g. typos) after step 1
          *
          * @return true if successful

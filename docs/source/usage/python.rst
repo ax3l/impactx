@@ -563,7 +563,7 @@ Collective Effects & Overall Simulation Parameters
       User-defined function hooks that are called, e.g, during tracking.
       Supported hook locations names are:
 
-      * ``"before_period"``: before each period (e.g., turn or channel period)
+      * ``"before_period"``: before each period (e.g., turn or channel period); this can also add the first particles of the beam
       * ``"after_period"``: after each period (e.g., turn or channel period)
       * ``"before_element"``: before each element is entered
       * ``"after_element"``: after each element is exited
@@ -3418,6 +3418,144 @@ See the :ref:`SNS <examples-sns-linac>` and :ref:`ESS <examples-ess-linac>` exam
    .. py:method:: get_measurements(measurement_names=None)
 
       Measurements of the last tracking, as a dictionary of dictionaries.
+
+
+.. _usage-python-injection:
+
+Injection into Rings
+--------------------
+
+The module ``impactx.injection`` adds particles to the beam in every turn, e.g., for charge-exchange injection of negative hydrogen ions through a stripping foil, and moves the closed orbit at the injection point to paint the beam.
+See the :ref:`SNS example <examples-sns-ring-injection>`.
+
+.. py:class:: impactx.injection.Injector(x, y, t, npart, charge_C, turns, foil=None, seed=0)
+
+   Adds protons to the beam at the start of every turn.
+   The injection point is the start of the lattice.
+   Use an instance as a hook.
+   The beam can be empty before the first turn:
+
+   .. code-block:: python
+
+      from impactx.injection import Injector, Joho, UniformBunch
+
+      foil = elements.Foil(areal_density=400e-5, material="carbon")  # 400 ug/cm^2
+      sim.lattice.extend([foil, *ring])  # ring: list of elements
+
+      sim.hook["before_period"] = Injector(
+          x=Joho(3, emitt=0.25e-6, beta=12.6),
+          y=Joho(3, emitt=0.25e-6, beta=11.5),
+          t=UniformBunch(-80.0, 80.0, sigma_pt=2.0e-4),
+          npart=100,
+          charge_C=2.2e-8,
+          turns=1000,
+          foil=foil,
+      )
+      sim.periods = 1000
+      sim.track_particles()
+
+   If there is a foil at the injection point, put it first in the lattice: the injected particles scatter in it, too.
+
+   :param x: distribution of (x, px), relative to the reference particle: a function of the number of particles, the turn, and a ``numpy.random.Generator``, which returns the arrays of positions and momenta, e.g., :py:class:`~impactx.injection.Joho`
+   :param y: distribution of (y, py)
+   :param t: distribution of (t, pt), e.g., :py:class:`~impactx.injection.UniformBunch`
+   :param npart: number of simulation particles per turn, on all MPI ranks together
+   :param charge_C: charge that arrives at the injection point per turn in C
+   :param turns: number of turns with injection
+   :param foil: stripping foil of carbon, an :py:class:`impactx.elements.Foil`; ions that miss the foil and ions that are not stripped to protons do not enter the ring; without a foil, all particles do
+   :param seed: seed of the random numbers
+
+   .. py:method:: injected(only_local=False)
+
+      Number of real particles that were injected.
+
+      :param only_local: count only the particles of this MPI rank; otherwise, this is a collective operation
+
+   .. py:method:: missed(only_local=False)
+
+      Number of real particles that missed the foil.
+
+   .. py:method:: not_stripped(only_local=False)
+
+      Number of real particles that left the foil as H\ :sup:`-` or H\ :sup:`0`.
+
+.. py:class:: impactx.injection.Joho(order, emitt, beta, alpha=0.0, center=0.0, center_p=0.0)
+
+   Binomial (Joho) distribution in one phase space plane.
+   The density in phase space is proportional to :math:`(1 - J/J_\mathrm{max})^{\mathrm{order}-1}` for the action :math:`J < J_\mathrm{max}`: a hollow ring (K-V distribution) for the limit 0, a uniformly filled ellipse for 1, and nearly Gaussian for a large order.
+
+   :param order: order of the distribution
+   :param emitt: rms emittance in m rad; all particles are in an ellipse with the emittance ``2 (order + 1) emitt``
+   :param beta: Twiss beta in m
+   :param alpha: Twiss alpha
+   :param center: center in the position in m, a number or a function of the turn
+   :param center_p: center in the momentum, a number or a function of the turn
+
+.. py:class:: impactx.injection.UniformBunch(t_min, t_max, pt=0.0, sigma_pt=0.0)
+
+   Uniform distribution in time with a Gaussian energy spread.
+   All parameters are numbers or functions of the turn, e.g., for longitudinal painting.
+
+   :param t_min: start of the injected bunch in m, relative to the reference particle
+   :param t_max: end of the injected bunch in m
+   :param pt: mean energy deviation, as in the phase space variable ``pt``
+   :param sigma_pt: rms energy spread
+
+.. py:class:: impactx.injection.OrbitBump(lattice, ref, xkickers=(), ykickers=())
+
+   A closed orbit bump at the start of a ring.
+   The kicks are calculated from the linear transfer maps such that the closed orbit has the requested position and angle at the start of the lattice, and is not changed outside of the kickers.
+   Nonlinear elements between the kickers, e.g., sextupoles, leave a residual orbit.
+
+   Kickers in the first half of the ring are after the start of the lattice, and kickers in the second half are before it.
+   Two kickers per plane are needed on each side.
+
+   Set the bump in every turn in the ``before_period`` hook, before particles are injected:
+
+   .. code-block:: python
+
+      from impactx.injection import OrbitBump, root_waveform
+
+      bump = OrbitBump(sim.lattice, sim.beam.ref, xkickers=["h1", "h2", "h3", "h4"])
+      x_orbit = root_waveform(1000, start=0.047, end=0.023)
+
+      def before_turn(sim):
+          bump.set(x=x_orbit(sim.tracking_period))
+          injector(sim)
+
+      sim.hook["before_period"] = before_turn
+
+   :param lattice: the ring, which starts at the position of the bump
+   :param ref: reference particle at the start of the lattice
+   :param xkickers: names of the thin :py:class:`impactx.elements.Kicker` that deflect in x
+   :param ykickers: names of the thin :py:class:`impactx.elements.Kicker` that deflect in y
+
+   .. py:method:: kicks(x=0.0, px=0.0, y=0.0, py=0.0)
+
+      Kicks for an orbit at the start of the lattice, as a list of tuples of the element, the name of the attribute (``xkick`` or ``ykick``), and the kick.
+
+   .. py:method:: set(x=0.0, px=0.0, y=0.0, py=0.0)
+
+      Set the kickers in the lattice for an orbit at the start of the lattice.
+
+.. py:function:: impactx.injection.root_waveform(turns, start, end)
+
+   A bump that changes with the square root of the time.
+   With this waveform, the painted beam has a uniform density.
+
+   :param turns: duration in turns
+   :param start: value in turn 0
+   :param end: value after the last turn
+   :return: function of the turn
+
+.. py:function:: impactx.injection.stripping_fractions(areal_density, kin_energy_MeV)
+
+   Fractions of the charge states of negative hydrogen ions behind a carbon foil.
+   The cross sections are measured at 800 MeV and scaled with :math:`1/\beta^2` to other energies, see `W. Chou et al. (2006) <https://arxiv.org/abs/physics/0611157>`__ and `M. S. Gulley et al., Phys. Rev. A 53, 3201 (1996) <https://doi.org/10.1103/PhysRevA.53.3201>`__.
+
+   :param areal_density: mass per area of the foil in kg/m\ :sup:`2`; 1 µg/cm\ :sup:`2` is 1e-5 kg/m\ :sup:`2`
+   :param kin_energy_MeV: kinetic energy of the ions in MeV
+   :return: named tuple with the fractions ``h_minus``, ``h_zero``, and ``proton``
 
 
 Coordinate Transformation

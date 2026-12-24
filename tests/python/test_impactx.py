@@ -173,7 +173,8 @@ def test_impactx_nofile():
     sim.finalize()
 
 
-def test_impactx_noparticles():
+@pytest.mark.parametrize("hook", [False, True], ids=["nohook", "hook"])
+def test_impactx_noparticles(hook):
     """
     This tests using ImpactX without particles:
     must throw a user-friendly runtime error
@@ -193,6 +194,10 @@ def test_impactx_noparticles():
 
     # init accelerator lattice
     sim.lattice.append(elements.Drift(ds=0.5))
+
+    # this hook could add particles, but it does not
+    if hook:
+        sim.hook["before_period"] = lambda sim: None
 
     with pytest.raises(
         RuntimeError,
