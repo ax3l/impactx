@@ -12,7 +12,8 @@ All functions describe a field map as a dictionary with keyword arguments of the
 - ``ds``: length of the map in m,
 - ``xmin``, ``xmax``, ``ymin``, ``ymax``: the first and last position in x and y in m,
 - ``bx``, ``by``, ``bz``: samples of a static magnetic field,
-- ``ex``, ``ey``, ``ez``: samples of the electric field of an RF field, and
+- ``ex``, ``ey``, ``ez``: samples of a static electric field, or of the electric field of an RF
+  field if the element has a frequency, and
 - ``cbx``, ``cby``, ``cbz``: samples of the magnetic field of the RF field, times the speed of
   light, in the unit of the electric field,
 
@@ -242,7 +243,7 @@ def from_axisymmetric(
     num_samples : int, optional
         number of samples in x and in y, by default two per sample in the radius
     field : str
-        ``"e"`` for the electric field of an RF field, ``"b"`` for a static magnetic field
+        ``"e"`` for an electric field, ``"b"`` for a static magnetic field
     azimuthal : array_like, optional
         samples of the azimuthal component of the magnetic field of the RF field, times the speed
         of light, in the unit of the electric field
@@ -362,7 +363,7 @@ def read_openpmd(openpmd_path):
     ----------
     openpmd_path : str
         path to the openPMD series. Its first iteration has a mesh ``B`` with a static magnetic
-        field and/or a mesh ``E`` with the electric field of an RF field, on a Cartesian grid.
+        field and/or a mesh ``E`` with an electric field, on a Cartesian grid.
         A mesh ``B_rf`` with the magnetic field of the RF field is optional.
 
     Returns
@@ -386,9 +387,9 @@ def write_openpmd(openpmd_path, *, ds, xmin, xmax, ymin, ymax, **components):
     openpmd_path : str
         path to the openPMD series
     ds, xmin, xmax, ymin, ymax, **components
-        the field map, with a static magnetic field in T and an RF field in V/m. Other units are
-        possible with the scaling factors ``bscale`` and ``escale`` of the element, but the file
-        does not record them.
+        the field map, with a static magnetic field in T, and an electric or RF field in V/m.
+        Other units are possible with the scaling factors ``bscale`` and ``escale`` of the
+        element, but the file does not record them.
     """
     import openpmd_api as io
 

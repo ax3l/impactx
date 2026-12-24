@@ -108,11 +108,15 @@ namespace
         if (pusher.m_k > 0) {
             double const k = pusher.m_k;
             double const psi = k * double(c.t) + double(pusher.m_planes[j].phase);
-            double const s = pusher.m_rf_factor * std::sin(psi);
-            double const co = pusher.m_rf_factor * std::cos(psi);
+            double const s = pusher.m_electric_factor * std::sin(psi);
+            double const co = pusher.m_electric_factor * std::cos(psi);
             int const first = nf - (pusher.m_has_scalar ? 4 : 3);
             for (int i = 0; i < 3; ++i) { add(i, first + i, -s / k, -co, k * s); }
             if (pusher.m_has_scalar) { add(3, first + 3, co, -k * s, -k * k * co); }
+        } else if (pusher.m_has_scalar) {
+            double const s = pusher.m_electric_factor;
+            a[3] = s * double(pusher.m_planes[j].potential);
+            add(3, nf - 1, s, 0.0, 0.0);
         }
 
         // H = -w - az - pt/beta, with the energy e = 1/beta - pt - phi, u = p - a, and
@@ -232,9 +236,6 @@ namespace
         auto const [xmin, xmax, ymin, ymax] = m_field->extent();
         m_nx = nx;
         m_ny = ny;
-        m_num_functions = m_field->num_functions();
-        m_plane_size = m_field->plane_size();
-        m_has_scalar = m_field->has_scalar();
         m_xmin = xmin;
         m_ymin = ymin;
         m_inv_dx = static_cast<amrex::ParticleReal>((nx - 1) / (double(xmax) - double(xmin)));
@@ -251,8 +252,16 @@ namespace
         if (m_mapsteps <= 0) {
             throw std::invalid_argument("FieldMap3D: mapsteps must be > 0!");
         }
-        if (m_field->has_e() && !(m_freq > 0)) {
-            throw std::invalid_argument("FieldMap3D: an electric field requires a freq > 0!");
+        if (!(m_freq >= 0)) {
+            throw std::invalid_argument("FieldMap3D: freq must be >= 0!");
+        }
+        if (m_field->has_cb() && m_freq == 0) {
+            throw std::invalid_argument(
+                "FieldMap3D: the magnetic field of an RF field requires a freq > 0!");
+        }
+        if (m_field->has_e() && m_freq == 0 && m_phase != 0) {
+            throw std::invalid_argument(
+                "FieldMap3D: a phase requires a freq > 0! Without, the electric field is static.");
         }
         if (!m_follow_orbit && (m_x_in != 0 || m_phi_in != 0)) {
             throw std::invalid_argument("FieldMap3D: x_in and phi_in require follow_orbit!");
@@ -286,6 +295,13 @@ namespace
         auto & coefficients = m_coefficient_data.host();
         planes.assign(std::size_t(num_steps) + 1u, FieldMap3DPlane{});
         coefficients.resize((std::size_t(num_steps) + 1u) * std::size_t(m_plane_size));
+        m_plane_positions.resize(std::size_t(num_steps) + 1u);
+
+        // static electric potential on the axis, relative to the first plane
+        double const map_length = std::abs(double(m_ds));
+        bool const is_static = m_has_scalar && !(m_k > 0);
+        double const potential0 =
+            is_static ? m_field->axis_potential(double(z0) / map_length, map_length) : 0.0;
 
         double const phase = double(m_phase) * pi / 180.0 + double(m_k) * t;
         int j = 0;
@@ -293,10 +309,14 @@ namespace
             planes[j].step = static_cast<amrex::ParticleReal>(step);
             planes[j].phase = static_cast<amrex::ParticleReal>(
                 std::fmod(phase + double(m_k) * double(m_inv_beta) * dz, 2.0 * pi));
+            double const u = (double(z0) + dz) / map_length;
+            if (is_static) {
+                planes[j].potential = static_cast<amrex::ParticleReal>(
+                    m_field->axis_potential(u, map_length) - potential0);
+            }
+            m_plane_positions[j] = u;
             m_field->plane(
-                (double(z0) + dz) / std::abs(double(m_ds)),
-                m_k,
-                coefficients.data() + std::size_t(j) * std::size_t(m_plane_size));
+                u, m_k, coefficients.data() + std::size_t(j) * std::size_t(m_plane_size));
             ++j;
         };
         for (int i = 0; i < m_mapsteps; ++i) {
@@ -348,12 +368,22 @@ namespace
             }
             else
             {
-                // stay on the axis
+                // stay on the axis, where the scalar potential of an RF field is zero
                 ref.pt += hh * a.daz_dt;
                 half = ref;
-                ref.t += h * kinematic_terms(0_prt, 0_prt, ref.pt, m_inv_beta).dt_ds;
+                auto const dt_ds = [&] () {
+                    amrex::ParticleReal const phi = m_k > 0 ? 0_prt : a.phi;
+                    return kinematic_terms(0_prt, 0_prt, ref.pt + phi, m_inv_beta).dt_ds;
+                };
+                amrex::ParticleReal const v0 = dt_ds();
+                ref.t += h * v0;
                 valid = pusher.potential<true>(j + 1, ref, a);
+                ref.t += hh * (dt_ds() - v0);
                 ref.pt += hh * a.daz_dt;
+                if (!std::isfinite(ref.t)) {
+                    throw std::runtime_error(
+                        "FieldMap3D: the reference particle is decelerated to rest!");
+                }
             }
             if (!valid || !linear) { continue; }
 
@@ -400,17 +430,54 @@ namespace
             }
         }
         if (!valid) {
-            throw std::runtime_error("FieldMap3D: the reference particle leaves the field map!");
+            throw std::runtime_error(
+                "FieldMap3D: the reference particle leaves the field map, or is decelerated to "
+                "rest!");
         }
     }
 
-    FieldMap3DCoordinates
-    FieldMap3DGPU::static_orbit (amrex::ParticleReal z) const
+    void
+    FieldMap3DGPU::set_momentum (
+        amrex::ParticleReal gamma,
+        amrex::ParticleReal beta_gamma,
+        amrex::ParticleReal qm_ratio
+    ) const
     {
-        if (m_field->has_e()) {
+        using namespace amrex::literals; // for _rt and _prt
+        using ablastr::constant::SI::c;
+
+        m_gamma = gamma;
+        m_beta_gamma = beta_gamma;
+        m_inv_beta = gamma / beta_gamma;
+        // the field is given relative to the momentum of the reference particle
+        m_static_factor = m_field->has_b() ? m_bscale * qm_ratio / c / beta_gamma : 0_prt;
+        m_electric_factor = m_field->has_e() ? m_escale / beta_gamma : 0_prt;
+    }
+
+    FieldMap3DCoordinates
+    FieldMap3DGPU::static_orbit (amrex::ParticleReal z, RefPart const & refpart) const
+    {
+        if (m_k > 0) {
             throw std::runtime_error(
                 "FieldMap3D: with follow_orbit and an RF field, the slices of the element must "
                 "be tracked in order, from its entrance to its exit!");
+        }
+
+        // energy at the entrance
+        amrex::ParticleReal const gamma = refpart.gamma();
+        amrex::ParticleReal const beta_gamma = refpart.beta_gamma();
+        if (m_field->has_e()) {
+            double const length = std::abs(double(m_ds));
+            double const gamma_in = double(gamma) +
+                double(m_escale) * m_field->axis_potential(double(z) / length, length);
+            if (!(gamma_in > 1.0)) {
+                throw std::runtime_error(
+                    "FieldMap3D: the reference particle is decelerated to rest!");
+            }
+            set_momentum(
+                static_cast<amrex::ParticleReal>(gamma_in),
+                static_cast<amrex::ParticleReal>(std::sqrt((gamma_in - 1.0) * (gamma_in + 1.0))),
+                refpart.qm_ratio_SI());
         }
 
         FieldMap3DCoordinates orbit;
@@ -422,7 +489,14 @@ namespace
             auto const pusher = prepare_planes(i * slice_ds, slice_ds, 0.0);
             track_orbit(pusher, orbit, nullptr);
             orbit.t = 0;
+            // the static potential on the axis is zero at the start of each slice
+            orbit.pt += m_electric_factor * pusher.m_planes[m_num_steps].potential;
         }
+
+        // relative to the momentum at this position
+        orbit.px *= m_beta_gamma / beta_gamma;
+        orbit.pt = 0;
+        set_momentum(gamma, beta_gamma, refpart.qm_ratio_SI());
         return orbit;
     }
 
@@ -437,7 +511,7 @@ namespace
 
         amrex::ParticleReal const gamma = refpart.gamma();
         amrex::ParticleReal const bg = refpart.beta_gamma();
-        m_inv_beta = gamma / bg;
+        set_momentum(gamma, bg, refpart.qm_ratio_SI());
         m_inv_beta_out = m_inv_beta;
         m_momentum_ratio = 1;
         m_ref_in = FieldMap3DCoordinates{};
@@ -450,12 +524,10 @@ namespace
         // an element without length has no effect
         if (m_ds == 0) { return; }
 
-        // the field is given relative to the momentum of the reference particle
-        bool const has_b = m_field->has_b();
-        bool const has_e = m_field->has_e();
-        m_static_factor = has_b ? m_bscale * refpart.qm_ratio_SI() / c / bg : 0_prt;
-        m_rf_factor = has_e ? m_escale / bg : 0_prt;
-        m_k = has_e ? 2_prt * pi / c * m_freq : 0_prt;
+        m_k = m_field->has_e() ? 2_prt * pi / c * m_freq : 0_prt;
+        m_num_functions = m_field->num_functions(m_k);
+        m_plane_size = m_field->plane_size(m_k);
+        m_has_scalar = m_field->has_scalar(m_k);
 
         // location in the map, which a reversed element traverses backwards
         amrex::ParticleReal const length = std::abs(m_ds);
@@ -476,7 +548,7 @@ namespace
             } else if (!starts_at_end && std::abs(m_orbit_z - zin) < half_slice) {
                 m_ref_in = m_orbit;
             } else {
-                m_ref_in = static_orbit(zin);
+                m_ref_in = static_orbit(zin, refpart);
             }
             m_rotate_in = starts_at_end;
             m_rotate_out = stops_at_end;
@@ -490,10 +562,13 @@ namespace
         m_ref_out = m_ref_in;
         track_orbit(pusher, m_ref_out, &linear);
 
-        // energy after the slice
+        // Energy after the slice. The static potential on the axis is zero at the start of each
+        // slice: this changes the momentum pt of all particles by the same amount.
         amrex::ParticleReal bg_out = bg;
-        if (m_ref_out.pt != 0) {
-            amrex::ParticleReal const gamma_out = gamma - m_ref_out.pt * bg;
+        amrex::ParticleReal const pt_out =
+            m_ref_out.pt + m_electric_factor * pusher.m_planes[m_num_steps].potential;
+        if (pt_out != 0) {
+            amrex::ParticleReal const gamma_out = gamma - pt_out * bg;
             if (!(gamma_out > 1_prt)) {
                 throw std::runtime_error(
                     "FieldMap3D: the reference particle is decelerated to rest!");
@@ -557,12 +632,26 @@ namespace
     }
 
     FieldMap3DPusher
-    FieldMap3DGPU::make_particle_pusher (RefPart const & refpart) const
+    FieldMap3DGPU::make_particle_pusher (RefPart const & refpart, bool spin) const
     {
+        if (spin && m_num_steps > 0)
+        {
+            // derivatives in z of the coefficients
+            std::size_t const size = m_plane_size;
+            double const map_length = std::abs(double(m_ds));
+            auto & derivatives = m_derivative_data.host();
+            derivatives.resize(m_plane_positions.size() * size);
+            for (std::size_t j = 0; j < m_plane_positions.size(); ++j) {
+                m_field->plane_derivative(
+                    m_plane_positions[j], map_length, m_k, derivatives.data() + j * size);
+            }
+        }
+
         FieldMap3DPusher pusher = *this;
         pusher.Alignment::compute_constants(refpart);
         pusher.m_planes = m_plane_data.device_const().data();
         pusher.m_coefficients = m_coefficient_data.device_const().data();
+        if (spin) { pusher.m_derivatives = m_derivative_data.device_const().data(); }
         return pusher;
     }
 

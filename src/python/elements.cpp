@@ -2300,7 +2300,7 @@ void init_elements(py::module& m)
              py::arg("mapsteps") = FieldMap3D::DEFAULT_mapsteps,
              py::arg("nslice") = FieldMap3D::DEFAULT_nslice,
              py::arg("name") = py::none(),
-             "Symplectic tracking in a static magnetic field and an RF field on a 3D grid."
+             "Symplectic tracking in a static magnetic field and a static electric or RF field on a 3D grid."
         )
         .def_property_readonly("xmin",
             [](FieldMap3D const & map) { return map.field().extent()[0]; },
@@ -2332,15 +2332,15 @@ void init_elements(py::module& m)
         )
         .def_property_readonly("ex",
             [](FieldMap3D const & map) { return field_array(map.field(), map.field().e()[0]); },
-            "samples of the x component of the RF electric field, or None"
+            "samples of the x component of the electric field, or None"
         )
         .def_property_readonly("ey",
             [](FieldMap3D const & map) { return field_array(map.field(), map.field().e()[1]); },
-            "samples of the y component of the RF electric field, or None"
+            "samples of the y component of the electric field, or None"
         )
         .def_property_readonly("ez",
             [](FieldMap3D const & map) { return field_array(map.field(), map.field().e()[2]); },
-            "samples of the z component of the RF electric field, or None"
+            "samples of the z component of the electric field, or None"
         )
         .def_property_readonly("cbx",
             [](FieldMap3D const & map) { return field_array(map.field(), map.field().cb()[0]); },
@@ -2362,7 +2362,7 @@ void init_elements(py::module& m)
         .def_property("escale",
             [](FieldMap3D & map) { return map.m_escale; },
             [](FieldMap3D & map, amrex::ParticleReal escale) { map.m_escale = escale; },
-            "scaling factor for the RF field: the scaled electric field is E*q/(m*c^2) in 1/m"
+            "scaling factor for the electric or RF field: the scaled electric field is E*q/(m*c^2) in 1/m"
         )
         .def_property("freq",
             [](FieldMap3D & map) { return map.m_freq; },

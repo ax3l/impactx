@@ -1077,7 +1077,7 @@ This requires these additional parameters:
 ``fieldmap_3d``
 ^^^^^^^^^^^^^^^
 
-``fieldmap_3d`` for a static magnetic field and an RF field on a uniform 3D grid, see :py:class:`impactx.elements.FieldMap3D`,
+``fieldmap_3d`` for a static magnetic field and a static electric or RF field on a uniform 3D grid, see :py:class:`impactx.elements.FieldMap3D`,
 e.g. for an element ``<field_map_name>.type = fieldmap_3d``.
 This requires these additional parameters:
 
@@ -1085,7 +1085,7 @@ This requires these additional parameters:
     :type: ``string``
 
     Path to an openPMD series with the fields on a Cartesian grid.
-    Its first iteration has a mesh ``B`` for a static magnetic field, a mesh ``E`` for the electric field of an RF field, or both.
+    Its first iteration has a mesh ``B`` for a static magnetic field, a mesh ``E`` for a static electric field or the electric field of an RF field, or both.
     A mesh ``B_rf`` for the magnetic field of the RF field is optional.
     See :ref:`usage-python-field-maps` to write such files.
 
@@ -1106,7 +1106,7 @@ This requires these additional parameters:
     :type: ``float``
     :default: ``1``
 
-    Scaling factor for the RF field: charge divided by the particle rest energy, in 1/V for a field in V/m.
+    Scaling factor for the static electric or RF field: charge divided by the particle rest energy, in 1/V for a field in V/m.
 
 .. pp:param:: <field_map_name>.freq
     :type: ``float``
@@ -1114,6 +1114,7 @@ This requires these additional parameters:
     :default: ``0``
 
     The RF frequency.
+    By default, the electric field is static.
 
 .. pp:param:: <field_map_name>.phase
     :type: ``float``

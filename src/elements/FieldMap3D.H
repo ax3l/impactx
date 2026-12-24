@@ -18,6 +18,7 @@
 #include "mixin/gpuelement.H"
 #include "mixin/lineartransport.H"
 #include "mixin/pipeaperture.H"
+#include "mixin/spintransport.H"
 #include "mixin/thick.H"
 
 #include <AMReX_Extension.H>
@@ -31,6 +32,7 @@
 #include <cstdint>
 #include <limits>
 #include <memory>
+#include <vector>
 
 
 namespace impactx::elements
@@ -40,6 +42,9 @@ namespace impactx::elements
     {
         amrex::ParticleReal step = 0; //!< distance to the next plane in m
         amrex::ParticleReal phase = 0; //!< RF phase in rad for a particle with t = 0
+        //! static electric potential on the axis relative to the start of the slice, without the
+        //! scaling factor
+        amrex::ParticleReal potential = 0;
     };
 
     /** Potentials at a position, times q/p0 of the reference particle
@@ -77,7 +82,8 @@ namespace impactx::elements
     : public mixin::ParticlePush<FieldMap3DPusher>,
       public mixin::Thick,
       public mixin::Alignment,
-      public mixin::PipeAperture
+      public mixin::PipeAperture,
+      public mixin::SpinTransport
     {
         static constexpr auto type = "FieldMap3D";
         using PType = ImpactXParticleContainer::ParticleType;
@@ -95,8 +101,8 @@ namespace impactx::elements
          *
          * @param ds length of the map in m
          * @param bscale Scaling factor of the magnetic field
-         * @param escale Scaling factor of the RF field in 1/m
-         * @param freq RF frequency in Hz
+         * @param escale Scaling factor of the electric or RF field in 1/m
+         * @param freq RF frequency in Hz, or zero for a static electric field
          * @param phase RF driven phase in deg
          * @param follow_orbit does the reference particle follow its orbit in the field?
          * @param x_in horizontal position of the reference particle at the entrance in m
@@ -170,6 +176,71 @@ namespace impactx::elements
             [[maybe_unused]] RefPart const & AMREX_RESTRICT refpart
         ) const
         {
+            amrex::ParticleReal sx = 0, sy = 0, sz = 0;
+            push<false>(x, y, t, px, py, pt, sx, sy, sz, idcpu, 0);
+        }
+
+        /** This pushes the particle spin, and the phase space like the functor above.
+         *
+         * The spin is advanced with the Thomas-BMT equation. The integration steps of the orbit
+         * are combined with rotations of the spin in the planes between them, by half of the
+         * precession over the step before and the step after a plane. This is symmetric and has
+         * the order of the integration of the orbit.
+         *
+         * @param x particle position in x
+         * @param y particle position in y
+         * @param t particle position in t
+         * @param px particle momentum in x
+         * @param py particle momentum in y
+         * @param pt particle momentum in t
+         * @param sx particle spin x-component
+         * @param sy particle spin y-component
+         * @param sz particle spin z-component
+         * @param idcpu particle global index: particles that leave the map are lost
+         * @param refpart reference particle, for its gyromagnetic anomaly
+         */
+        AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
+        void spin_and_phasespace_push (
+            amrex::ParticleReal & AMREX_RESTRICT x,
+            amrex::ParticleReal & AMREX_RESTRICT y,
+            amrex::ParticleReal & AMREX_RESTRICT t,
+            amrex::ParticleReal & AMREX_RESTRICT px,
+            amrex::ParticleReal & AMREX_RESTRICT py,
+            amrex::ParticleReal & AMREX_RESTRICT pt,
+            amrex::ParticleReal & AMREX_RESTRICT sx,
+            amrex::ParticleReal & AMREX_RESTRICT sy,
+            amrex::ParticleReal & AMREX_RESTRICT sz,
+            uint64_t & AMREX_RESTRICT idcpu,
+            RefPart const & AMREX_RESTRICT refpart
+        ) const
+        {
+            push<true>(x, y, t, px, py, pt, sx, sy, sz, idcpu, refpart.gyromagnetic_anomaly);
+        }
+
+        /** Push the phase space of a particle, and its spin
+         *
+         * @tparam spin push the spin
+         * @param[in,out] x,y,t,px,py,pt phase space of the particle
+         * @param[in,out] sx,sy,sz spin of the particle
+         * @param[in,out] idcpu particle global index: particles that leave the map are lost
+         * @param gyro_anomaly gyromagnetic anomaly
+         */
+        template<bool spin>
+        AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
+        void push (
+            amrex::ParticleReal & AMREX_RESTRICT x,
+            amrex::ParticleReal & AMREX_RESTRICT y,
+            amrex::ParticleReal & AMREX_RESTRICT t,
+            amrex::ParticleReal & AMREX_RESTRICT px,
+            amrex::ParticleReal & AMREX_RESTRICT py,
+            amrex::ParticleReal & AMREX_RESTRICT pt,
+            [[maybe_unused]] amrex::ParticleReal & AMREX_RESTRICT sx,
+            [[maybe_unused]] amrex::ParticleReal & AMREX_RESTRICT sy,
+            [[maybe_unused]] amrex::ParticleReal & AMREX_RESTRICT sz,
+            uint64_t & AMREX_RESTRICT idcpu,
+            [[maybe_unused]] amrex::ParticleReal gyro_anomaly
+        ) const
+        {
             using namespace amrex::literals; // for _rt and _prt
 
             if (m_num_steps == 0) { return; }
@@ -177,17 +248,33 @@ namespace impactx::elements
             FieldMap3DCoordinates c{x, y, t, px, py, pt};
 
             // from the frame of the reference particle to the frame of the map
-            if (m_rotate_in) { rotate(c, 0_prt, m_angle_in, m_inv_beta); }
+            if (m_rotate_in) {
+                rotate(c, 0_prt, m_angle_in, m_inv_beta);
+                if constexpr (spin) { rotate_spin(0_prt, m_angle_in, 0_prt, sx, sy, sz); }
+            }
             c.x += m_ref_in.x;
             c.px += m_ref_in.px;
 
             FieldMap3DPotential a;
             bool valid = potential(0, c, a);
+            if constexpr (spin) {
+                if (valid) {
+                    precess(0, 0.5_prt * m_planes[0].step, c, a, gyro_anomaly, sx, sy, sz);
+                }
+            }
             for (int j = 0; valid && j < m_num_steps; ++j) {
                 // coordinates of a lost particle are those of its last complete step
                 FieldMap3DCoordinates next = c;
                 valid = step(j, next, a);
-                if (valid) { c = next; }
+                if (valid) {
+                    c = next;
+                    if constexpr (spin) {
+                        // the step of the last plane is zero
+                        amrex::ParticleReal const length =
+                            0.5_prt * (m_planes[j].step + m_planes[j + 1].step);
+                        precess(j + 1, length, c, a, gyro_anomaly, sx, sy, sz);
+                    }
+                }
             }
 
             // from the frame of the map to the frame of the reference particle, and from its
@@ -202,6 +289,7 @@ namespace impactx::elements
                 c = FieldMap3DCoordinates{x, y, t, px, py, pt};
                 rotate(c, m_angle_out, 0_prt, m_inv_beta_out);
                 x = c.x; y = c.y; t = c.t; px = c.px;
+                if constexpr (spin) { rotate_spin(0_prt, -m_angle_out, 0_prt, sx, sy, sz); }
             }
 
             if (!valid) { amrex::ParticleIDWrapper<uint64_t>{idcpu}.make_invalid(); }
@@ -244,9 +332,9 @@ namespace impactx::elements
             constexpr amrex::ParticleReal tolerance =
                 4_prt * std::numeric_limits<amrex::ParticleReal>::epsilon();
 #ifdef AMREX_SINGLE_PRECISION_PARTICLES
-            constexpr amrex::ParticleReal newton_tolerance = 1.0e-5_prt;
+            constexpr amrex::ParticleReal newton_tolerance = 1.0e-6_prt;
 #else
-            constexpr amrex::ParticleReal newton_tolerance = 1.0e-10_prt;
+            constexpr amrex::ParticleReal newton_tolerance = 1.0e-13_prt;
 #endif
             amrex::ParticleReal const h = m_planes[j].step;
             amrex::ParticleReal const hh = 0.5_prt * h;
@@ -331,7 +419,7 @@ namespace impactx::elements
                     solved = norm(ddx, ddy, rt) <= tolerance * scale;
                 }
                 if (!solved) { return false; }
-                // the convergence is quadratic: the next correction would be a rounding error
+                // the potentials at the position before this correction are used for the kicks
                 converged = norm(dx, dy, dt) <= newton_tolerance * scale;
                 c.x += dx;
                 c.y += dy;
@@ -366,6 +454,85 @@ namespace impactx::elements
         {
             using namespace amrex::literals; // for _rt and _prt
 
+            Functions f;
+            if (!interpolate(m_coefficients, j, c, f)) { return false; }
+            int const nf = m_num_functions;
+
+            a = FieldMap3DPotential{};
+            if (m_static_factor != 0_prt) {
+                a.ax = m_static_factor * f.value[0];
+                a.ay = m_static_factor * f.value[1];
+                a.dax_dx = m_static_factor * f.dx[0];
+                a.dax_dy = m_static_factor * f.dy[0];
+                a.day_dx = m_static_factor * f.dx[1];
+                a.day_dy = m_static_factor * f.dy[1];
+                a.daz_dx = m_static_factor * f.dx[2];
+                a.daz_dy = m_static_factor * f.dy[2];
+            }
+            if (m_k > 0_prt) {
+                int const e = nf - (m_has_scalar ? 4 : 3);
+                auto const [sin_psi, cos_psi] =
+                    amrex::Math::sincos(m_k * c.t + m_planes[j].phase);
+                amrex::ParticleReal const s = -m_electric_factor * sin_psi / m_k;
+                amrex::ParticleReal const ds_dt = -m_electric_factor * cos_psi;
+                a.ax += s * f.value[e];
+                a.ay += s * f.value[e+1];
+                a.dax_dx += s * f.dx[e];
+                a.dax_dy += s * f.dy[e];
+                a.dax_dt = ds_dt * f.value[e];
+                a.day_dx += s * f.dx[e+1];
+                a.day_dy += s * f.dy[e+1];
+                a.day_dt = ds_dt * f.value[e+1];
+                a.daz_dx += s * f.dx[e+2];
+                a.daz_dy += s * f.dy[e+2];
+                a.daz_dt = ds_dt * f.value[e+2];
+                if (m_has_scalar) {
+                    amrex::ParticleReal const p = m_electric_factor * cos_psi;
+                    a.phi = p * f.value[e+3];
+                    a.dphi_dx = p * f.dx[e+3];
+                    a.dphi_dy = p * f.dy[e+3];
+                    a.dphi_dt = -m_electric_factor * m_k * sin_psi * f.value[e+3];
+                }
+            } else if (m_has_scalar) {
+                a.phi = m_electric_factor * (m_planes[j].potential + f.value[nf-1]);
+                a.dphi_dx = m_electric_factor * f.dx[nf-1];
+                a.dphi_dy = m_electric_factor * f.dy[nf-1];
+            }
+            if constexpr (planar) {
+                a.ay = a.day_dx = a.day_dy = a.day_dt = 0_prt;
+                a.dax_dy = a.daz_dy = a.dphi_dy = 0_prt;
+            }
+            return true;
+        }
+
+        /** Values and transverse derivatives of the functions on the grid, @see FieldMap::plane:
+         *  the static vector potential, followed by the potentials of the electric field */
+        struct Functions
+        {
+            static constexpr int max = 7; //!< largest number of functions
+            amrex::ParticleReal value[max] = {};
+            amrex::ParticleReal dx[max] = {};
+            amrex::ParticleReal dy[max] = {};
+        };
+
+        /** Interpolate the functions on the grid in a plane
+         *
+         * @param coefficients B-spline coefficients of all planes
+         * @param j index of the plane
+         * @param c coordinates of the particle
+         * @param[out] f the functions, which must be zero
+         * @return false if the particle is outside of the map
+         */
+        AMREX_GPU_HOST_DEVICE AMREX_INLINE
+        bool interpolate (
+            amrex::ParticleReal const * coefficients,
+            int j,
+            FieldMap3DCoordinates const & c,
+            Functions & f
+        ) const
+        {
+            using namespace amrex::literals; // for _rt and _prt
+
             amrex::ParticleReal const fx = (c.x - m_xmin) * m_inv_dx;
             amrex::ParticleReal const fy = (c.y - m_ymin) * m_inv_dy;
             bool const inside =
@@ -379,17 +546,12 @@ namespace impactx::elements
             weights(fx - static_cast<amrex::ParticleReal>(ix), m_inv_dx, wx, dwx);
             weights(fy - static_cast<amrex::ParticleReal>(iy), m_inv_dy, wy, dwy);
 
-            // the static vector potential, followed by the potentials of the RF field
-            constexpr int max_functions = 7;
-            amrex::ParticleReal f[max_functions] = {};
-            amrex::ParticleReal df_dx[max_functions] = {};
-            amrex::ParticleReal df_dy[max_functions] = {};
             int const nf = m_num_functions;
             amrex::ParticleReal const * const plane =
-                m_coefficients + static_cast<long>(j) * m_plane_size;
+                coefficients + static_cast<long>(j) * m_plane_size;
             for (int kx = 0; kx < 4; ++kx)
             {
-                amrex::ParticleReal line[max_functions] = {}, dline[max_functions] = {};
+                amrex::ParticleReal line[Functions::max] = {}, dline[Functions::max] = {};
                 for (int ky = 0; ky < 4; ++ky) {
                     amrex::ParticleReal const * const v =
                         plane + ((ix + kx) * (m_ny + 2) + iy + ky) * nf;
@@ -399,53 +561,81 @@ namespace impactx::elements
                     }
                 }
                 for (int i = 0; i < nf; ++i) {
-                    f[i] += wx[kx] * line[i];
-                    df_dx[i] += dwx[kx] * line[i];
-                    df_dy[i] += wx[kx] * dline[i];
+                    f.value[i] += wx[kx] * line[i];
+                    f.dx[i] += dwx[kx] * line[i];
+                    f.dy[i] += wx[kx] * dline[i];
                 }
             }
+            return true;
+        }
 
-            a = FieldMap3DPotential{};
+        /** Rotate the spin by its precession in the field at a position
+         *
+         * @param j index of the plane
+         * @param length length of the precession in m
+         * @param c coordinates of the particle, inside of the map
+         * @param a the potentials at this position
+         * @param gyro_anomaly gyromagnetic anomaly
+         * @param[in,out] sx,sy,sz the spin
+         */
+        AMREX_GPU_HOST_DEVICE AMREX_INLINE
+        void precess (
+            int j,
+            amrex::ParticleReal length,
+            FieldMap3DCoordinates const & c,
+            FieldMap3DPotential const & a,
+            amrex::ParticleReal gyro_anomaly,
+            amrex::ParticleReal & AMREX_RESTRICT sx,
+            amrex::ParticleReal & AMREX_RESTRICT sy,
+            amrex::ParticleReal & AMREX_RESTRICT sz
+        ) const
+        {
+            using namespace amrex::literals; // for _rt and _prt
+
+            // derivatives in z of the potentials that are not part of the equations of motion
+            Functions f;
+            interpolate(m_derivatives, j, c, f);
+            int const nf = m_num_functions;
+            amrex::ParticleReal dax_dz = 0_prt, day_dz = 0_prt, dphi_dz = 0_prt;
             if (m_static_factor != 0_prt) {
-                a.ax = m_static_factor * f[0];
-                a.ay = m_static_factor * f[1];
-                a.dax_dx = m_static_factor * df_dx[0];
-                a.dax_dy = m_static_factor * df_dy[0];
-                a.day_dx = m_static_factor * df_dx[1];
-                a.day_dy = m_static_factor * df_dy[1];
-                a.daz_dx = m_static_factor * df_dx[2];
-                a.daz_dy = m_static_factor * df_dy[2];
+                dax_dz = m_static_factor * f.value[0];
+                day_dz = m_static_factor * f.value[1];
             }
             if (m_k > 0_prt) {
                 int const e = nf - (m_has_scalar ? 4 : 3);
                 auto const [sin_psi, cos_psi] =
                     amrex::Math::sincos(m_k * c.t + m_planes[j].phase);
-                amrex::ParticleReal const s = -m_rf_factor * sin_psi / m_k;
-                amrex::ParticleReal const ds_dt = -m_rf_factor * cos_psi;
-                a.ax += s * f[e];
-                a.ay += s * f[e+1];
-                a.dax_dx += s * df_dx[e];
-                a.dax_dy += s * df_dy[e];
-                a.dax_dt = ds_dt * f[e];
-                a.day_dx += s * df_dx[e+1];
-                a.day_dy += s * df_dy[e+1];
-                a.day_dt = ds_dt * f[e+1];
-                a.daz_dx += s * df_dx[e+2];
-                a.daz_dy += s * df_dy[e+2];
-                a.daz_dt = ds_dt * f[e+2];
-                if (m_has_scalar) {
-                    amrex::ParticleReal const p = m_rf_factor * cos_psi;
-                    a.phi = p * f[e+3];
-                    a.dphi_dx = p * df_dx[e+3];
-                    a.dphi_dy = p * df_dy[e+3];
-                    a.dphi_dt = -m_rf_factor * m_k * sin_psi * f[e+3];
-                }
+                amrex::ParticleReal const s = -m_electric_factor * sin_psi / m_k;
+                dax_dz += s * f.value[e];
+                day_dz += s * f.value[e+1];
+                if (m_has_scalar) { dphi_dz = m_electric_factor * cos_psi * f.value[e+3]; }
+            } else if (m_has_scalar) {
+                dphi_dz = m_electric_factor * f.value[nf-1];
             }
-            if constexpr (planar) {
-                a.ay = a.day_dx = a.day_dy = a.day_dt = 0_prt;
-                a.dax_dy = a.daz_dy = a.dphi_dy = 0_prt;
-            }
-            return true;
+
+            // the fields q B/(m c) and q E/(m c^2) in 1/m
+            amrex::ParticleReal const bg = m_beta_gamma;
+            amrex::ParticleReal const bx = bg * (a.daz_dy - day_dz);
+            amrex::ParticleReal const by = bg * (dax_dz - a.daz_dx);
+            amrex::ParticleReal const bz = bg * (a.day_dx - a.dax_dy);
+            amrex::ParticleReal const ex = -bg * (a.dphi_dx + a.dax_dt);
+            amrex::ParticleReal const ey = -bg * (a.dphi_dy + a.day_dt);
+            amrex::ParticleReal const ez = -bg * (dphi_dz + a.daz_dt);
+
+            // direction of the kinetic momentum, and energy
+            amrex::ParticleReal const ux = c.px - a.ax;
+            amrex::ParticleReal const uy = c.py - a.ay;
+            amrex::ParticleReal const ut = c.pt + a.phi;
+            amrex::ParticleReal const uz = kinematic_terms(ux, uy, ut, m_inv_beta).pz;
+            amrex::ParticleReal const inv_u = 1_prt / std::sqrt(ux * ux + uy * uy + uz * uz);
+            amrex::ParticleReal const gamma = m_gamma - ut * bg;
+
+            amrex::ParticleReal omega_x, omega_y, omega_z;
+            tbmt_precession_vector(
+                0_prt, ux * inv_u, uy * inv_u, uz * inv_u, gamma, 0_prt, gyro_anomaly,
+                bx, by, bz, ex, ey, ez, omega_x, omega_y, omega_z);
+            rotate_spin(
+                length * omega_x, length * omega_y, length * omega_z, sx, sy, sz);
         }
 
         /** Values and derivatives of the four cubic B-splines in an interval
@@ -530,8 +720,8 @@ namespace impactx::elements
         }
 
         amrex::ParticleReal m_bscale; //! scaling factor for the magnetic field
-        amrex::ParticleReal m_escale; //! scaling factor for the RF field in 1/m
-        amrex::ParticleReal m_freq; //! RF frequency in Hz
+        amrex::ParticleReal m_escale; //! scaling factor for the electric or RF field in 1/m
+        amrex::ParticleReal m_freq; //! RF frequency in Hz, or zero for a static electric field
         amrex::ParticleReal m_phase; //! RF driven phase in deg
         bool m_follow_orbit; //! does the reference particle follow its orbit in the field?
         amrex::ParticleReal m_x_in; //! position of the reference particle at the entrance in m
@@ -541,9 +731,6 @@ namespace impactx::elements
 
         // the grid
         int m_nx = 0, m_ny = 0; //! number of samples
-        int m_num_functions = 0; //! number of functions, @see FieldMap::plane
-        int m_plane_size = 0; //! number of coefficients per plane
-        bool m_has_scalar = false; //! is there a scalar potential of the RF field?
         amrex::ParticleReal m_xmin = 0, m_ymin = 0; //! position of the first sample in m
         amrex::ParticleReal m_inv_dx = 0, m_inv_dy = 0; //! inverse distance of the samples in 1/m
 
@@ -551,14 +738,21 @@ namespace impactx::elements
         //! non-owning, device-copyable; valid for the launch they were prepared for
         FieldMap3DPlane const * m_planes = nullptr;
         amrex::ParticleReal const * m_coefficients = nullptr;
+        //! derivatives of the coefficients in z, only prepared for spin tracking
+        amrex::ParticleReal const * m_derivatives = nullptr;
 
         // Computed during the reference-particle push and consumed during the particle push.
         // mutable: written by the const reference push before the element is copied
         // into the particle-push functor.
         mutable int m_num_steps = 0; //! number of steps in the slice, zero without a length
         mutable amrex::ParticleReal m_static_factor = 0; //! bscale * q/p0 in 1/(T m)
-        mutable amrex::ParticleReal m_rf_factor = 0; //! escale/(beta*gamma) in 1/m
+        mutable amrex::ParticleReal m_electric_factor = 0; //! escale/(beta*gamma) in 1/m
         mutable amrex::ParticleReal m_k = 0; //! RF wavenumber in 1/m, zero without an RF field
+        mutable int m_num_functions = 0; //! number of functions, @see FieldMap::plane
+        mutable int m_plane_size = 0; //! number of coefficients per plane
+        mutable bool m_has_scalar = false; //! is there a scalar potential?
+        mutable amrex::ParticleReal m_gamma = 1; //! gamma before the slice
+        mutable amrex::ParticleReal m_beta_gamma = 0; //! beta*gamma before the slice
         mutable amrex::ParticleReal m_inv_beta = 1; //! 1/beta before the slice
         mutable amrex::ParticleReal m_inv_beta_out = 1; //! 1/beta after the slice
         mutable amrex::ParticleReal m_momentum_ratio = 1; //! momentum before/after the slice
@@ -572,8 +766,8 @@ namespace impactx::elements
 
     /** A 3D field map: the canonical element that owns its field.
      *
-     * Particles are tracked through a static magnetic field and an RF field, which can overlap.
-     * Both are given on a uniform 3D grid.
+     * Particles are tracked through a static magnetic field and a static electric field or an RF
+     * field, which can overlap. They are given on a uniform 3D grid.
      */
     struct FieldMap3DGPU
     : public mixin::BeamOptic<FieldMap3DGPU>,
@@ -594,9 +788,9 @@ namespace impactx::elements
          * @param ds length of the map in m
          * @param map samples of the field, shared with copies of this element
          * @param bscale Scaling factor of the magnetic field; the scaled field is in T
-         * @param escale Scaling factor of the RF field; the scaled fields are E q/(m c^2) and
-         *        c B q/(m c^2) in 1/m
-         * @param freq RF frequency in Hz
+         * @param escale Scaling factor of the electric or RF field; the scaled fields are
+         *        E q/(m c^2) and c B q/(m c^2) in 1/m
+         * @param freq RF frequency in Hz, or zero for a static electric field
          * @param phase RF driven phase in deg: the fields are E(x,y,z) cos(2 pi freq t + phase)
          *        and B(x,y,z) sin(2 pi freq t + phase)
          * @param follow_orbit does the reference particle follow its orbit in the field?
@@ -669,9 +863,11 @@ namespace impactx::elements
         /** Prepare the pusher for one element slice
          *
          * @param refpart reference particle, already advanced for this slice
+         * @param spin also prepare for a push of the spin?
          * @return a pusher holding execution-space views of the field
          */
-        [[nodiscard]] FieldMap3DPusher make_particle_pusher (RefPart const & refpart) const;
+        [[nodiscard]] FieldMap3DPusher
+        make_particle_pusher (RefPart const & refpart, bool spin = true) const;
 
         /** The samples of the field */
         [[nodiscard]] FieldMap const & field () const { return *m_field; }
@@ -681,6 +877,7 @@ namespace impactx::elements
         {
             m_plane_data.release_gpu();
             m_coefficient_data.release_gpu();
+            m_derivative_data.release_gpu();
         }
 
     private:
@@ -709,18 +906,34 @@ namespace impactx::elements
             LinearMap * linear
         ) const;
 
-        /** Find the reference orbit between two slices in a static field, from its entrance
+        /** Set the momentum of the reference particle to which the fields are relative
+         *
+         * @param gamma relativistic gamma
+         * @param beta_gamma relativistic beta*gamma
+         * @param qm_ratio charge to mass ratio in C/kg
+         */
+        void set_momentum (
+            amrex::ParticleReal gamma,
+            amrex::ParticleReal beta_gamma,
+            amrex::ParticleReal qm_ratio
+        ) const;
+
+        /** Find the reference orbit between two slices in static fields, from the entrance
          *
          * @param z position in the map in m
+         * @param refpart reference particle at this position
          * @return coordinates in the map
          */
-        FieldMap3DCoordinates static_orbit (amrex::ParticleReal z) const;
+        FieldMap3DCoordinates
+        static_orbit (amrex::ParticleReal z, RefPart const & refpart) const;
 
         std::shared_ptr<FieldMap const> m_field; //! samples of the field
 
         // mutable: written by the const reference push, and read by the particle push
         mutable amrex::Gpu::TrackedVector<FieldMap3DPlane> m_plane_data{0u};
         mutable amrex::Gpu::TrackedVector<amrex::ParticleReal> m_coefficient_data{0u};
+        mutable amrex::Gpu::TrackedVector<amrex::ParticleReal> m_derivative_data{0u};
+        mutable std::vector<double> m_plane_positions; //! from 0 to 1, @see FieldMap::plane
         mutable Map6x6 m_map = Map6x6::Identity(); //! linearized map
 
         // reference orbit after the last slice, for the next one

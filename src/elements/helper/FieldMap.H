@@ -19,7 +19,7 @@
 
 namespace impactx::elements
 {
-    /** A static magnetic field and an RF field on a uniform 3D grid (host only)
+    /** A static magnetic field and an electric or RF field on a uniform 3D grid (host only)
      *
      * The grid includes its boundaries. In z, it spans an element from its entrance to its exit.
      * In x and y, it is relative to the axis of the element, which it must contain.
@@ -41,9 +41,15 @@ namespace impactx::elements
      *   gauge without a scalar potential, A = -E(x,y,z) sin(w t + phase) / w. The magnetic field
      *   is curl(A). It contains derivatives of the samples: errors of E are amplified by
      *   c / (w h) for samples at a distance h.
+     * - A static electric field, w = 0, only has a scalar potential: the integral of Ez along the
+     *   axis, @see axis_potential, plus the integrals of the transverse components of E in the
+     *   plane. The total energy of a particle does not change.
      *
      * For any samples, the fields that act on the particles are derivatives of smooth
      * potentials, and thus fulfill Faraday's law and div(B) = 0.
+     *
+     * The user of the field map selects a static or an RF electric field with the wavenumber
+     * k = w/c that is passed to the methods.
      *
      * An object does not change after its construction, so that elements can share it.
      */
@@ -68,7 +74,7 @@ namespace impactx::elements
          * @param shape number of samples (nx, ny, nz)
          * @param extent first and last position in x and in y, in m: (xmin, xmax, ymin, ymax)
          * @param b static magnetic field (Bx, By, Bz)
-         * @param e electric field of the RF field (Ex, Ey, Ez)
+         * @param e static electric field, or electric field of the RF field (Ex, Ey, Ez)
          * @param cb magnetic field of the RF field times c (cBx, cBy, cBz), in the unit of e
          */
         FieldMap (
@@ -86,45 +92,115 @@ namespace impactx::elements
         extent () const { return m_extent; }
         /** Samples of the static magnetic field */
         [[nodiscard]] Samples const & b () const { return m_b; }
-        /** Samples of the electric field of the RF field */
+        /** Samples of the static electric field, or of the electric field of the RF field */
         [[nodiscard]] Samples const & e () const { return m_e; }
         /** Samples of the magnetic field of the RF field times c */
         [[nodiscard]] Samples const & cb () const { return m_cb; }
 
         /** Is there a static magnetic field? */
         [[nodiscard]] bool has_b () const { return m_has_b; }
-        /** Is there an RF field? */
+        /** Is there an electric field? */
         [[nodiscard]] bool has_e () const { return m_has_e; }
-        /** Is there a scalar potential of the RF field? This requires its magnetic field. */
-        [[nodiscard]] bool has_scalar () const { return m_has_cb; }
+        /** Are there samples of the magnetic field of an RF field? */
+        [[nodiscard]] bool has_cb () const { return m_has_cb; }
 
-        /** Number of functions per plane, @see plane */
-        [[nodiscard]] int num_functions () const
+        /** Is there a scalar potential?
+         *
+         * @param k wavenumber w/c of the RF field, or zero for a static electric field
+         */
+        [[nodiscard]] bool has_scalar (double k) const
         {
-            return num_components * (int(m_has_b) + int(m_has_e)) + int(m_has_cb);
+            return m_has_e && (m_has_cb || !(k > 0));
         }
 
-        /** Number of values per plane, @see plane */
-        [[nodiscard]] int plane_size () const
+        /** Number of functions per plane, @see plane
+         *
+         * @param k wavenumber w/c of the RF field, or zero for a static electric field
+         */
+        [[nodiscard]] int num_functions (double k) const
         {
-            return (m_shape[0] + 2) * (m_shape[1] + 2) * num_functions();
+            bool const has_rf = m_has_e && k > 0;
+            return num_components * (int(m_has_b) + int(has_rf)) + int(has_scalar(k));
+        }
+
+        /** Number of values per plane, @see plane
+         *
+         * @param k wavenumber w/c of the RF field, or zero for a static electric field
+         */
+        [[nodiscard]] int plane_size (double k) const
+        {
+            return plane_points() * num_functions(k);
         }
 
         /** Coefficients of the cubic B-splines in x and y in a plane of constant z
          *
          * For each direction, a spline through n samples has n + 2 coefficients. The functions
-         * are the components of the static vector potential in T m, if there is a static field.
-         * If there is an RF field, they are followed by the three components of -w A, the part of
-         * the electric field from the vector potential, and by the scalar potential, if there is
-         * one. The index of the function runs fastest, followed by the one in y.
+         * are the components of the static vector potential in T m, if there is a static
+         * magnetic field. If there is an RF field, they are followed by the three components of
+         * -w A, the part of the electric field from the vector potential. The last one is the
+         * scalar potential, if there is one, relative to the one on the axis. The index of the
+         * function runs fastest, followed by the one in y.
          *
          * @param u position of the plane, from 0 at the first to 1 at the last sample in z
-         * @param k wavenumber w/c of the RF field in 1/m
+         * @param k wavenumber w/c of the RF field in 1/m, or zero for a static electric field
          * @param[out] values the coefficients, @see plane_size
          */
         void plane (double u, double k, amrex::ParticleReal * values) const;
 
+        /** Derivatives in z of the functions in @see plane
+         *
+         * The one of a static scalar potential includes the potential on the axis.
+         *
+         * @param u position of the plane, from 0 at the first to 1 at the last sample in z
+         * @param length distance of the first and the last sample in z, in m
+         * @param k wavenumber w/c of the RF field in 1/m, or zero for a static electric field
+         * @param[out] values the coefficients, @see plane_size
+         */
+        void
+        plane_derivative (double u, double length, double k, amrex::ParticleReal * values) const;
+
+        /** Potential of the static electric field on the axis
+         *
+         * @param u position from 0 at the first to 1 at the last sample in z
+         * @param length distance of the first and the last sample in z, in m
+         * @return the integral of -Ez along the axis from the first sample to the position
+         */
+        [[nodiscard]] double axis_potential (double u, double length) const;
+
     private:
+        /** Weights of four consecutive planes of coefficients in z */
+        struct PlaneWeights
+        {
+            int first; //!< index of the first plane
+            std::array<double, 4> weight;
+        };
+
+        /** The weights for the value or the derivative in u at a position, @see plane */
+        [[nodiscard]] PlaneWeights plane_weights (double u, bool derivative) const;
+
+        /** Sum of planes of coefficients
+         *
+         * @param w the planes
+         * @param k wavenumber w/c of the RF field in 1/m, or zero for a static electric field
+         * @param potential constant that is added to a static scalar potential
+         * @param[out] values the coefficients, @see plane
+         */
+        void add_planes (
+            PlaneWeights const & w,
+            double k,
+            double potential,
+            amrex::ParticleReal * values
+        ) const;
+
+        /** Number of coefficients per plane and function */
+        [[nodiscard]] int plane_points () const { return (m_shape[0] + 2) * (m_shape[1] + 2); }
+
+        /** Number of stored functions, @see m_coefficients */
+        [[nodiscard]] int num_stored () const
+        {
+            return num_components * int(m_has_b) + (num_components + 1) * int(m_has_e);
+        }
+
         /** Integrate a magnetic field in one plane of samples to a vector potential
          *
          * This is the average of the two vector potentials that follow from paths along x, then
@@ -146,7 +222,7 @@ namespace impactx::elements
             std::array<std::vector<double>, 4> & a
         ) const;
 
-        /** Integrate the RF electric field in one plane of samples to a scalar potential
+        /** Integrate the electric field in one plane of samples to a scalar potential
          *
          * This is the average for the same paths as in @see vector_potential, for which the
          * contributions of Ax and Ay cancel:
@@ -192,17 +268,26 @@ namespace impactx::elements
         std::array<int, 3> m_shape; //!< number of samples
         std::array<amrex::ParticleReal, 4> m_extent; //!< transverse extent in m
         Samples m_b; //!< static magnetic field
-        Samples m_e; //!< electric field of the RF field
+        Samples m_e; //!< electric field, static or of the RF field
         Samples m_cb; //!< magnetic field of the RF field times c
         bool m_has_b = false; //!< is there a static magnetic field?
-        bool m_has_e = false; //!< is there an RF field?
+        bool m_has_e = false; //!< is there an electric field?
         bool m_has_cb = false; //!< is there a magnetic field of the RF field?
 
-        /** B-spline coefficients, with nz + 2 planes as described in @see plane */
+        /** B-spline coefficients
+         *
+         * There are nz + 2 planes, in the order described in @see plane. The functions are the
+         * components of the static vector potential, if there is a static magnetic field, and if
+         * there is an electric field, the vector potential from the magnetic field of the RF
+         * field, or otherwise the electric field, and the scalar potential.
+         */
         std::vector<double> m_coefficients;
 
-        /** B-spline coefficients of Ez on the axis, if there is a magnetic field of the RF field */
+        /** B-spline coefficients of Ez on the axis */
         std::vector<double> m_axis_ez;
+
+        /** B-spline coefficients of @see axis_potential, for a length of 1 m */
+        std::vector<double> m_axis_potential;
     };
 
     /** A field map from a file, @see read_field_map */
@@ -214,10 +299,10 @@ namespace impactx::elements
 
     /** Read a field map from an openPMD file
      *
-     * Reads the first iteration in the file, with a static magnetic field from the mesh "B", and
-     * the electric and magnetic field of an RF field from the meshes "E" and "B_rf", all on the
-     * same Cartesian grid. Fields can be missing or zero. WarpX reads external fields from the
-     * same files, from the meshes "B" and "E".
+     * Reads the first iteration in the file, with a static magnetic field from the mesh "B", a
+     * static electric field or the one of an RF field from the mesh "E", and the magnetic field
+     * of the RF field from the mesh "B_rf", all on the same Cartesian grid. Fields can be missing
+     * or zero. WarpX reads external fields from the same files, from the meshes "B" and "E".
      *
      * @param openpmd_path path to openPMD series as accepted by openPMD::Series
      * @return the field map in SI units

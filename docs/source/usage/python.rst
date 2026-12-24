@@ -2895,17 +2895,23 @@ The aperture is disabled entirely only if both planes are zero or less, which is
 
 .. py:class:: impactx.elements.FieldMap3D(*, ds, xmin, xmax, ymin, ymax, bx=None, by=None, bz=None, bscale=1, ex=None, ey=None, ez=None, cbx=None, cby=None, cbz=None, escale=1, freq=0, phase=0, follow_orbit=False, x_in=0, phi_in=0, dx=0, dy=0, rotation=0, aperture_x=0, aperture_y=0, int_order=2, mapsteps=10, nslice=1, name=None)
 
-   A static magnetic field and an RF field on a uniform 3D grid, which can overlap.
+   A static magnetic field and an electric field on a uniform 3D grid, which can overlap.
+   The electric field is static, or the one of an RF field for ``freq > 0``.
    See :ref:`theory-field-maps`.
 
    Particles are tracked with a symplectic integrator and without a paraxial approximation.
    The map is symplectic for any samples of the fields.
+   Particle spin is supported.
 
    The samples are arrays with the shape ``(nx, ny, nz)``, with at least four samples in every direction.
    Components that are ``None`` vanish.
    The first and last sample in z are at the entrance and exit of the element, and the axis of the element is at :math:`x = y = 0`.
    Particles that leave the grid in x or y are lost.
    The functions in :ref:`usage-python-field-maps` read, complete and write field maps, and return the samples and the grid as keyword arguments of this element.
+
+   A static electric field changes the energy of the reference particle by the voltage between the entrance and the exit on its orbit.
+   Without a voltage, as in an einzel lens, the energy of every particle is the same in front of the field and behind it.
+   Particles that are decelerated to rest are lost.
 
    The RF field for the global time :math:`t` is
 
@@ -2921,7 +2927,7 @@ The aperture is disabled entirely only if both planes are zero or less, which is
    Provide the magnetic field for fields from a numerical field solver.
 
    By default, the reference particle stays on the axis of the element, and only its energy and time change.
-   This is for elements that do not deflect particles on the axis, such as quadrupoles, solenoids, and RF cavities.
+   This is for elements that do not deflect particles on the axis, such as quadrupoles, solenoids, RF cavities, and electrostatic lenses.
    With ``follow_orbit``, the reference particle follows its orbit in the horizontal plane :math:`y = 0`, as in dipole magnets.
    Then, the field must vanish at the entrance and exit of the element.
 
@@ -2929,6 +2935,7 @@ The aperture is disabled entirely only if both planes are zero or less, which is
 
       At slices inside of the field, the momenta of the particles are canonical momenta.
       They are the same as the kinetic momenta where the longitudinal magnetic field and the transverse electric field vanish.
+      In a static electric field, only ``pt`` is different: it includes the potential relative to the one on the axis.
 
    :param ds: length of the map in m
    :param xmin: position of the first samples in x in m
@@ -2939,15 +2946,15 @@ The aperture is disabled entirely only if both planes are zero or less, which is
    :param by: samples of the y component of the static magnetic field
    :param bz: samples of the z component of the static magnetic field
    :param bscale: scaling factor for the static magnetic field; the scaled field is in T
-   :param ex: samples of the x component of the RF electric field
-   :param ey: samples of the y component of the RF electric field
-   :param ez: samples of the z component of the RF electric field
+   :param ex: samples of the x component of the electric field
+   :param ey: samples of the y component of the electric field
+   :param ez: samples of the z component of the electric field
    :param cbx: samples of the x component of the RF magnetic field times the speed of light, in the unit of the electric field
    :param cby: samples of the y component of the RF magnetic field times the speed of light, in the unit of the electric field
    :param cbz: samples of the z component of the RF magnetic field times the speed of light, in the unit of the electric field
-   :param escale: scaling factor for the RF field in 1/m
+   :param escale: scaling factor for the electric field, and for the magnetic field of an RF field, in 1/m
                   = charge / (particle rest energy in MeV) for samples in MV/m
-   :param freq: RF frequency in Hz
+   :param freq: RF frequency in Hz, or zero for a static electric field
    :param phase: RF driven phase in degrees
    :param follow_orbit: does the reference particle follow its orbit in the field?
    :param x_in: with ``follow_orbit``, horizontal position of the reference particle in the map at the entrance in m
@@ -3429,7 +3436,12 @@ All functions describe a field map as a dictionary with keyword arguments of thi
    fields = field_maps.read_superfish("cavity.txt", max_radius=0.03)
    cavity = elements.FieldMap3D(**fields, escale=1.0 / ref.mass_MeV, freq=805.0e6, phase=-20.0)
 
-Field maps in openPMD files have the layout of the external fields of WarpX: a mesh ``B`` for a static magnetic field, and a mesh ``E`` for the electric field of an RF field.
+   # electrostatic lens with rotational symmetry, field in MV/m
+   fields = field_maps.from_axisymmetric(r, z, er, ez)
+   lens = elements.FieldMap3D(**fields, escale=ref.charge_qe / ref.mass_MeV)
+
+Field maps in openPMD files have the layout of the external fields of WarpX: a mesh ``B`` for a static magnetic field, and a mesh ``E`` for an electric field.
+The file does not record if the electric field is static or the one of an RF field: this is selected with the parameter ``freq`` of the element.
 ImpactX adds an optional mesh ``B_rf`` for the magnetic field of the RF field.
 
 .. py:function:: impactx.field_maps.read_table(file, columns=("x", "y", "z", "bx", "by", "bz"), length_unit=1.0, field_unit=1.0, **kwargs)
@@ -3463,7 +3475,7 @@ ImpactX adds an optional mesh ``B_rf`` for the magnetic field of the RF field.
    :param axial: samples of the longitudinal component, with the shape ``(nr, nz)``
    :param half_width: half of the width of the Cartesian grid in m, by default the largest radius. The field is extrapolated outside of the largest radius, in the corners of the grid: use the aperture of the element for particles that do not stay inside.
    :param num_samples: number of samples in x and in y, by default two per sample in the radius
-   :param field: ``"e"`` for the electric field of an RF field, or ``"b"`` for a static magnetic field
+   :param field: ``"e"`` for an electric field, or ``"b"`` for a static magnetic field
    :param azimuthal: samples of the azimuthal component of the magnetic field of the RF field, times the speed of light, in the unit of the electric field
    :return: field map
 
@@ -3496,7 +3508,7 @@ ImpactX adds an optional mesh ``B_rf`` for the magnetic field of the RF field.
    :param xmax: position of the last samples in x in m
    :param ymin: position of the first samples in y in m
    :param ymax: position of the last samples in y in m
-   :param components: samples of the fields, with a static magnetic field in T and an RF field in V/m
+   :param components: samples of the fields, with a static magnetic field in T and an electric or RF field in V/m
 
 
 .. _usage-python-linac:

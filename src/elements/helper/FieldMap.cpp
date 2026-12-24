@@ -190,11 +190,11 @@ namespace
             throw std::invalid_argument(
                 "FieldMap: the magnetic field of an RF field needs its electric field!");
         }
-        int const nf = num_functions();
+        int const nf = num_stored();
         if (nf == 0) { return; }
 
         // B-splines in x and y in each plane of samples
-        std::size_t const size = plane_size();
+        std::size_t const size = std::size_t(plane_points()) * nf;
         m_coefficients.assign(size * std::size_t(nz + 2), 0.0);
         LineSpline line_x(nx);
         LineSpline line_y(ny);
@@ -231,18 +231,18 @@ namespace
                 vector_potential(m_b, iz, f);
                 add(0, num_components);
             }
-            int const rf = m_has_b ? num_components : 0;
-            if (m_has_cb) {
-                vector_potential(m_cb, iz, f);
-                scalar_potential(iz, f[num_components]);
-                add(rf, num_components + 1);
-            } else if (m_has_e) {
-                for (int c = 0; c < num_components; ++c) {
-                    for (std::size_t i = 0; i < f[c].size(); ++i) {
-                        f[c][i] = m_e[c].empty() ? 0.0 : m_e[c][i * nz + iz];
+            if (m_has_e) {
+                if (m_has_cb) {
+                    vector_potential(m_cb, iz, f);
+                } else {
+                    for (int c = 0; c < num_components; ++c) {
+                        for (std::size_t i = 0; i < f[c].size(); ++i) {
+                            f[c][i] = m_e[c].empty() ? 0.0 : m_e[c][i * nz + iz];
+                        }
                     }
                 }
-                add(rf, num_components);
+                scalar_potential(iz, f[num_components]);
+                add(m_has_b ? num_components : 0, num_components + 1);
             }
         }
 
@@ -256,9 +256,10 @@ namespace
             line_z.coefficients(m_coefficients.data() + i, size);
         }
 
-        // Ez on the axis
-        if (m_has_cb) {
+        // Ez on the axis, and its integral
+        if (m_has_e) {
             m_axis_ez.assign(std::size_t(nz + 2), 0.0);
+            m_axis_potential.assign(std::size_t(nz + 2), 0.0);
             if (m_e[2].empty()) { return; }
             double const x0 = axis_position(m_extent[0], m_extent[1], nx);
             double const y0 = axis_position(m_extent[2], m_extent[3], ny);
@@ -275,6 +276,13 @@ namespace
             }
             line_z.update();
             line_z.coefficients(m_axis_ez.data(), 1);
+
+            auto const & integral = line_z.integral_from(0.0);
+            for (int iz = 0; iz < nz; ++iz) {
+                line_z.samples()[iz] = -integral[iz] / (nz - 1);
+            }
+            line_z.update();
+            line_z.coefficients(m_axis_potential.data(), 1);
         }
     }
 
@@ -388,40 +396,111 @@ namespace
         path_integral(m_e[0], m_e[1], -1.0, -1.0, iz, phi);
     }
 
-    void
-    FieldMap::plane (double u, double k, amrex::ParticleReal * values) const
+    FieldMap::PlaneWeights
+    FieldMap::plane_weights (double u, bool derivative) const
     {
-        int const nz = m_shape[2];
-        double const w = std::clamp(u, 0.0, 1.0) * (nz - 1);
-        int const iz = std::min(static_cast<int>(w), nz - 2);
+        int const n = m_shape[2] - 1;
+        double const w = std::clamp(u, 0.0, 1.0) * n;
+        int const iz = std::min(static_cast<int>(w), n - 1);
         double const v = w - iz;
-        std::array<double, 4> const weight = {
+        if (derivative) {
+            return {iz, {
+                -0.5 * n * (1.0 - v) * (1.0 - v),
+                0.5 * n * (3.0 * v - 4.0) * v,
+                0.5 * n * ((-3.0 * v + 2.0) * v + 1.0),
+                0.5 * n * v * v
+            }};
+        }
+        return {iz, {
             (1.0 - v) * (1.0 - v) * (1.0 - v) / 6.0,
             ((3.0 * v - 6.0) * v * v + 4.0) / 6.0,
             (((-3.0 * v + 3.0) * v + 3.0) * v + 1.0) / 6.0,
             v * v * v / 6.0
-        };
-        std::size_t const size = plane_size();
-        double const * const c = m_coefficients.data() + std::size_t(iz) * size;
-        auto const sum = [&weight, size] (double const * f) {
-            return weight[0] * f[0] + weight[1] * f[size] +
-                weight[2] * f[2 * size] + weight[3] * f[3 * size];
-        };
-        for (std::size_t i = 0; i < size; ++i) {
-            values[i] = static_cast<amrex::ParticleReal>(sum(c + i));
-        }
-        if (!m_has_cb) { return; }
+        }};
+    }
 
-        // the RF vector potential: from A to -w A, plus the part from Ez on the axis
-        double ez = 0.0;
-        for (int i = 0; i < 4; ++i) { ez += weight[i] * m_axis_ez[iz + i]; }
-        std::size_t const nf = num_functions();
-        std::size_t const rf = m_has_b ? num_components : 0;
-        for (std::size_t i = rf; i < size; i += nf) {
-            values[i] = static_cast<amrex::ParticleReal>(-k * sum(c + i));
-            values[i + 1] = static_cast<amrex::ParticleReal>(-k * sum(c + i + 1));
-            values[i + 2] = static_cast<amrex::ParticleReal>(ez - k * sum(c + i + 2));
+    void
+    FieldMap::add_planes (
+        PlaneWeights const & w,
+        double k,
+        double potential,
+        amrex::ParticleReal * values
+    ) const
+    {
+        int const num_points = plane_points();
+        std::size_t const nf = num_functions(k);
+        std::size_t const stored = num_stored();
+        std::size_t const size = std::size_t(num_points) * stored;
+        double const * const c = m_coefficients.data() + std::size_t(w.first) * size;
+
+        // values of a stored function in the plane, times a factor and plus a constant
+        auto const add = [&] (std::size_t to, std::size_t from, double factor, double constant) {
+            double const w0 = factor * w.weight[0];
+            double const w1 = factor * w.weight[1];
+            double const w2 = factor * w.weight[2];
+            double const w3 = factor * w.weight[3];
+            for (int i = 0; i < num_points; ++i) {
+                double const * const f = c + std::size_t(i) * stored + from;
+                values[std::size_t(i) * nf + to] = static_cast<amrex::ParticleReal>(
+                    w0 * f[0] + w1 * f[size] + w2 * f[2 * size] + w3 * f[3 * size] + constant);
+            }
+        };
+
+        std::size_t const electric = m_has_b ? num_components : 0;
+        if (m_has_b) {
+            for (std::size_t i = 0; i < num_components; ++i) { add(i, i, 1.0, 0.0); }
         }
+        if (!m_has_e) { return; }
+        if (k > 0)
+        {
+            // the RF vector potential: from A to -w A, plus the part from Ez on the axis
+            double const factor = m_has_cb ? -k : 1.0;
+            double ez = 0.0;
+            for (int i = 0; m_has_cb && i < 4; ++i) {
+                ez += w.weight[i] * m_axis_ez[w.first + i];
+            }
+            add(electric, electric, factor, 0.0);
+            add(electric + 1, electric + 1, factor, 0.0);
+            add(electric + 2, electric + 2, factor, ez);
+        }
+        if (has_scalar(k)) {
+            add(nf - 1, electric + num_components, 1.0, potential);
+        }
+    }
+
+    void
+    FieldMap::plane (double u, double k, amrex::ParticleReal * values) const
+    {
+        add_planes(plane_weights(u, false), k, 0.0, values);
+    }
+
+    void
+    FieldMap::plane_derivative (
+        double u,
+        double length,
+        double k,
+        amrex::ParticleReal * values
+    ) const
+    {
+        PlaneWeights w = plane_weights(u, true);
+        // the potential on the axis is proportional to the length: its derivative is not
+        double potential = 0.0;
+        for (int i = 0; m_has_e && !(k > 0) && i < 4; ++i) {
+            potential += w.weight[i] * m_axis_potential[w.first + i];
+        }
+        for (auto & weight : w.weight) { weight /= length; }
+        add_planes(w, k, potential, values);
+    }
+
+    double
+    FieldMap::axis_potential (double u, double length) const
+    {
+        PlaneWeights const w = plane_weights(u, false);
+        double potential = 0.0;
+        for (int i = 0; m_has_e && i < 4; ++i) {
+            potential += w.weight[i] * m_axis_potential[w.first + i];
+        }
+        return length * potential;
     }
 
     // The layout of the file is the one of WarpX, "Source/Initialization/ExternalField.cpp": the

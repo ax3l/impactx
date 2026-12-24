@@ -802,25 +802,33 @@ def test_RFWaveform(sim):
     )
 
 
+@pytest.mark.parametrize("sim", [True, False], indirect=True, ids=["spin", "nospin"])
 @pytest.mark.parametrize("int_order", [2, 4])
-@pytest.mark.parametrize("fields", ["static", "rf_e", "rf_eb", "overlap", "bend"])
+@pytest.mark.parametrize(
+    "fields",
+    ["static", "electric", "rf_e", "rf_eb", "overlap", "bend", "electric_bend"],
+)
 def test_FieldMap3D(sim, fields, int_order):
     # the scheme is symmetric in time for any samples: random numbers switch on all terms
     rng = np.random.default_rng(seed=1)
     bx, by, bz, ex, ey, ez = rng.uniform(-1.0, 1.0, size=(6, 4, 5, 9))
     cbx, cby, cbz = rng.uniform(-1.0, 1.0, size=(3, 4, 5, 9))
     kwargs = {}
-    if fields in ["static", "overlap"]:
+    if fields in ["static", "electric", "overlap"]:
         kwargs.update(bx=bx, by=by, bz=bz, bscale=0.8)
+    if fields == "electric":
+        kwargs.update(ex=ex, ey=ey, ez=ez, escale=62.0)
     if fields in ["rf_e", "rf_eb", "overlap"]:
         kwargs.update(ex=ex, ey=ey, ez=ez, escale=62.0, freq=1.3e9, phase=85.5)
     if fields in ["rf_eb", "overlap"]:
         kwargs.update(cbx=cbx, cby=cby, cbz=cbz)
-    if fields == "bend":
+    if fields in ["bend", "electric_bend"]:
         by = by + 2.0
-        for b in [bx, by, bz]:
-            b[:, :, [0, 1, -2, -1]] = 0.0
+        for f in [bx, by, bz, ex, ey, ez]:
+            f[:, :, [0, 1, -2, -1]] = 0.0
         kwargs.update(bx=bx, by=by, bz=bz, bscale=0.8)
+        if fields == "electric_bend":
+            kwargs.update(ex=ex, ey=ey, ez=ez, escale=62.0)
         kwargs.update(follow_orbit=True, x_in=0.01, phi_in=2.0)
     roundtrip(
         elements.FieldMap3D(
@@ -836,6 +844,7 @@ def test_FieldMap3D(sim, fields, int_order):
             **PIPE_KWARGS,
         ),
         sim,
+        spin=sim.spin,
     )
 
 

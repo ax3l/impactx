@@ -6,8 +6,8 @@
 # License: BSD-3-Clause-LBNL
 #
 # This set of tests verifies the element FieldMap3D and the module field_maps. The reference is a
-# numerical integration of the equations of motion with the Lorentz force, in fields that are
-# known everywhere. The tests of the symplecticity and reversibility of all elements include
+# numerical integration of the equations of motion with the Lorentz force and of the Thomas-BMT
+# equation, in fields that are known everywhere. The tests of the symplecticity and reversibility of all elements include
 # FieldMap3D as well.
 #
 # -*- coding: utf-8 -*-
@@ -25,6 +25,7 @@ double_only = pytest.mark.skipif(
 c = 299792458.0  # m/s
 mass_MeV = 938.27208816
 q_mc = c / (mass_MeV * 1.0e6)  # proton, 1/(T m)
+anomaly = 1.792847  # proton
 
 COLS = [
     "position_x",
@@ -80,32 +81,61 @@ def rf_e(x, y, z, deflect=1.0):
     ]
 
 
-def curl(field, x, y, z, **kwargs):
-    """Curl of a real, analytic vector field, exact to rounding errors (complex step)"""
+def static_phi(x, y, z, deflect=1.0, skew=1.0):
+    """Potential of a static electric field times q/(m c^2): deflectors, lenses and a sextupole
+
+    @param skew strength of the terms that are not symmetric to the plane y = 0
+    """
+    f = x**2 + 0.4 * y**2 + 0.3 * skew * x * y + 15.0 * (x**3 - 3.0 * x * y**2)
+    return [(f + 4.0e-3 * deflect * (x - 0.7 * skew * y)) * envelope(z - 0.01)]
+
+
+def derivatives(field, x, y, z, **kwargs):
+    """Derivatives of a real, analytic field, exact to rounding errors (complex step)"""
     h = 1.0e-30
-    dx = [np.imag(f) / h for f in field(x + 1j * h, y, z, **kwargs)]
-    dy = [np.imag(f) / h for f in field(x, y + 1j * h, z, **kwargs)]
-    dz = [np.imag(f) / h for f in field(x, y, z + 1j * h, **kwargs)]
+    return [
+        [np.imag(f) / h for f in field(*position, **kwargs)]
+        for position in [
+            (x + 1j * h, y, z),
+            (x, y + 1j * h, z),
+            (x, y, z + 1j * h),
+        ]
+    ]
+
+
+def curl(field, x, y, z, **kwargs):
+    """Curl of a vector field"""
+    dx, dy, dz = derivatives(field, x, y, z, **kwargs)
     return [dy[2] - dz[1], dz[0] - dx[2], dx[1] - dy[0]]
 
 
-def straight_fields(magnet, rf):
+def static_e(x, y, z, **kwargs):
+    """Static electric field times q/(m c^2) in 1/m, with an acceleration on the axis"""
+    e = [-f for (f,) in derivatives(static_phi, x, y, z, **kwargs)]
+    return [e[0], e[1], e[2] + 0.03 * envelope(z)]
+
+
+def straight_fields(magnet, rf, electric=0.0):
     """The fields E q/(m c^2) and B q/(m c) in 1/m as a function of x, y, z, t"""
 
     def fields(x, y, z, t):
         psi = k * t + np.radians(phase)
         b = np.array(curl(static_a, x, y, z)) * magnet * q_mc
         b = b - np.array(curl(rf_e, x, y, z)) * rf * np.sin(psi) / k
-        return np.array(rf_e(x, y, z)) * rf * np.cos(psi), b
+        e = np.array(rf_e(x, y, z)) * rf * np.cos(psi)
+        return e + np.array(static_e(x, y, z)) * electric, b
 
     return fields
 
 
-def straight_map(magnet, rf, nx=25, nz=121, deflect=1.0, rf_b=False, **kwargs):
+def straight_map(
+    magnet, rf, electric=0.0, nx=25, nz=121, deflect=1.0, skew=1.0, rf_b=False, **kwargs
+):
     """A field map with the samples of the fields
 
     @param magnet scaling factor of the static magnetic field
     @param rf scaling factor of the RF field
+    @param electric scaling factor of the static electric field, instead of an RF field
     @param rf_b with samples of the magnetic field of the RF field?
     """
     x = np.linspace(-half_width, half_width, nx)
@@ -119,6 +149,9 @@ def straight_map(magnet, rf, nx=25, nz=121, deflect=1.0, rf_b=False, **kwargs):
         if rf_b:
             cb = [-b / k for b in curl(rf_e, X, Y, Z, deflect=deflect)]
             kwargs.update(zip(["cbx", "cby", "cbz"], cb))
+    if electric:
+        ex, ey, ez = static_e(X, Y, Z, deflect=deflect, skew=skew)
+        kwargs.update(ex=ex, ey=ey, ez=ez, escale=electric)
     return elements.FieldMap3D(
         ds=ds,
         xmin=-half_width,
@@ -190,23 +223,32 @@ def bend_map(b0, ny=13, nz=241, **kwargs):
 def integrate(fields, particles, length, nsteps=3000):
     """Integrate the equations of motion in z with the classical Runge-Kutta method
 
-    @param particles x, y, t [m], ux, uy [m c], gamma
+    @param particles x, y, t [m], ux, uy [m c], gamma, and optionally the spin
     """
 
     def rhs(z, s):
-        x, y, t, ux, uy, gamma = s
+        x, y, t, ux, uy, gamma = s[:6]
         uz = np.sqrt(gamma**2 - 1.0 - ux**2 - uy**2)
         e, b = fields(x, y, z, t)
-        return np.array(
-            [
-                ux / uz,
-                uy / uz,
-                gamma / uz,
-                (e[0] * gamma + uy * b[2] - uz * b[1]) / uz,
-                (e[1] * gamma + uz * b[0] - ux * b[2]) / uz,
-                (e[0] * ux + e[1] * uy + e[2] * uz) / uz,
-            ]
+        orbit = [
+            ux / uz,
+            uy / uz,
+            gamma / uz,
+            (e[0] * gamma + uy * b[2] - uz * b[1]) / uz,
+            (e[1] * gamma + uz * b[0] - ux * b[2]) / uz,
+            (e[0] * ux + e[1] * uy + e[2] * uz) / uz,
+        ]
+        if len(s) == 6:
+            return np.array(orbit)
+        # Thomas-BMT equation, e.g., J. D. Jackson, Classical Electrodynamics, Eq. (11.170)
+        beta = np.array([ux, uy, uz]) / gamma
+        e, b = [np.broadcast_to(f.T, beta.T.shape).T for f in (np.array(e), b)]
+        omega = -(
+            (anomaly + 1.0 / gamma) * b
+            - anomaly * gamma / (gamma + 1.0) * np.sum(beta * b, axis=0) * beta
+            - (anomaly + 1.0 / (gamma + 1.0)) * np.cross(beta, e, axis=0)
         )
+        return np.array([*orbit, *(np.cross(omega, s[6:], axis=0) * gamma / uz)])
 
     s = np.array(particles, dtype=float).T
     h = length / nsteps
@@ -221,8 +263,9 @@ def integrate(fields, particles, length, nsteps=3000):
 
 
 @pytest.fixture(scope="function")
-def sim():
+def sim(request):
     sim = ImpactX()
+    sim.spin = getattr(request, "param", False)
     sim.space_charge = False
     sim.diagnostics = False
     sim.slice_step_diagnostics = False
@@ -231,27 +274,33 @@ def sim():
     sim.finalize()
 
 
-def push(sim, el, particles, kin_energy_MeV):
+def push(sim, el, particles, kin_energy_MeV, spins=None):
     """Push particles, given as x, px, y, py, t, pt, through all slices of an element
 
-    Lost particles are not a number in the returned array.
+    Lost particles are not a number in the returned array. With spins, it has the columns sx, sy
+    and sz as well.
     """
     beam = sim.beam
     ref = beam.ref
     ref.reset()
     ref.set_charge_qe(1.0).set_mass_MeV(mass_MeV).set_kin_energy_MeV(kin_energy_MeV)
+    ref.set_gyromagnetic_anomaly(anomaly)
     ref.sedge = ref.s
 
     x, px, y, py, t, pt = np.array(particles, dtype=float).T
+    kwargs, cols = {}, COLS
+    if spins is not None:
+        kwargs = dict(zip(["sx", "sy", "sz"], np.array(spins, dtype=float).T))
+        cols = [*COLS, "spin_x", "spin_y", "spin_z"]
     beam.clear_particles()
-    beam.add_n_particles(x, y, t, px, py, pt, ref.qm_ratio_SI, 1.0e-15)
+    beam.add_n_particles(x, y, t, px, py, pt, ref.qm_ratio_SI, 1.0e-15, **kwargs)
     for _ in range(el.nslice):
         el.push(beam)
 
     # lost particles stay in the container, flagged invalid
     df = beam.to_df(local=True).reset_index(drop=True)
     valid = (df["idcpu"].to_numpy(dtype=np.uint64) >> np.uint64(63)) == 1
-    out = df[COLS].to_numpy(dtype=np.float64)
+    out = df[cols].to_numpy(dtype=np.float64)
     out[~valid] = np.nan
     # sort by the particle id, without the bit for valid particles
     order = np.argsort(df["idcpu"].to_numpy(dtype=np.uint64) & np.uint64(2**63 - 1))
@@ -269,40 +318,57 @@ PARTICLES = np.array(
 )
 
 
+SPINS = np.array([[0.0, 0.6, 0.8], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]])
+
+
 @double_only
+@pytest.mark.parametrize("sim", [True, False], indirect=True, ids=["spin", "nospin"])
 @pytest.mark.parametrize(
-    ("magnet", "rf", "rf_b"),
+    ("magnet", "rf", "rf_b", "electric", "steps"),
     [
-        (1.0, 0.0, False),
-        (0.0, 1.0, False),
-        (1.0, 1.0, False),
-        (0.0, 1.0, True),
-        (1.0, 1.0, True),
+        (1.0, 0.0, False, 0.0, 5),
+        (0.0, 1.0, False, 0.0, 5),
+        (1.0, 1.0, False, 0.0, 5),
+        (0.0, 1.0, True, 0.0, 5),
+        (1.0, 1.0, True, 0.0, 5),
+        # terms of higher order in the step size are not small with 5 steps
+        (0.0, 0.0, False, 1.0, 10),
+        (1.0, 0.0, False, 1.0, 5),
     ],
-    ids=["static", "rf_e", "static_rf_e", "rf_eb", "static_rf_eb"],
+    ids=[
+        "static_b",
+        "rf_e",
+        "static_b_rf_e",
+        "rf_eb",
+        "static_b_rf_eb",
+        "static_e",
+        "static_b_e",
+    ],
 )
-def test_vs_integration(sim, magnet, rf, rf_b):
-    """Tracking converges to the motion under the Lorentz force"""
+def test_vs_integration(sim, magnet, rf, rf_b, electric, steps):
+    """Tracking converges to the motion under the Lorentz force, and the spin to its precession"""
     kin_energy_MeV = 20.0
     ref = sim.beam.ref
 
     gamma = 1.0 + kin_energy_MeV / mass_MeV
     bg = np.sqrt(gamma**2 - 1.0)
     x, px, y, py, t, pt = PARTICLES.T
-    expected = integrate(
-        straight_fields(magnet, rf),
-        np.array([x, y, t, px * bg, py * bg, gamma - pt * bg]).T,
-        ds,
-    )
-    change = np.abs(expected[:, 3:]).max()
+    start = np.array([x, y, t, px * bg, py * bg, gamma - pt * bg]).T
+    if sim.spin:
+        start = np.hstack([start, SPINS])
+    expected = integrate(straight_fields(magnet, rf, electric), start, ds)
+    change = np.abs(expected[:, 3:6]).max()
+    if sim.spin:
+        assert np.abs(expected[:, 6:] - SPINS).max() > 1.0e-3
 
     errors = {}
-    for int_order, mapsteps in [(2, 10), (2, 20), (4, 5), (4, 10)]:
+    for int_order, mapsteps in [(2, 10), (2, 20), (4, steps), (4, 2 * steps)]:
         out = push(
             sim,
             straight_map(
                 magnet,
                 rf,
+                electric=electric,
                 rf_b=rf_b,
                 int_order=int_order,
                 mapsteps=mapsteps,
@@ -310,18 +376,26 @@ def test_vs_integration(sim, magnet, rf, rf_b):
             ),
             PARTICLES,
             kin_energy_MeV,
+            spins=SPINS if sim.spin else None,
         )
         out[:, [1, 3, 5]] *= ref.beta_gamma
         out[:, 4] += ref.t
         out[:, 5] = ref.gamma - out[:, 5]
-        errors[int_order, mapsteps] = np.abs(
-            out[:, [0, 2, 4, 1, 3, 5]] - expected
-        ).max()
+        difference = np.abs(
+            out[:, [0, 2, 4, 1, 3, 5, *range(6, out.shape[1])]] - expected
+        )
+        errors[int_order, mapsteps] = [difference[:, :6].max()]
+        if sim.spin:
+            errors[int_order, mapsteps].append(difference[:, 6:].max())
 
     print(errors, change)
-    assert errors[2, 10] / errors[2, 20] > 3.5
-    assert errors[4, 5] / errors[4, 10] > 10.0
-    assert errors[4, 10] < 1.0e-7 * change
+    for coarse, fine in zip(errors[2, 10], errors[2, 20]):
+        assert coarse / fine > 3.5
+    for coarse, fine in zip(errors[4, steps], errors[4, 2 * steps]):
+        assert coarse / fine > 10.0
+    assert errors[4, 2 * steps][0] < 1.0e-7 * change
+    if sim.spin:
+        assert errors[4, 2 * steps][1] < 5.0e-7
 
 
 @double_only
@@ -402,8 +476,139 @@ def test_bend_vs_integration(sim):
     )
 
 
+@pytest.mark.parametrize("sim", [True], indirect=True, ids=["spin"])
+def test_bend_spin(sim):
+    """In the plane of a bend, the spin turns by G gamma times the bending angle"""
+    kin_energy_MeV = 1000.0
+    el = bend_map(1.1, int_order=4, mapsteps=20, nslice=2)
+    out = push(sim, el, [np.zeros(6)] * 2, kin_energy_MeV, [[0, 0, 1], [0, 1, 0]])
+
+    ref = sim.beam.ref
+    bending_angle = np.arctan2(ref.px, ref.pz)
+    assert abs(bending_angle) > np.radians(4.0)
+    # relative to the direction of the motion
+    angle = anomaly * ref.gamma * bending_angle
+    atol = 1.0e-5 if is_single else 1.0e-8
+    np.testing.assert_allclose(
+        out[:, 6:], [[np.sin(angle), 0, np.cos(angle)], [0, 1, 0]], rtol=0, atol=atol
+    )
+
+
+@pytest.mark.parametrize("sim", [True], indirect=True, ids=["spin"])
+def test_wien_filter(sim):
+    """Crossed electric and magnetic fields turn the spin and do not deflect the particle"""
+    kin_energy_MeV = 20.0
+    length = 0.5
+    by = 0.04  # T
+    gamma = 1.0 + kin_energy_MeV / mass_MeV
+    beta = np.sqrt(1.0 - 1.0 / gamma**2)
+    uniform = np.ones((4, 4, 5))
+    el = elements.FieldMap3D(
+        ds=length,
+        xmin=-half_width,
+        xmax=half_width,
+        ymin=-half_width,
+        ymax=half_width,
+        by=uniform,
+        bscale=by,
+        ex=uniform,
+        escale=beta * by * q_mc,
+        mapsteps=5,
+        nslice=2,
+    )
+    out = push(sim, el, [np.zeros(6)], kin_energy_MeV, [[0.0, 0.0, 1.0]])
+    np.testing.assert_allclose(
+        out[0, :6], np.zeros(6), rtol=0, atol=1.0e-7 if is_single else 1.0e-15
+    )
+    angle = -(1.0 + anomaly) * by * q_mc * length / (beta * gamma**2)
+    assert abs(angle) > 0.05
+    np.testing.assert_allclose(
+        out[0, 6:],
+        [np.sin(angle), 0.0, np.cos(angle)],
+        rtol=0,
+        atol=2.0e-5 if is_single else 1.0e-13,
+    )
+
+
 @double_only
-@pytest.mark.parametrize("name", ["straight", "straight_rf_b", "bend"])
+@pytest.mark.parametrize("sim", [True], indirect=True, ids=["spin"])
+@pytest.mark.parametrize("name", ["deflector", "bend"])
+def test_reverse(sim, name):
+    """The slices of a reversed element undo the ones of the element in reverse order"""
+    if name == "bend":
+        el = bend_map(1.1, nslice=3)
+    else:
+        el = straight_map(0.0, 0.0, electric=1.0, skew=0.0, nslice=3)
+        el.follow_orbit = True
+        el.x_in, el.phi_in = 0.004, 0.3
+    push(sim, el, PARTICLES, 20.0 if name == "deflector" else 1000.0, SPINS)
+    ref = sim.beam.ref
+    assert np.hypot(ref.x, ref.y) > 1.0e-4
+    el.reverse()
+    ref.sedge = ref.s
+    for _ in range(el.nslice):
+        el.push(sim.beam)
+    df = sim.beam.to_df(local=True)
+    out = df[[*COLS, "spin_x", "spin_y", "spin_z"]].to_numpy()
+    np.testing.assert_allclose(out, np.hstack([PARTICLES, SPINS]), rtol=0, atol=1.0e-13)
+    np.testing.assert_allclose(
+        [ref.x, ref.y, ref.z, ref.t, ref.s], np.zeros(5), rtol=0, atol=1.0e-13
+    )
+
+
+@double_only
+def test_electrostatic_energy(sim):
+    """A static field changes the energy by the difference of its potential, for any step size"""
+    kin_energy_MeV = 2.0
+    el = straight_map(0.3, 0.0, electric=0.1, mapsteps=2, nslice=3)
+    ref = sim.beam.ref
+    out = push(sim, el, PARTICLES, kin_energy_MeV)
+    z = np.linspace(0.0, ds, 2001)  # the field vanishes at both ends
+    gain = 0.003 * np.sum(envelope(z)) * (z[1] - z[0])
+    gamma = 1.0 + kin_energy_MeV / mass_MeV
+    assert ref.gamma - gamma == pytest.approx(gain, rel=1.0e-6)
+    # there is no transverse field at both ends
+    energy_in = -PARTICLES[:, 5] * np.sqrt(gamma**2 - 1.0)
+    energy_out = -out[:, 5] * ref.beta_gamma
+    np.testing.assert_allclose(energy_out, energy_in, rtol=0, atol=1.0e-13)
+
+
+def test_decelerated_to_rest(sim):
+    """Neither the reference particle nor the beam pass a potential above their energy"""
+    kin_energy = 2.0 / mass_MeV
+    z = np.linspace(-1.0, 1.0, 41)
+    hill = np.exp(-0.5 * (z / 0.2) ** 2)
+    ez = np.broadcast_to(z / 0.2**2 * hill, (5, 5, 41))
+
+    def field_map(height):
+        """An electrostatic mirror with a height relative to the kinetic energy"""
+        return elements.FieldMap3D(
+            ds=2.0,
+            xmin=-half_width,
+            xmax=half_width,
+            ymin=-half_width,
+            ymax=half_width,
+            ez=ez,
+            escale=height * kin_energy,
+            mapsteps=100,
+        )
+
+    ref = sim.beam.ref
+    ref.set_charge_qe(1.0).set_mass_MeV(mass_MeV).set_kin_energy_MeV(2.0)
+    particles = np.zeros((3, 6))
+    particles[1:, 5] = np.array([-0.2, 0.2]) * kin_energy / ref.beta_gamma
+    out = push(sim, field_map(0.9), particles, 2.0)
+    np.testing.assert_array_equal(np.isnan(out[:, 0]), [False, False, True])
+    assert ref.kin_energy_MeV == pytest.approx(2.0, rel=1.0e-3)
+    with pytest.raises(RuntimeError, match="decelerated to rest"):
+        push(sim, field_map(1.1), particles, 2.0)
+
+
+@double_only
+@pytest.mark.parametrize("sim", [True], indirect=True, ids=["spin"])
+@pytest.mark.parametrize(
+    "name", ["straight", "straight_rf_b", "electric", "deflector", "bend"]
+)
 def test_slices_and_transfer_map(sim, name):
     """Slices do not change the result, and the linear map is the Jacobian of the tracking"""
     kin_energy_MeV = 1000.0 if name == "bend" else 20.0
@@ -412,13 +617,23 @@ def test_slices_and_transfer_map(sim, name):
         kwargs = dict(mapsteps=mapsteps, nslice=nslice)
         if name == "bend":
             return bend_map(1.1, **kwargs)
+        if name == "deflector":
+            kwargs.update(follow_orbit=True, x_in=0.004, phi_in=0.3)
+            return straight_map(0.0, 0.0, electric=1.0, skew=0.0, **kwargs)
         # without a deflection, so that the axis is an orbit
+        if name == "electric":
+            return straight_map(1.0, 0.0, electric=1.0, deflect=0.0, **kwargs)
         rf_b = name == "straight_rf_b"
         return straight_map(1.0, 1.0, deflect=0.0, rf_b=rf_b, **kwargs)
 
-    one = push(sim, field_map(40, 1), PARTICLES, kin_energy_MeV)
-    four = push(sim, field_map(10, 4), PARTICLES, kin_energy_MeV)
+    one = push(sim, field_map(40, 1), PARTICLES, kin_energy_MeV, SPINS)
+    ref_one = sim.beam.ref.copy()
+    four = push(sim, field_map(10, 4), PARTICLES, kin_energy_MeV, SPINS)
     np.testing.assert_allclose(four, one, rtol=0, atol=1.0e-12)
+    for coordinate in ["x", "y", "z", "t", "px", "py", "pz", "pt"]:
+        assert getattr(sim.beam.ref, coordinate) == pytest.approx(
+            getattr(ref_one, coordinate), rel=1.0e-12, abs=1.0e-12
+        )
 
     step = 1.0e-5
     delta = step * np.eye(6)
@@ -551,8 +766,12 @@ def test_invalid_parameters():
         elements.FieldMap3D(bx=b, **{**kwargs, "xmin": 0.05})
     with pytest.raises(ValueError, match="needs its electric field"):
         elements.FieldMap3D(cbx=b, freq=1.0e9, **kwargs)
-    with pytest.raises(ValueError, match="freq"):
-        elements.FieldMap3D(ez=b, **kwargs)
+    with pytest.raises(ValueError, match="requires a freq"):
+        elements.FieldMap3D(ez=b, cbx=b, **kwargs)
+    with pytest.raises(ValueError, match="phase requires a freq"):
+        elements.FieldMap3D(ez=b, phase=30.0, **kwargs)
+    with pytest.raises(ValueError, match="freq must be >= 0"):
+        elements.FieldMap3D(ez=b, freq=-1.0, **kwargs)
     with pytest.raises(ValueError, match="int_order"):
         elements.FieldMap3D(bx=b, int_order=3, **kwargs)
     with pytest.raises(ValueError, match="mapsteps"):

@@ -53,3 +53,32 @@ For the fields :math:`\mathbf{E} \cos(\omega t + \phi)` and :math:`\mathbf{B} \s
 If there are only samples of the electric field, :math:`\Phi = 0` and :math:`\mathbf{A} = - \mathbf{E} / \omega`.
 The magnetic field is then a derivative of the samples, which divides their errors by the distance :math:`h` of the samples.
 Relative to an error of the electric field, the error of :math:`c \mathbf{B}` is larger by :math:`c / (\omega h)`, the ratio of the reduced RF wavelength and :math:`h`.
+
+**Static electric field.**
+The scalar potential has the same transverse integrals, and the integral of the field on the axis from the entrance:
+
+.. math::
+
+   \Phi = - \int_0^z E_z(0,0,z') \, dz' - \frac{1}{2} \int_0^x \left[ E_x(x',y) + E_x(x',0) \right] dx' - \frac{1}{2} \int_0^y \left[ E_y(x,y') + E_y(0,y') \right] dy' .
+
+The potentials do not depend on time.
+The total energy of each particle, the sum of its kinetic energy and :math:`q \Phi`, is thus conserved to rounding errors, independent of the step size.
+
+At the end of a slice, the energy of the reference particle is its kinetic energy.
+Inside of the field, :math:`p_t` of a particle is the difference of its total energy to the one of a reference particle on the axis.
+
+Accuracy
+--------
+
+The forces are first derivatives of the cubic splines, with an error of third order in the distance :math:`h` of the samples.
+The gradients for the linear map are second derivatives, with an error of second order: relative to the gradient of a field with the length :math:`\sigma`, it is about :math:`(h / \sigma)^2 / 12`.
+
+Spin
+----
+
+The spins precess in the fields at the position of the particle with the Thomas-BMT equation.
+The fields are derivatives of the potentials, as for the orbits.
+
+The spin is rotated in the planes between the integration steps of second order, by the precession over half of the step before and half of the step after the plane.
+This is symmetric in time, and has the same order as the orbit, ``int_order``.
+Every rotation is exact, which conserves the length of the spin.
