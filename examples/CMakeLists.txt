@@ -2415,6 +2415,16 @@ add_impactx_test(sns-ring-instability.py
     OFF  # no plot script yet
 )
 
+# SNS Accumulator Ring: Detuning Impedance ###########
+file(COPY ${ImpactX_SOURCE_DIR}/examples/sns_ring/sns_ring.madx
+     DESTINATION ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/sns-ring-detuning.py)
+add_impactx_test(sns-ring-detuning.py
+    examples/sns_ring/run_sns_detuning.py
+    OFF  # ImpactX MPI-parallel
+    examples/sns_ring/analysis_sns_detuning.py
+    OFF  # no plot script yet
+)
+
 # SNS Accumulator Ring: Instability With Space Charge ###########
 if(ImpactX_FFT)
     file(COPY ${ImpactX_SOURCE_DIR}/examples/sns_ring/sns_ring.madx

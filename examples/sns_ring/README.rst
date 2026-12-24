@@ -320,3 +320,43 @@ We run the following script to analyze correctness:
    .. literalinclude:: analysis_sns_chicane.py
       :language: python3
       :caption: You can copy this file from ``examples/sns_ring/analysis_sns_chicane.py``.
+
+
+.. _examples-sns-ring-detuning:
+
+SNS Accumulator Ring: Detuning Impedance
+========================================
+
+The extraction kickers of the SNS ring are not round.
+Besides the wakefields of an oscillating beam, see :ref:`examples-sns-ring-instability`, they have a detuning (quadrupolar) impedance: the current of the beam acts like a quadrupole, with the opposite sign in x and y.
+See :py:class:`impactx.elements.DetuningImpedance` and the :ref:`theory of ring impedances <theory-ring-impedances>`.
+
+In this example, a bunch of :math:`1.5 \times 10^{14}` protons with an energy of 1 GeV and a parabolic line density passes the kickers in 128 turns.
+The impedance is a broadband resonator with a low-frequency limit of 40 kΩ/m for vertical oscillations, and the detuning impedance is half of it, as for two parallel plates.
+These are assumptions of this example, not measurements.
+The tune shift follows the current along the bunch: particles in its center have a different tune than the ones at its ends.
+There is no space charge, which has a larger tune shift in this ring.
+
+In this test, the tune shift of the particles in both planes and along the bunch must agree with the sum over the wakefields of all protons in front of them and in all previous turns.
+
+Run
+---
+
+This example can be run as a **Python** script: ``python3 run_sns_detuning.py``.
+For `MPI-parallel <https://www.mpi-forum.org>`__ runs, prefix this line with ``mpiexec -n 4 ...`` or ``srun -n 4 ...``, depending on the system.
+
+.. literalinclude:: run_sns_detuning.py
+   :language: python3
+   :caption: You can copy this file from ``examples/sns_ring/run_sns_detuning.py``.
+
+
+Analyze
+-------
+
+We run the following script to analyze correctness:
+
+.. dropdown:: Script ``analysis_sns_detuning.py``
+
+   .. literalinclude:: analysis_sns_detuning.py
+      :language: python3
+      :caption: You can copy this file from ``examples/sns_ring/analysis_sns_detuning.py``.
