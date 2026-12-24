@@ -2379,6 +2379,34 @@ add_impactx_test(sns-ring-collimation.py
     OFF  # no plot script yet
 )
 
+# SNS Accumulator Ring: Dual-Harmonic RF and Longitudinal Impedance ###########
+file(COPY ${ImpactX_SOURCE_DIR}/examples/sns_ring/sns_ring.madx
+     DESTINATION ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/sns-ring-rf.py)
+add_impactx_test(sns-ring-rf.py
+    examples/sns_ring/run_sns_rf.py
+    OFF  # ImpactX MPI-parallel
+    examples/sns_ring/analysis_sns_rf.py
+    OFF  # no plot script yet
+)
+
+# SNS Accumulator Ring: Instability From the Extraction Kickers ###########
+file(COPY ${ImpactX_SOURCE_DIR}/examples/sns_ring/sns_ring.madx
+     DESTINATION ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/sns-ring-instability.py)
+add_impactx_test(sns-ring-instability.py
+    examples/sns_ring/run_sns_instability.py
+    OFF  # ImpactX MPI-parallel
+    examples/sns_ring/analysis_sns_instability.py
+    OFF  # no plot script yet
+)
+
+# ESSnuSB Accumulator Ring: Barrier RF ###########
+add_impactx_test(essnusb-barrier-rf.py
+    examples/essnusb_ring/run_essnusb_barrier_rf.py
+    OFF  # ImpactX MPI-parallel
+    examples/essnusb_ring/analysis_essnusb_barrier_rf.py
+    OFF  # no plot script yet
+)
+
 # ESS Linac: MEBT and DTL with 3D Space Charge ###########
 if(ImpactX_FFT)
     file(COPY ${ImpactX_SOURCE_DIR}/examples/ess_linac/ess_mebt_dtl.xml

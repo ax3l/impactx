@@ -107,3 +107,85 @@ We run the following script to analyze correctness:
    .. literalinclude:: analysis_sns_collimation.py
       :language: python3
       :caption: You can copy this file from ``examples/sns_ring/analysis_sns_collimation.py``.
+
+
+.. _examples-sns-ring-rf:
+
+SNS Accumulator Ring: Dual-Harmonic RF and Longitudinal Impedance
+=================================================================
+
+The accumulator ring is filled over 1000 turns with :math:`1.4 \times 10^{14}` protons at a kinetic energy of 1 GeV.
+RF cavities at the first and second harmonic of the revolution frequency keep the gap in the beam free of particles for the rise time of the extraction kickers of 250 ns.
+The voltage of both harmonics is ramped to its nominal value of 40 kV and 20 kV in the first half of the injection.
+See :py:class:`impactx.programs.RFProgram` for the RF program.
+
+The beam changes its energy in the longitudinal space charge and in a broadband resonator, which is similar to the impedance of the extraction kickers, see :py:class:`impactx.elements.LongitudinalImpedance`.
+The ring between the cavities is replaced by its linear map.
+
+In this test, the gap must be free of particles at the end of the injection.
+The rms length, the energy spread and the peak current must agree with an independent tracking code in the analysis script, which calculates the wakefields of the resonator in the time domain.
+
+Run
+---
+
+This example can be run as a **Python** script: ``python3 run_sns_rf.py``.
+
+.. literalinclude:: run_sns_rf.py
+   :language: python3
+   :caption: You can copy this file from ``examples/sns_ring/run_sns_rf.py``.
+
+
+Analyze
+-------
+
+We run the following script to analyze correctness:
+
+.. dropdown:: Script ``analysis_sns_rf.py``
+
+   .. literalinclude:: analysis_sns_rf.py
+      :language: python3
+      :caption: You can copy this file from ``examples/sns_ring/analysis_sns_rf.py``.
+
+
+.. _examples-sns-ring-instability:
+
+SNS Accumulator Ring: Instability From the Extraction Kickers
+=============================================================
+
+The transverse impedance of the extraction kickers can drive a vertical instability of a coasting beam.
+This example has the parameters of an experiment with :math:`7.7 \times 10^{13}` protons at 860 MeV, with a chromaticity of zero and without RF, in which the harmonic :math:`n = 12` with a frequency of 6 MHz was unstable:
+
+* J. A. Holmes, S. Cousineau, V. Danilov, and Z. Liu, *ORBIT Benchmark of Extraction Kicker Instability Observed in SNS*, PAC09, `FR5PFP041 <https://accelconf.web.cern.ch/pac2009/papers/fr5pfp041.pdf>`__ (2009)
+
+The real part of the impedance is the one that was derived from this experiment, 25 kΩ/m.
+The imaginary part is an assumption of this example.
+See :py:class:`impactx.elements.TransverseImpedance` and the :ref:`theory of ring impedances <theory-ring-impedances>`.
+
+A beam without energy spread is unstable.
+A beam with an energy spread of 0.5 MeV (rms) is stable, because particles with a different revolution period lose their common phase (Landau damping).
+The beam in the experiment was unstable with this energy spread.
+This example does not include space charge, which changes the tunes of the particles and can reduce the Landau damping.
+
+In this test, the growth time of the beam without energy spread must agree with the published value of 640 turns for a beta function of 12.9 m.
+For both beams, the amplitude in every turn must agree with the solution of the linearized Vlasov equation.
+
+Run
+---
+
+This example can be run as a **Python** script: ``python3 run_sns_instability.py``.
+
+.. literalinclude:: run_sns_instability.py
+   :language: python3
+   :caption: You can copy this file from ``examples/sns_ring/run_sns_instability.py``.
+
+
+Analyze
+-------
+
+We run the following script to analyze correctness:
+
+.. dropdown:: Script ``analysis_sns_instability.py``
+
+   .. literalinclude:: analysis_sns_instability.py
+      :language: python3
+      :caption: You can copy this file from ``examples/sns_ring/analysis_sns_instability.py``.
