@@ -66,12 +66,21 @@ We found these by reading the source. They are **not** demonstrated to be wrong 
 | `py/orbit/parsers/madx_parser.py:772` | `readMADX` replaces RF cavities by drifts on purpose, but without a message | a warning, or a note in the documentation |
 | `py/orbit/time_dep/time_dep.py:116` | one turn less than set with `setTurns`; the test of the repository expects it | documentation |
 
+## Checked without a finding
+
+- `SpaceChargeCalcSliceBySlice2D`, on a single process: for a round beam with a center, radius and line density
+  that vary along the beam, the kicks agree with the analytical potential of a long beam and with the
+  `Sliced2D` model of ImpactX within 2%. With `Boundary2D`, this needs a fine mesh: in a pipe with 5 times
+  the radius of the beam, the transverse kicks are 12% too small with 64 x 64 cells, 3% with 128 x 128, and below 1% with
+  256 x 256.
+
 ## Still to check
 
 We did not examine these parts, or only used them without a detailed comparison:
 
-- space charge solvers other than the longitudinal one (2.5D, slice by slice, 3D, ellipsoids, envelope),
+- space charge solvers other than the longitudinal and the slice-by-slice ones (2.5D, 3D, ellipsoids, envelope),
   including MPI
+- `Boundary2D`, except for its effect on the slice-by-slice solver for a beam near the axis of a round pipe
 - error nodes (`py/orbit/errors`, `py/orbit/py_linac/errors`), except for reading some of them
 - matrix lattices and the Twiss analysis with coupling or acceleration
 - laser stripping, field sources and trackers for general 3D fields
