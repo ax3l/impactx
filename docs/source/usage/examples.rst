@@ -151,6 +151,9 @@ Virtual Test Stands
    examples/apochromatic/README.rst
    examples/fodo_tune/README.rst
    examples/linac_segment/README.rst
+   examples/sns_linac/README.rst
+   examples/sns_ring/README.rst
+   examples/ess_linac/README.rst
    examples/htu_beamline/README.rst
 
 

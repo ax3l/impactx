@@ -1,0 +1,346 @@
+<?xml version="1.0" ?>
+<!--
+Medium energy beam transport (MEBT) and first drift tube linac tank (DTL1) of SNS
+
+Source: https://github.com/PyORBIT-Collaboration/PyORBIT3, commit 61031b9a,
+examples/SNS_Linac/sns_linac_xml/sns_linac.xml
+Reduced to the sequences and attributes that are used here.
+
+MIT License
+
+Copyright (c) 2016 PyOrbit Collaboration
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+<sns>
+ <MEBT bpmFrequency="805000000" length="3.633" name="MEBT">
+  <Cavities>
+   <Cavity ampl="1" frequency="402500000" name="MEBT1" pos="0.528"/>
+   <Cavity ampl="1" frequency="402500000" name="MEBT2" pos="1.288"/>
+   <Cavity ampl="1" frequency="402500000" name="MEBT3" pos="2.248"/>
+   <Cavity ampl="1" frequency="402500000" name="MEBT4" pos="3.158"/>
+  </Cavities>
+  <accElement name="MEBT_START" type="MARKER" pos="0" length="0"><parameters/></accElement>
+  <accElement name="MEBT_START" type="MARKER" pos="0" length="0"><parameters/></accElement>
+  <accElement name="MEBT_START" type="MARKER" pos="0" length="0"><parameters/></accElement>
+  <accElement name="MEBT_START" type="MARKER" pos="0" length="0"><parameters/></accElement>
+  <accElement name="MEBT_Mag:QH01" type="QUAD" pos="0.128" length="0.061"><parameters aperture="0.032" aprt_type="1" field="-34.636"/></accElement>
+  <accElement name="MEBT_Mag:DCH01" type="DCH" pos="0.128" length="0"><parameters B="0" effLength="0.061"/></accElement>
+  <accElement name="MEBT_Mag:DCV01" type="DCV" pos="0.128" length="0"><parameters B="0" effLength="0.061"/></accElement>
+  <accElement name="MEBT_Diag:BPM01" type="MARKER" pos="0.128" length="0"><parameters/></accElement>
+  <accElement name="MEBT_Diag:WS01" type="MARKER" pos="0.201" length="0"><parameters/></accElement>
+  <accElement name="MEBT_Mag:QV02" type="QUAD" pos="0.273" length="0.061"><parameters aperture="0.032" aprt_type="1" field="37.85"/></accElement>
+  <accElement name="MEBT_Mag:QH03" type="QUAD" pos="0.418" length="0.061"><parameters aperture="0.032" aprt_type="1" field="-28.3266"/></accElement>
+  <accElement name="MEBT_RF:Bnch01:Rg01" type="RFGAP" pos="0.528" length="0"><parameters E0L="0.000169424" E0TL="7.5e-05" aperture="0.03" aprt_type="1" cavity="MEBT1" mode="0" phase="90"/>
+   <TTFs beta_max="0.07973269963" beta_min="0.06515331803"><polyT order="4" pcoefs="1.01612778 0.000479710288 -0.000104039969 6.30940875e-07 -1.18628457e-09"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="MEBT_Mag:QV04" type="QUAD" pos="0.638" length="0.061"><parameters aperture="0.032" aprt_type="1" field="17.69"/></accElement>
+  <accElement name="MEBT_Mag:DCH04" type="DCH" pos="0.638" length="0"><parameters B="0" effLength="0.061"/></accElement>
+  <accElement name="MEBT_Mag:DCV04" type="DCV" pos="0.638" length="0"><parameters B="0" effLength="0.061"/></accElement>
+  <accElement name="MEBT_Diag:BPM04" type="MARKER" pos="0.638" length="0"><parameters/></accElement>
+  <accElement name="MEBT_Diag:WS04a" type="MARKER" pos="0.723" length="0"><parameters/></accElement>
+  <accElement name="MEBT:ChpPlt:Entr" type="MARKER" pos="0.779" length="0"><parameters/></accElement>
+  <accElement name="MEBT:ChpPlt:Exit" type="MARKER" pos="1.137" length="0"><parameters/></accElement>
+  <accElement name="MEBT_Diag:WS04b" type="MARKER" pos="1.193" length="0"><parameters/></accElement>
+  <accElement name="MEBT_Diag:WS04b" type="MARKER" pos="1.193" length="0"><parameters/></accElement>
+  <accElement name="MEBT_RF:Bnch02:Rg01" type="RFGAP" pos="1.288" length="0"><parameters E0L="0.000132964" E0TL="4.5e-05" aperture="0.036" aprt_type="1" cavity="MEBT2" mode="0" phase="90"/>
+   <TTFs beta_max="0.07973269963" beta_min="0.06515331803"><polyT order="4" pcoefs="1.15958109 -0.00424694247 -8.43820853e-05 6.97672569e-07 -1.56212479e-09"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="MEBT_Mag:QH05" type="QUAD" pos="1.398" length="0.066"><parameters aperture="0.042" aprt_type="1" field="-17"/></accElement>
+  <accElement name="MEBT_Mag:DCH05" type="DCH" pos="1.398" length="0"><parameters B="0" effLength="0.066"/></accElement>
+  <accElement name="MEBT_Mag:DCV05" type="DCV" pos="1.398" length="0"><parameters B="0" effLength="0.066"/></accElement>
+  <accElement name="MEBT_Diag:BPM05" type="MARKER" pos="1.398" length="0"><parameters/></accElement>
+  <accElement name="MEBT_Mag:QV06" type="QUAD" pos="1.498" length="0.066"><parameters aperture="0.042" aprt_type="1" field="26.2"/></accElement>
+  <accElement name="MEBT_Mag:QH07" type="QUAD" pos="1.598" length="0.066"><parameters aperture="0.042" aprt_type="1" field="-11.7"/></accElement>
+  <accElement name="MEBT_Diag:WS07" type="MARKER" pos="1.673" length="0"><parameters/></accElement>
+  <accElement name="MEBT_Diag:H_SCRP" type="MARKER" pos="1.743" length="0"><parameters/></accElement>
+  <accElement name="MEBT_Mag:QH08" type="QUAD" pos="1.938" length="0.066"><parameters aperture="0.042" aprt_type="1" field="-11.7"/></accElement>
+  <accElement name="MEBT_Mag:QV09" type="QUAD" pos="2.038" length="0.066"><parameters aperture="0.042" aprt_type="1" field="26.2"/></accElement>
+  <accElement name="MEBT_Mag:QH10" type="QUAD" pos="2.138" length="0.066"><parameters aperture="0.042" aprt_type="1" field="-17"/></accElement>
+  <accElement name="MEBT_Mag:DCH10" type="DCH" pos="2.138" length="0"><parameters B="0" effLength="0.066"/></accElement>
+  <accElement name="MEBT_Mag:DCV10" type="DCV" pos="2.138" length="0"><parameters B="0" effLength="0.066"/></accElement>
+  <accElement name="MEBT_Diag:BPM10" type="MARKER" pos="2.138" length="0"><parameters/></accElement>
+  <accElement name="MEBT_RF:Bnch03:Rg01" type="RFGAP" pos="2.248" length="0"><parameters E0L="0.000135919" E0TL="4.6e-05" aperture="0.036" aprt_type="1" cavity="MEBT3" mode="0" phase="90"/>
+   <TTFs beta_max="0.07973269963" beta_min="0.06515331803"><polyT order="4" pcoefs="1.15958109 -0.00424694247 -8.43820853e-05 6.97672569e-07 -1.56212479e-09"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="MEBT_Diag:EMT" type="MARKER" pos="2.442" length="0"><parameters/></accElement>
+  <accElement name="MEBT_Diag:V_SCRP" type="MARKER" pos="2.499" length="0"><parameters/></accElement>
+  <accElement name="MEBT_Diag:LBSM" type="MARKER" pos="2.578" length="0"><parameters/></accElement>
+  <accElement name="MEBT_Diag:Harp" type="MARKER" pos="2.795" length="0"><parameters/></accElement>
+  <accElement name="MEBT_Diag:Slit2:Y" type="MARKER" pos="2.814" length="0"><parameters/></accElement>
+  <accElement name="MEBT_Diag:Slit2:X" type="MARKER" pos="2.821" length="0"><parameters/></accElement>
+  <accElement name="MEBT_Mag:QV11" type="QUAD" pos="2.903" length="0.061"><parameters aperture="0.032" aprt_type="1" field="16.63"/></accElement>
+  <accElement name="MEBT_Mag:DCH11" type="DCH" pos="2.903" length="0"><parameters B="0" effLength="0.061"/></accElement>
+  <accElement name="MEBT_Mag:DCV11" type="DCV" pos="2.903" length="0"><parameters B="0" effLength="0.061"/></accElement>
+  <accElement name="MEBT_Diag:BPM11" type="MARKER" pos="2.903" length="0"><parameters/></accElement>
+  <accElement name="MEBT_Mag:QH12" type="QUAD" pos="3.053" length="0.061"><parameters aperture="0.032" aprt_type="1" field="-29.02"/></accElement>
+  <accElement name="MEBT_RF:Bnch04:Rg01" type="RFGAP" pos="3.158" length="0"><parameters E0L="0.000212345" E0TL="9.4e-05" aperture="0.03" aprt_type="1" cavity="MEBT4" mode="0" phase="90"/>
+   <TTFs beta_max="0.07973269963" beta_min="0.06515331803"><polyT order="4" pcoefs="1.01612778 0.000479710288 -0.000104039969 6.30940875e-07 -1.18628457e-09"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="MEBT_Mag:QV13" type="QUAD" pos="3.263" length="0.061"><parameters aperture="0.032" aprt_type="1" field="26.1"/></accElement>
+  <accElement name="MEBT_Mag:QH14" type="QUAD" pos="3.408" length="0.061"><parameters aperture="0.032" aprt_type="1" field="-10.44"/></accElement>
+  <accElement name="MEBT_Mag:DCH14" type="DCH" pos="3.408" length="0"><parameters B="0" effLength="0.061"/></accElement>
+  <accElement name="MEBT_Mag:DCV14" type="DCV" pos="3.408" length="0"><parameters B="0" effLength="0.061"/></accElement>
+  <accElement name="MEBT_Diag:BPM14" type="MARKER" pos="3.408" length="0"><parameters/></accElement>
+  <accElement name="MEBT_Diag:WS14" type="MARKER" pos="3.498" length="0"><parameters/></accElement>
+  <accElement name="MEBT_END" type="MARKER" pos="3.633" length="0"><parameters/></accElement>
+  <accElement name="MEBT_END" type="MARKER" pos="3.633" length="0"><parameters/></accElement>
+  <accElement name="MEBT_END" type="MARKER" pos="3.633" length="0"><parameters/></accElement>
+  <accElement name="MEBT_END" type="MARKER" pos="3.633" length="0"><parameters/></accElement>
+ </MEBT>
+ <DTL1 bpmFrequency="805000000" length="4.272517" name="DTL1">
+  <Cavities>
+   <Cavity ampl="1" frequency="402500000" name="DTL1" pos="2.136258"/>
+  </Cavities>
+  <accElement name="DTL1_START" type="MARKER" pos="0" length="0"><parameters/></accElement>
+  <accElement name="DTL1_START" type="MARKER" pos="0" length="0"><parameters/></accElement>
+  <accElement name="DTL1_START" type="MARKER" pos="0" length="0"><parameters/></accElement>
+  <accElement name="DTL1_START" type="MARKER" pos="0" length="0"><parameters/></accElement>
+  <accElement name="DTL_Mag:PMQH100" type="QUAD" pos="0.017500001" length="0.035"><parameters aperture="0.025" aprt_type="1" field="-37.182188"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg01" type="RFGAP" pos="0.044601" length="0"><parameters E0L="6.13541e-05" E0TL="3.58179e-05" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="135"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.993723921 0.000371494031 -4.94888255e-05 7.82916333e-08 7.32206464e-10 -2.0308529e-12"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_RF:Cav01:Rg02" type="RFGAP" pos="0.099063" length="0"><parameters E0L="6.30398e-05" E0TL="3.69425e-05" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="134.7"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.99356025 0.000381673889 -4.98273732e-05 8.10773598e-08 7.25091565e-10 -2.02853751e-12"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:PMQV102" type="QUAD" pos="0.126427" length="0.035"><parameters aperture="0.025" aprt_type="1" field="37.178036"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg03" type="RFGAP" pos="0.153809" length="0"><parameters E0L="6.47716e-05" E0TL="3.81038e-05" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="134.44"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.993384681 0.000392602151 -5.01893188e-05 8.40768196e-08 7.17252009e-10 -2.02549142e-12"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:PMQV103" type="QUAD" pos="0.181321" length="0.035"><parameters aperture="0.025" aprt_type="1" field="37.16915"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg04" type="RFGAP" pos="0.208859" length="0"><parameters E0L="6.65532e-05" E0TL="3.93038e-05" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="134.3"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.993188435 0.000404829424 -5.05892921e-05 8.74461353e-08 7.08099794e-10 -2.02111392e-12"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_RF:Cav01:Rg05" type="RFGAP" pos="0.264218" length="0"><parameters E0L="6.83362e-05" E0TL="4.05168e-05" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="134.28"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.993005151 0.000416257174 -5.09637197e-05 9.06030938e-08 6.99436646e-10 -2.01665454e-12"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:PMQH105" type="QUAD" pos="0.292042" length="0.035"><parameters aperture="0.025" aprt_type="1" field="-37.16788"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg06" type="RFGAP" pos="0.319881" length="0"><parameters E0L="7.01573e-05" E0TL="4.17638e-05" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="134.29"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.99281537 0.000428100016 -5.13502034e-05 9.3885116e-08 6.90233706e-10 -2.01140588e-12"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:PMQH106" type="QUAD" pos="0.347863" length="0.035"><parameters aperture="0.025" aprt_type="1" field="-37.166054"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg07" type="RFGAP" pos="0.37586" length="0"><parameters E0L="7.20175e-05" E0TL="4.30461e-05" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="134.36"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.992618525 0.000440392917 -5.1751333e-05 9.7301294e-08 6.80506117e-10 -2.0054382e-12"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_RF:Cav01:Rg08" type="RFGAP" pos="0.432161" length="0"><parameters E0L="7.39053e-05" E0TL="4.43581e-05" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="134.47"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.992414407 0.000453149874 -5.21669053e-05 1.00856528e-07 6.702177e-10 -1.99868825e-12"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:PMQV108" type="QUAD" pos="0.460471" length="0.035"><parameters aperture="0.025" aprt_type="1" field="37.163963"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg09" type="RFGAP" pos="0.488796" length="0"><parameters E0L="7.58406e-05" E0TL="4.57121e-05" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="134.64"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.992202929 0.000466378477 -5.2596146e-05 1.04555147e-07 6.593048e-10 -1.99100794e-12"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:PMQV109" type="QUAD" pos="0.517277" length="0.035"><parameters aperture="0.025" aprt_type="1" field="37.159041"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg10" type="RFGAP" pos="0.545774" length="0"><parameters E0L="7.78131e-05" E0TL="4.71028e-05" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="134.88"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.991984158 0.00048007608 -5.30387414e-05 1.08398077e-07 6.47733779e-10 -1.98230218e-12"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_RF:Cav01:Rg11" type="RFGAP" pos="0.603104" length="0"><parameters E0L="7.98237e-05" E0TL="4.85316e-05" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="135.18"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.991758263 0.000494233147 -5.34945904e-05 1.1238351e-07 6.35508e-10 -1.97255576e-12"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:PMQH111" type="QUAD" pos="0.631942" length="0.035"><parameters aperture="0.025" aprt_type="1" field="-37.1551"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg12" type="RFGAP" pos="0.660798" length="0"><parameters E0L="8.18844e-05" E0TL="5.00071e-05" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="135.55"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.99152446 0.000508898954 -5.39658837e-05 1.16525388e-07 6.22600996e-10 -1.96176863e-12"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:PMQH112" type="QUAD" pos="0.689822" length="0.035"><parameters aperture="0.025" aprt_type="1" field="-37.152437"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg13" type="RFGAP" pos="0.718865" length="0"><parameters E0L="8.39868e-05" E0TL="5.15249e-05" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="135.97"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.991282006 0.000524120609 -5.44556517e-05 1.20837108e-07 6.09005008e-10 -1.94996482e-12"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_RF:Cav01:Rg14" type="RFGAP" pos="0.777316" length="0"><parameters E0L="8.6136e-05" E0TL="5.30893e-05" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="136.45"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.991032317 0.000539812352 -5.49590894e-05 1.25297893e-07 5.94698947e-10 -1.93697753e-12"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:PMQV114" type="QUAD" pos="0.806729" length="0.035"><parameters aperture="0.025" aprt_type="1" field="37.149749"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg15" type="RFGAP" pos="0.836162" length="0"><parameters E0L="8.83307e-05" E0TL="5.47004e-05" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="136.97"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.990768088 0.000556439375 -5.54837853e-05 1.30047264e-07 5.78967115e-10 -1.92176705e-12"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:PMQV115" type="QUAD" pos="0.865777" length="0.035"><parameters aperture="0.025" aprt_type="1" field="37.149058"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg16" type="RFGAP" pos="0.895414" length="0"><parameters E0L="9.05801e-05" E0TL="5.63654e-05" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="137.53"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.99050256 0.00057316271 -5.60171957e-05 1.34837193e-07 5.63080361e-10 -1.90612323e-12"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_RF:Cav01:Rg17" type="RFGAP" pos="0.955083" length="0"><parameters E0L="9.28784e-05" E0TL="5.80815e-05" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="138.11"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.990227312 0.000590515557 -5.65714616e-05 1.39824035e-07 5.46358025e-10 -1.88917321e-12"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:PMQH117" type="QUAD" pos="0.985121" length="0.035"><parameters aperture="0.025" aprt_type="1" field="-37.145492"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg18" type="RFGAP" pos="1.015182" length="0"><parameters E0L="9.52348e-05" E0TL="5.98563e-05" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="138.7"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.989944749 0.00060835099 -5.71386857e-05 1.44970559e-07 5.28798188e-10 -1.87072738e-12"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:PMQH118" type="QUAD" pos="1.04544" length="0.035"><parameters aperture="0.025" aprt_type="1" field="-37.145352"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg19" type="RFGAP" pos="1.075722" length="0"><parameters E0L="9.76408e-05" E0TL="6.16849e-05" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="139.3"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.989653463 0.000626756923 -5.7724458e-05 1.50300844e-07 5.10405232e-10 -1.85088933e-12"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_RF:Cav01:Rg20" type="RFGAP" pos="1.136714" length="0"><parameters E0L="0.00010011" E0TL="6.3577e-05" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="139.88"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.989354696 0.000645659304 -5.83248913e-05 1.55797683e-07 4.91157775e-10 -1.8295026e-12"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:PMQV120" type="QUAD" pos="1.167431" length="0.035"><parameters aperture="0.025" aprt_type="1" field="37.144579"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg21" type="RFGAP" pos="1.198173" length="0"><parameters E0L="0.000102632" E0TL="6.55274e-05" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="140.44"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.989047326 0.000665129564 -5.89433953e-05 1.6148194e-07 4.71020212e-10 -1.8065694e-12"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:PMQV121" type="QUAD" pos="1.229128" length="0.035"><parameters aperture="0.025" aprt_type="1" field="37.142519"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg22" type="RFGAP" pos="1.260109" length="0"><parameters E0L="0.000105223" E0TL="6.7546e-05" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="140.96"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.988730981 0.000685191704 -5.95829017e-05 1.67360628e-07 4.50024831e-10 -1.78217674e-12"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_RF:Cav01:Rg23" type="RFGAP" pos="1.322537" length="0"><parameters E0L="0.000107885" E0TL="6.96345e-05" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="141.44"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.988398158 0.000706326919 -6.02529272e-05 1.73581252e-07 4.27414226e-10 -1.75516801e-12"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:PMQH123" type="QUAD" pos="1.353989" length="0.035"><parameters aperture="0.025" aprt_type="1" field="-37.141221"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg24" type="RFGAP" pos="1.38547" length="0"><parameters E0L="0.000110602" E0TL="7.17867e-05" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="141.87"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.98806635 0.000727429242 -6.09238662e-05 1.79821069e-07 4.04527031e-10 -1.72725195e-12"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:PMQH124" type="QUAD" pos="1.417181" length="0.035"><parameters aperture="0.025" aprt_type="1" field="-37.140049"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg25" type="RFGAP" pos="1.44892" length="0"><parameters E0L="0.000113417" E0TL="7.40135e-05" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="142.24"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.987718484 0.000749562746 -6.16523739e-05 1.86370802e-07 3.80963461e-10 -1.69875116e-12"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_RF:Cav01:Rg26" type="RFGAP" pos="1.512903" length="0"><parameters E0L="0.000116285" E0TL="7.63167e-05" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="142.56"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.987370134 0.000771779215 -6.23628284e-05 1.92996924e-07 3.56236617e-10 -1.66748557e-12"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:PMQV126" type="QUAD" pos="1.545152" length="0.035"><parameters aperture="0.025" aprt_type="1" field="37.138169"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg27" type="RFGAP" pos="1.577432" length="0"><parameters E0L="0.000119223" E0TL="7.86941e-05" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="142.82"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.987014794 0.000794477132 -6.3088959e-05 1.99799381e-07 3.30577854e-10 -1.63442552e-12"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:PMQV127" type="QUAD" pos="1.60996" length="0.035"><parameters aperture="0.025" aprt_type="1" field="37.135965"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg28" type="RFGAP" pos="1.642521" length="0"><parameters E0L="0.000122235" E0TL="8.11484e-05" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="143.02"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.986651846 0.000817697332 -6.38340127e-05 2.06791102e-07 3.03992002e-10 -1.59962216e-12"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_RF:Cav01:Rg29" type="RFGAP" pos="1.708185" length="0"><parameters E0L="0.000125332" E0TL="8.36858e-05" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="143.17"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.986281623 0.000841420753 -6.45984193e-05 2.13968204e-07 2.76518805e-10 -1.5631401e-12"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:PMQH129" type="QUAD" pos="1.741295" length="0.035"><parameters aperture="0.025" aprt_type="1" field="-37.131231"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg30" type="RFGAP" pos="1.774439" length="0"><parameters E0L="0.00012851" E0TL="8.6307e-05" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="143.27"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.985906991 0.000865471712 -6.53742063e-05 2.21285185e-07 2.48207386e-10 -1.52487549e-12"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:PMQH130" type="QUAD" pos="1.807852" length="0.035"><parameters aperture="0.025" aprt_type="1" field="-37.130444"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg31" type="RFGAP" pos="1.841299" length="0"><parameters E0L="0.000131781" E0TL="8.90177e-05" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="143.34"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.985513501 0.000890774085 -6.61906478e-05 2.2901998e-07 2.17987409e-10 -1.48343675e-12"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_RF:Cav01:Rg32" type="RFGAP" pos="1.90878" length="0"><parameters E0L="0.000135139" E0TL="9.18176e-05" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="143.39"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.985125611 0.000915767685 -6.70044423e-05 2.36704746e-07 1.87868353e-10 -1.44164607e-12"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:PMQV132" type="QUAD" pos="1.94282" length="0.035"><parameters aperture="0.025" aprt_type="1" field="37.129957"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg33" type="RFGAP" pos="1.976898" length="0"><parameters E0L="0.000138581" E0TL="9.47056e-05" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="143.43"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.984732609 0.000941141038 -6.78339359e-05 2.44550653e-07 1.56908798e-10 -1.39814672e-12"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:PMQV133" type="QUAD" pos="2.011265" length="0.035"><parameters aperture="0.025" aprt_type="1" field="37.129753"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg34" type="RFGAP" pos="2.04567" length="0"><parameters E0L="0.000142127" E0TL="9.76945e-05" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="143.47"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.984335148 0.000966856502 -6.86792488e-05 2.5254973e-07 1.25159056e-10 -1.35300132e-12"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_RF:Cav01:Rg35" type="RFGAP" pos="2.115112" length="0"><parameters E0L="0.000145772" E0TL="0.000100782" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="143.53"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.983932609 0.000992954033 -6.95440716e-05 2.60713607e-07 9.26674151e-11 -1.30638496e-12"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:PMQH135" type="QUAD" pos="2.150156" length="0.035"><parameters aperture="0.025" aprt_type="1" field="-37.127321"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg36" type="RFGAP" pos="2.18524" length="0"><parameters E0L="0.000149518" E0TL="0.000103971" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="143.62"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.983528848 0.00101919454 -7.04179325e-05 2.68977803e-07 5.95600562e-11 -1.25831806e-12"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:PMQH136" type="QUAD" pos="2.220636" length="0.035"><parameters aperture="0.025" aprt_type="1" field="-37.126323"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg37" type="RFGAP" pos="2.256074" length="0"><parameters E0L="0.000153372" E0TL="0.000107266" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="143.75"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.983107478 0.00104663448 -7.13354982e-05 2.77667635e-07 2.45594506e-11 -1.20704757e-12"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_RF:Cav01:Rg38" type="RFGAP" pos="2.327629" length="0"><parameters E0L="0.000157305" E0TL="0.000110669" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="143.92"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.982713264 0.00107243335 -7.21740516e-05 2.85953372e-07 -9.92851116e-12 -1.1550008e-12"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:PMQV138" type="QUAD" pos="2.363755" length="0.035"><parameters aperture="0.025" aprt_type="1" field="37.125312"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg39" type="RFGAP" pos="2.399925" length="0"><parameters E0L="0.000161381" E0TL="0.00011419" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="144.16"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.982302643 0.00109932539 -7.30906961e-05 2.94598913e-07 -4.4918389e-11 -1.10284235e-12"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:PMQV139" type="QUAD" pos="2.436429" length="0.035"><parameters aperture="0.025" aprt_type="1" field="37.124167"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg40" type="RFGAP" pos="2.472979" length="0"><parameters E0L="0.000165578" E0TL="0.000117833" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="144.45"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.981891283 0.00112633853 -7.40222537e-05 3.03344164e-07 -8.0291393e-11 -1.04981777e-12"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_RF:Cav01:Rg41" type="RFGAP" pos="2.546811" length="0"><parameters E0L="0.000169886" E0TL="0.000121594" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="144.81"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.981483421 0.00115321121 -7.4955972e-05 3.12120094e-07 -1.15974157e-10 -9.95804324e-13"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:PMQH141" type="QUAD" pos="2.584101" length="0.035"><parameters aperture="0.025" aprt_type="1" field="-37.123408"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg42" type="RFGAP" pos="2.621439" length="0"><parameters E0L="0.000174324" E0TL="0.00012548" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="145.23"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.981097711 0.00117882062 -7.58176549e-05 3.20663064e-07 -1.52684864e-10 -9.376817e-13"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:PMQH142" type="QUAD" pos="2.659136" length="0.035"><parameters aperture="0.025" aprt_type="1" field="-37.123036"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg43" type="RFGAP" pos="2.696883" length="0"><parameters E0L="0.000178898" E0TL="0.000129507" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="145.72"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.980753352 0.00120188678 -7.65865322e-05 3.28535194e-07 -1.87711507e-10 -8.80443529e-13"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_RF:Cav01:Rg44" type="RFGAP" pos="2.773164" length="0"><parameters E0L="0.000183605" E0TL="0.000133668" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="146.25"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.980419101 0.00122439416 -7.73452919e-05 3.36315644e-07 -2.2250866e-10 -8.23075815e-13"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:PMQV144" type="QUAD" pos="2.811706" length="0.035"><parameters aperture="0.025" aprt_type="1" field="37.121122"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg45" type="RFGAP" pos="2.8503" length="0"><parameters E0L="0.000188459" E0TL="0.000137977" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="146.82"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.980096503 0.00124624244 -7.8092304e-05 3.43972883e-07 -2.56891944e-10 -7.65913878e-13"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:PMQV145" type="QUAD" pos="2.889281" length="0.035"><parameters aperture="0.025" aprt_type="1" field="37.116327"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg46" type="RFGAP" pos="2.928315" length="0"><parameters E0L="0.00019345" E0TL="0.000142427" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="147.43"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.979780752 0.00126773365 -7.8842322e-05 3.51591294e-07 -2.9093979e-10 -7.09193824e-13"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_RF:Cav01:Rg47" type="RFGAP" pos="3.007229" length="0"><parameters E0L="0.0001986" E0TL="0.000147036" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="148.06"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.979461322 0.0012895302 -7.96288115e-05 3.59357103e-07 -3.24857565e-10 -6.53271602e-13"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:PMQH147" type="QUAD" pos="3.047117" length="0.035"><parameters aperture="0.025" aprt_type="1" field="-37.111381"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg48" type="RFGAP" pos="3.087063" length="0"><parameters E0L="0.000203901" E0TL="0.0001518" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="148.7"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.979162096 0.00131013299 -8.03950935e-05 3.66848415e-07 -3.57556289e-10 -5.98764365e-13"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:PMQH148" type="QUAD" pos="3.127422" length="0.035"><parameters aperture="0.025" aprt_type="1" field="-37.108946"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg49" type="RFGAP" pos="3.167839" length="0"><parameters E0L="0.000209363" E0TL="0.00015672" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="149.32"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.978867646 0.00133050364 -8.1159623e-05 3.74333599e-07 -3.90162614e-10 -5.44558054e-13"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:DCH149" type="DCH" pos="3.20868" length="0"><parameters B="0" effLength="0.0365"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg50" type="RFGAP" pos="3.249581" length="0"><parameters E0L="0.000215001" E0TL="0.000161812" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="149.93"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.978570526 0.00135116621 -8.19505403e-05 3.82012198e-07 -4.23427331e-10 -4.89255801e-13"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:PMQV150" type="QUAD" pos="3.290915" length="0.035"><parameters aperture="0.025" aprt_type="1" field="37.107512"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg51" type="RFGAP" pos="3.33231" length="0"><parameters E0L="0.000220796" E0TL="0.000167064" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="150.52"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.978283562 0.0013712107 -8.27538796e-05 3.89524598e-07 -4.54849469e-10 -4.37918058e-13"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:PMQV151" type="QUAD" pos="3.374148" length="0.035"><parameters aperture="0.025" aprt_type="1" field="37.105765"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg52" type="RFGAP" pos="3.416049" length="0"><parameters E0L="0.000226779" E0TL="0.000172491" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="151.06"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.978011342 0.00139039225 -8.3543884e-05 3.96846584e-07 -4.85244675e-10 -3.88266601e-13"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:DCV152" type="DCV" pos="3.458403" length="0"><parameters B="0" effLength="0.0365"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg53" type="RFGAP" pos="3.500822" length="0"><parameters E0L="0.000232946" E0TL="0.000178094" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="151.56"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.97775015 0.00140894525 -8.43286677e-05 4.04046062e-07 -5.14827681e-10 -3.40121941e-13"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:PMQH153" type="QUAD" pos="3.543704" length="0.035"><parameters aperture="0.025" aprt_type="1" field="-37.105182"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg54" type="RFGAP" pos="3.586651" length="0"><parameters E0L="0.000239298" E0TL="0.000183868" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="152.01"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.977492132 0.0014273551 -8.51397316e-05 4.1124968e-07 -5.43399167e-10 -2.94565706e-13"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:PMQH154" type="QUAD" pos="3.630073" length="0.035"><parameters aperture="0.025" aprt_type="1" field="-37.103091"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg55" type="RFGAP" pos="3.673562" length="0"><parameters E0L="0.000245856" E0TL="0.000189828" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="152.41"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.977237915 0.00144558605 -8.59695457e-05 4.18452944e-07 -5.71181425e-10 -2.51075659e-13"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:DCH155" type="DCH" pos="3.717535" length="0"><parameters B="0" effLength="0.0365"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg56" type="RFGAP" pos="3.761577" length="0"><parameters E0L="0.000252563" E0TL="0.000195969" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="152.75"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.976986411 0.00146377405 -8.68064421e-05 4.2576149e-07 -5.99420702e-10 -2.0683238e-13"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:PMQV156" type="QUAD" pos="3.806114" length="0.035"><parameters aperture="0.025" aprt_type="1" field="37.101047"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg57" type="RFGAP" pos="3.850722" length="0"><parameters E0L="0.000259525" E0TL="0.000202292" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="153.04"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.976750783 0.00148093679 -8.76432393e-05 4.3274732e-07 -6.24988665e-10 -1.68203079e-13"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:PMQV157" type="QUAD" pos="3.895835" length="0.035"><parameters aperture="0.025" aprt_type="1" field="37.100278"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg58" type="RFGAP" pos="3.940679" length="0"><parameters E0L="0.000264626" E0TL="0.000207174" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="151.93"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.976653462 0.00148801971 -8.79952772e-05 4.35624866e-07 -6.35177495e-10 -1.53258606e-13"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:DCV158" type="DCV" pos="3.986025" length="0"><parameters B="0" effLength="0.0365"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg59" type="RFGAP" pos="4.031442" length="0"><parameters E0L="0.000271832" E0TL="0.00021368" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="149.4"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.97642404 0.00150478945 -8.88488677e-05 4.42493205e-07 -6.58915817e-10 -1.19149027e-13"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:PMQH159" type="QUAD" pos="4.077358" length="0.035"><parameters aperture="0.025" aprt_type="1" field="-37.100009"/></accElement>
+  <accElement name="DTL_RF:Cav01:Rg60" type="RFGAP" pos="4.123344" length="0"><parameters E0L="0.000279149" E0TL="0.000220258" aperture="0.025" aprt_type="1" cavity="DTL1" mode="0" phase="146.84"/>
+   <TTFs beta_max="0.1766062962" beta_min="0.0461070851"><polyT order="5" pcoefs="0.976206033 0.0015208136 -8.96851582e-05 4.49125742e-07 -6.8124355e-10 -8.79010562e-14"/><polyS order="0" pcoefs="0"/></TTFs>
+  </accElement>
+  <accElement name="DTL_Mag:PMQH160" type="QUAD" pos="4.169825" length="0.035"><parameters aperture="0.025" aprt_type="1" field="-37.099654"/></accElement>
+  <accElement name="DTL_Diag:WS160" type="MARKER" pos="4.2168" length="0"><parameters/></accElement>
+  <accElement name="DTL1_END" type="MARKER" pos="4.272517" length="0"><parameters/></accElement>
+  <accElement name="DTL1_END" type="MARKER" pos="4.272517" length="0"><parameters/></accElement>
+  <accElement name="DTL1_END" type="MARKER" pos="4.272517" length="0"><parameters/></accElement>
+  <accElement name="DTL1_END" type="MARKER" pos="4.272517" length="0"><parameters/></accElement>
+ </DTL1>
+</sns>

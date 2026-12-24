@@ -1,0 +1,73 @@
+.. _examples-sns-linac:
+
+SNS Linac: Medium Energy Beam Transport and Drift Tube Linac
+============================================================
+
+The front end of the linac of the Spallation Neutron Source (SNS) at Oak Ridge National Laboratory: the medium energy beam transport (MEBT) with four bunchers, and the first tank of the drift tube linac (DTL).
+A beam of H\ :sup:`-` ions with a current of 38 mA is accelerated from 2.5 MeV to 7.5 MeV.
+
+The lattice file ``sns_mebt_dtl1.xml`` is an excerpt of the one that is distributed with `PyORBIT3 <https://github.com/PyORBIT-Collaboration/PyORBIT3>`__, where the lattice of the entire linac is available.
+:py:class:`impactx.linac.LinacLattice` reads such files and times the RF cavities to the reference particle.
+The gaps of the cavities are :py:class:`impactx.elements.RFGap` elements with transit time factors, and space charge is modeled with a uniformly charged ellipsoid, ``Ellipsoid3D``.
+
+In this test, the energy and the rms sizes along the linac must agree with the results of PyORBIT3, no particles are lost, and the emittances grow only moderately.
+
+Run
+---
+
+This example can be run as a **Python** script: ``python3 run_sns_linac.py``.
+For `MPI-parallel <https://www.mpi-forum.org>`__ runs, prefix this line with ``mpiexec -n 4 ...`` or ``srun -n 4 ...``, depending on the system.
+
+.. literalinclude:: run_sns_linac.py
+   :language: python3
+   :caption: You can copy this file from ``examples/sns_linac/run_sns_linac.py``.
+
+
+Analyze
+-------
+
+We run the following script to analyze correctness:
+
+.. dropdown:: Script ``analysis_sns_linac.py``
+
+   .. literalinclude:: analysis_sns_linac.py
+      :language: python3
+      :caption: You can copy this file from ``examples/sns_linac/analysis_sns_linac.py``.
+
+
+.. _examples-sns-virtual-accelerator:
+
+Virtual Accelerator: Orbit Correction and Phase Scan in the SNS Linac
+=====================================================================
+
+This example operates the same part of the SNS linac like an accelerator, with settings and measurements only.
+:py:class:`impactx.linac.LinacModel` updates magnets and RF cavities, tracks the beam from the last checkpoint in front of the first change, and provides the measurements of beam position monitors, wire scanners and current monitors.
+
+* The orbit of a beam with an initial offset is corrected with the measured response to the corrector magnets.
+* The voltage of a buncher is found from a scan of its phase, with the time of flight to a beam position monitor.
+
+The class has the interface of the models of the virtual accelerator `virtaccl <https://github.com/PyORBIT-Collaboration/virtual-accelerator>`__, and can be used there to serve the simulated beam line with EPICS.
+
+In this test, the orbit is corrected to less than 50 micron, and the voltage of the buncher must agree with its value in the lattice file.
+
+Run
+---
+
+This example can be run as a **Python** script: ``python3 run_sns_virtual_accelerator.py``.
+For `MPI-parallel <https://www.mpi-forum.org>`__ runs, prefix this line with ``mpiexec -n 4 ...`` or ``srun -n 4 ...``, depending on the system.
+
+.. literalinclude:: run_sns_virtual_accelerator.py
+   :language: python3
+   :caption: You can copy this file from ``examples/sns_linac/run_sns_virtual_accelerator.py``.
+
+
+Analyze
+-------
+
+We run the following script to analyze correctness:
+
+.. dropdown:: Script ``analysis_sns_virtual_accelerator.py``
+
+   .. literalinclude:: analysis_sns_virtual_accelerator.py
+      :language: python3
+      :caption: You can copy this file from ``examples/sns_linac/analysis_sns_virtual_accelerator.py``.

@@ -1,0 +1,399 @@
+<?xml version="1.0" ?>
+<!--
+Medium energy beam transport (MEBT) and drift tube linac (DTL) of ESS
+
+Source: https://github.com/PyORBIT-Collaboration/PyORBIT3, commit 61031b9a,
+examples/ESS_Linac/ess_linac_xml/ess_wdtl_linac.xml
+Reduced to the sequences and attributes that are used here.
+
+MIT License
+
+Copyright (c) 2016 PyOrbit Collaboration
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+<ess>
+ <MEBT bpmFrequency="704420000" length="3.986" name="MEBT">
+  <Cavities>
+   <Cavity ampl="1" frequency="352210000" name="MEBT1" pos="0.581"/>
+   <Cavity ampl="1" frequency="352210000" name="MEBT2" pos="2.043"/>
+   <Cavity ampl="1" frequency="352210000" name="MEBT3" pos="3.255"/>
+  </Cavities>
+  <accElement name="MEBT_START" type="MARKER" pos="0" length="0"><parameters/></accElement>
+  <accElement name="RFQ-010:PBI-BCM-001" type="MARKER" pos="0.03457" length="0"><parameters/></accElement>
+  <accElement name="MEBT-010:BMD-QV-001" type="QUAD" pos="0.2" length="0.08"><parameters aperture="0.0184" aprt_type="1" field="-16.3007"/></accElement>
+  <accElement name="MEBT-010:BMD-CV-001" type="DCV" pos="0.2" length="0"><parameters B="0" effLength="0.08"/></accElement>
+  <accElement name="MEBT-010:BMD-CH-001" type="DCH" pos="0.2" length="0"><parameters B="0" effLength="0.08"/></accElement>
+  <accElement name="MEBT-010:PBI-WS-001" type="MARKER" pos="0.3" length="0"><parameters/></accElement>
+  <accElement name="MEBT-010:PBI-BPM-001" type="MARKER" pos="0.4" length="0"><parameters/></accElement>
+  <accElement name="MEBT-010:BMD-QH-002" type="QUAD" pos="0.4" length="0.08"><parameters aperture="0.0184" aprt_type="1" field="19.5694"/></accElement>
+  <accElement name="MEBT-010:BMD-CV-002" type="DCV" pos="0.4" length="0"><parameters B="0" effLength="0.08"/></accElement>
+  <accElement name="MEBT-010:BMD-CH-002" type="DCH" pos="0.4" length="0"><parameters B="0" effLength="0.08"/></accElement>
+  <accElement name="MEBT-010:EMR-Cav-001" type="RFGAP" pos="0.581" length="0"><parameters E0L="0.000219447" E0TL="0.000131" EzFile="ess_mebt_gap_field.dat" aperture="0.03" aprt_type="1" cavity="MEBT1" mode="0" phase="-90"/></accElement>
+  <accElement name="MEBT-010:PBI-BPM-001" type="MARKER" pos="0.4" length="0"><parameters/></accElement>
+  <accElement name="MEBT-010:BMD-QV-003" type="QUAD" pos="0.762" length="0.08"><parameters aperture="0.0184" aprt_type="1" field="-12.4749"/></accElement>
+  <accElement name="MEBT-010:BMD-CV-003" type="DCV" pos="0.762" length="0"><parameters B="0" effLength="0.08"/></accElement>
+  <accElement name="MEBT-010:BMD-CH-003" type="DCH" pos="0.4" length="0"><parameters B="0" effLength="0.08"/></accElement>
+  <accElement name="MEBT-010:ID-Coll-001" type="MARKER" pos="0.762" length="0"><parameters/></accElement>
+  <accElement name="MEBT-010:BMD-QH-004" type="QUAD" pos="1.512" length="0.08"><parameters aperture="0.0184" aprt_type="1" field="5"/></accElement>
+  <accElement name="MEBT-010:BMD-CV-004" type="DCV" pos="1.512" length="0"><parameters B="0" effLength="0.08"/></accElement>
+  <accElement name="MEBT-010:BMD-CH-004" type="DCH" pos="1.512" length="0"><parameters B="0" effLength="0.08"/></accElement>
+  <accElement name="MEBT-010:PBI-NPM-001" type="MARKER" pos="1.637" length="0"><parameters/></accElement>
+  <accElement name="MEBT-010:PBI-WS-002" type="MARKER" pos="1.691" length="0"><parameters/></accElement>
+  <accElement name="MEBT-010:BMD-ChDump-001" type="MARKER" pos="1.799122" length="0"><parameters/></accElement>
+  <accElement name="MEBT-010:PBI-BCM-001" type="MARKER" pos="1.8959" length="0"><parameters/></accElement>
+  <accElement name="MEBT-010:EMR-CAV-002" type="RFGAP" pos="2.043" length="0"><parameters E0L="9.88349e-05" E0TL="5.9e-05" EzFile="ess_mebt_gap_field.dat" aperture="0.03" aprt_type="1" cavity="MEBT2" mode="0" phase="-90"/></accElement>
+  <accElement name="MEBT-010:PBI-BPM-BPM03" type="MARKER" pos="2.224" length="0"><parameters/></accElement>
+  <accElement name="MEBT-010:BMD-QH-005" type="QUAD" pos="2.224" length="0.08"><parameters aperture="0.0184" aprt_type="1" field="6.87809"/></accElement>
+  <accElement name="MEBT-010:BMD-CV-005" type="DCV" pos="2.224" length="0"><parameters B="0" effLength="0.08"/></accElement>
+  <accElement name="MEBT-010:BMD-CH-005" type="DCH" pos="2.224" length="0"><parameters B="0" effLength="0.08"/></accElement>
+  <accElement name="MEBT-010:ID-Coll-002" type="MARKER" pos="2.324" length="0"><parameters/></accElement>
+  <accElement name="MEBT-010:PBI-FBCM-001" type="MARKER" pos="2.384" length="0"><parameters/></accElement>
+  <accElement name="MEBT-010:PBI-BPM-004" type="MARKER" pos="2.424" length="0"><parameters/></accElement>
+  <accElement name="MEBT-010:BMD-QV-006" type="QUAD" pos="2.424" length="0.08"><parameters aperture="0.0184" aprt_type="1" field="-14.7817"/></accElement>
+  <accElement name="MEBT-010:BMD-CV-006" type="DCV" pos="2.424" length="0"><parameters B="0" effLength="0.08"/></accElement>
+  <accElement name="MEBT-010:BMD-CH-006" type="DCH" pos="2.424" length="0"><parameters B="0" effLength="0.08"/></accElement>
+  <accElement name="MEBT-010:PBI-WS-003" type="MARKER" pos="2.524" length="0"><parameters/></accElement>
+  <accElement name="MEBT-010:PBI-EMU-001" type="MARKER" pos="2.524" length="0"><parameters/></accElement>
+  <accElement name="MEBT-010:PBI-BPM-005" type="MARKER" pos="2.624" length="0"><parameters/></accElement>
+  <accElement name="MEBT-010:BMD-QH-007" type="QUAD" pos="2.624" length="0.08"><parameters aperture="0.0184" aprt_type="1" field="9.57296"/></accElement>
+  <accElement name="MEBT-010:BMD-CV-007" type="DCV" pos="2.624" length="0"><parameters B="0" effLength="0.08"/></accElement>
+  <accElement name="MEBT-010:BMD-CH-007" type="DCH" pos="2.624" length="0"><parameters B="0" effLength="0.08"/></accElement>
+  <accElement name="MEBT-010:PBI-LBM-001" type="MARKER" pos="2.7628" length="0"><parameters/></accElement>
+  <accElement name="MEBT-010:PBI-FC-001" type="MARKER" pos="2.9475" length="0"><parameters/></accElement>
+  <accElement name="MEBT-010:PBI-NPM-002" type="MARKER" pos="2.9475" length="0"><parameters/></accElement>
+  <accElement name="MEBT-010:BMD-QV-008" type="QUAD" pos="3.074" length="0.08"><parameters aperture="0.0184" aprt_type="1" field="-9.19019"/></accElement>
+  <accElement name="MEBT-010:BMD-CV-008" type="DCV" pos="3.074" length="0"><parameters B="0" effLength="0.08"/></accElement>
+  <accElement name="MEBT-010:BMD-CH-008" type="DCH" pos="3.074" length="0"><parameters B="0" effLength="0.08"/></accElement>
+  <accElement name="MEBT-010:EMR-Cav-003" type="RFGAP" pos="3.255" length="0"><parameters E0L="0.0002697021" E0TL="0.000161" EzFile="ess_mebt_gap_field.dat" aperture="0.03" aprt_type="1" cavity="MEBT3" mode="0" phase="-90"/></accElement>
+  <accElement name="MEBT-010:PBI-BPM-006" type="MARKER" pos="3.436" length="0"><parameters/></accElement>
+  <accElement name="MEBT-010:BMD-QH-009" type="QUAD" pos="3.436" length="0.08"><parameters aperture="0.0184" aprt_type="1" field="18.58"/></accElement>
+  <accElement name="MEBT-010:BMD-CV-009" type="DCV" pos="3.436" length="0"><parameters B="0" effLength="0.08"/></accElement>
+  <accElement name="MEBT-010:BMD-CH-009" type="DCH" pos="3.436" length="0"><parameters B="0" effLength="0.08"/></accElement>
+  <accElement name="MEBT-010:ID-Coll-003" type="MARKER" pos="3.536" length="0"><parameters/></accElement>
+  <accElement name="MEBT-010:PBI-BPM-007" type="MARKER" pos="3.636" length="0"><parameters/></accElement>
+  <accElement name="MEBT-010:BMD-QV-010" type="QUAD" pos="3.636" length="0.08"><parameters aperture="0.0184" aprt_type="1" field="-30.7441"/></accElement>
+  <accElement name="MEBT-010:BMD-CV-010" type="DCV" pos="3.636" length="0"><parameters B="0" effLength="0.08"/></accElement>
+  <accElement name="MEBT-010:BMD-CH-010" type="DCH" pos="3.636" length="0"><parameters B="0" effLength="0.08"/></accElement>
+  <accElement name="MEBT-010:PBI-BCM-002" type="MARKER" pos="3.763" length="0"><parameters/></accElement>
+  <accElement name="MEBT-010:PBI-BPM-008" type="MARKER" pos="3.836" length="0"><parameters/></accElement>
+  <accElement name="MEBT-010:BMD-QH-011" type="QUAD" pos="3.836" length="0.08"><parameters aperture="0.0184" aprt_type="1" field="23.8053"/></accElement>
+  <accElement name="MEBT-010:BMD-CV-011" type="DCV" pos="3.836" length="0"><parameters B="0" effLength="0.08"/></accElement>
+  <accElement name="MEBT-010:BMD-CH-011" type="DCH" pos="3.836" length="0"><parameters B="0" effLength="0.08"/></accElement>
+  <accElement name="MEBT_END" type="MARKER" pos="3.986" length="0"><parameters/></accElement>
+ </MEBT>
+ <DTL1 bpmFrequency="704420000" length="7.7959377" name="DTL1">
+  <Cavities>
+   <Cavity ampl="1" frequency="352210000" name="DTL1" pos="3.302506684" ess_name="DTL-010:EMR-Cav-001"/>
+  </Cavities>
+  <accElement name="DTL1-START" type="MARKER" pos="0" length="0"><parameters/></accElement>
+  <accElement name="DTL1:PMQ01" type="QUAD" pos="0.025" length="0.0499"><parameters aperture="0.02" aprt_type="1" field="-59.9444"/></accElement>
+  <accElement name="DTL:Cav01:Rg01" type="RFGAP" pos="0.0626084" length="0"><parameters phase="-35" mode="0" aperture="0.02" aprt_type="1" E0L="0.0002259113741" E0TL="0.000176348" cavity="DTL1" TTF="0.780607"/></accElement>
+  <accElement name="DTL:Cav01:Rg02" type="RFGAP" pos="0.138587" length="0"><parameters phase="-34.84" mode="0" aperture="0.02" aprt_type="1" E0L="0.0002302917395" E0TL="0.000181343" cavity="DTL1" TTF="0.787449"/></accElement>
+  <accElement name="DTL1:PMQ02" type="QUAD" pos="0.1772669" length="0.05"><parameters aperture="0.02" aprt_type="1" field="61.4534"/></accElement>
+  <accElement name="DTL:Cav01:Rg03" type="RFGAP" pos="0.2160535" length="0"><parameters phase="-34.67" mode="0" aperture="0.02" aprt_type="1" E0L="0.0002346930279" E0TL="0.000186036" cavity="DTL1" TTF="0.792678"/></accElement>
+  <accElement name="DTL1:BPM01" type="MARKER" pos="0.2555434" length="0"><parameters/></accElement>
+  <accElement name="DTL:Cav01:Rg04" type="RFGAP" pos="0.2950154" length="0"><parameters phase="-34.51" mode="0" aperture="0.02" aprt_type="1" E0L="0.0002392712075" E0TL="0.000191327" cavity="DTL1" TTF="0.799624"/></accElement>
+  <accElement name="DTL1:PMQ03" type="QUAD" pos="0.335189" length="0.05"><parameters aperture="0.02" aprt_type="1" field="-60.6833"/></accElement>
+  <accElement name="DTL:Cav01:Rg05" type="RFGAP" pos="0.3754925" length="0"><parameters phase="-34.34" mode="0" aperture="0.02" aprt_type="1" E0L="0.0002437636903" E0TL="0.000196084" cavity="DTL1" TTF="0.804402"/></accElement>
+  <accElement name="DTL1:DCV01" type="DCV" pos="0.4164972" length="0"><parameters B="0" effLength="1" convFactor="0.00017023" polarity="1"/></accElement>
+  <accElement name="DTL:Cav01:Rg06" type="RFGAP" pos="0.4574914" length="0"><parameters phase="-34.18" mode="0" aperture="0.02" aprt_type="1" E0L="0.0002484225661" E0TL="0.000201463" cavity="DTL1" TTF="0.810969"/></accElement>
+  <accElement name="DTL1:PMQ04" type="QUAD" pos="0.4991898" length="0.05"><parameters aperture="0.02" aprt_type="1" field="60.3324"/></accElement>
+  <accElement name="DTL:Cav01:Rg07" type="RFGAP" pos="0.5410287" length="0"><parameters phase="-34.02" mode="0" aperture="0.02" aprt_type="1" E0L="0.0002530699334" E0TL="0.000206376" cavity="DTL1" TTF="0.81549"/></accElement>
+  <accElement name="DTL1:DCH01" type="DCH" pos="0.5835637" length="0"><parameters B="0" effLength="1" convFactor="0.00017023" polarity="1"/></accElement>
+  <accElement name="DTL:Cav01:Rg08" type="RFGAP" pos="0.6261174" length="0"><parameters phase="-33.85" mode="0" aperture="0.02" aprt_type="1" E0L="0.000257785802" E0TL="0.000211745" cavity="DTL1" TTF="0.821399"/></accElement>
+  <accElement name="DTL1:PMQ05" type="QUAD" pos="0.6693762" length="0.05"><parameters aperture="0.02" aprt_type="1" field="-59.6309"/></accElement>
+  <accElement name="DTL:Cav01:Rg09" type="RFGAP" pos="0.7127661" length="0"><parameters phase="-33.69" mode="0" aperture="0.02" aprt_type="1" E0L="0.0002624458114" E0TL="0.000216733" cavity="DTL1" TTF="0.82582"/></accElement>
+  <accElement name="DTL1:DCV02" type="DCV" pos="0.7568494" length="0"><parameters B="0" effLength="1" convFactor="0.00017023" polarity="1"/></accElement>
+  <accElement name="DTL:Cav01:Rg10" type="RFGAP" pos="0.8009873" length="0"><parameters phase="-33.53" mode="0" aperture="0.02" aprt_type="1" E0L="0.0002672253012" E0TL="0.000222084" cavity="DTL1" TTF="0.831074"/></accElement>
+  <accElement name="DTL1:PMQ06" type="QUAD" pos="0.8458427" length="0.05"><parameters aperture="0.02" aprt_type="1" field="57.8545"/></accElement>
+  <accElement name="DTL:Cav01:Rg11" type="RFGAP" pos="0.8907955" length="0"><parameters phase="-33.36" mode="0" aperture="0.02" aprt_type="1" E0L="0.0002719923127" E0TL="0.000227295" cavity="DTL1" TTF="0.835667"/></accElement>
+  <accElement name="DTL1:DCH02" type="DCH" pos="0.936438" length="0"><parameters B="0" effLength="1" convFactor="0.00017023" polarity="1"/></accElement>
+  <accElement name="DTL:Cav01:Rg12" type="RFGAP" pos="0.9821965" length="0"><parameters phase="-33.2" mode="0" aperture="0.02" aprt_type="1" E0L="0.0002767563694" E0TL="0.000232495" cavity="DTL1" TTF="0.840071"/></accElement>
+  <accElement name="DTL1:PMQ07" type="QUAD" pos="1.0286439" length="0.05"><parameters aperture="0.02" aprt_type="1" field="-57.4315"/></accElement>
+  <accElement name="DTL:Cav01:Rg13" type="RFGAP" pos="1.0752056" length="0"><parameters phase="-33.03" mode="0" aperture="0.02" aprt_type="1" E0L="0.0002815781432" E0TL="0.000237746" cavity="DTL1" TTF="0.844334"/></accElement>
+  <accElement name="DTL:Cav01:Rg14" type="RFGAP" pos="1.1698276" length="0"><parameters phase="-32.87" mode="0" aperture="0.02" aprt_type="1" E0L="0.0002865119774" E0TL="0.000243265" cavity="DTL1" TTF="0.849057"/></accElement>
+  <accElement name="DTL1:PMQ08" type="QUAD" pos="1.2178709" length="0.05"><parameters aperture="0.02" aprt_type="1" field="55.7685"/></accElement>
+  <accElement name="DTL:Cav01:Rg15" type="RFGAP" pos="1.2660762" length="0"><parameters phase="-32.71" mode="0" aperture="0.02" aprt_type="1" E0L="0.0002913760732" E0TL="0.000248459" cavity="DTL1" TTF="0.852709"/></accElement>
+  <accElement name="DTL1:BPM02" type="MARKER" pos="1.3149599" length="0"><parameters/></accElement>
+  <accElement name="DTL:Cav01:Rg16" type="RFGAP" pos="1.3639625" length="0"><parameters phase="-32.54" mode="0" aperture="0.02" aprt_type="1" E0L="0.0002963249137" E0TL="0.000253882" cavity="DTL1" TTF="0.856769"/></accElement>
+  <accElement name="DTL1:PMQ09" type="QUAD" pos="1.4136382" length="0.05"><parameters aperture="0.02" aprt_type="1" field="-54.807"/></accElement>
+  <accElement name="DTL:Cav01:Rg17" type="RFGAP" pos="1.4634909" length="0"><parameters phase="-32.38" mode="0" aperture="0.02" aprt_type="1" E0L="0.0003011650833" E0TL="0.000259061" cavity="DTL1" TTF="0.860196"/></accElement>
+  <accElement name="DTL:Cav01:Rg18" type="RFGAP" pos="1.5646722" length="0"><parameters phase="-32.22" mode="0" aperture="0.02" aprt_type="1" E0L="0.0003061816869" E0TL="0.000264552" cavity="DTL1" TTF="0.864036"/></accElement>
+  <accElement name="DTL1:PMQ10" type="QUAD" pos="1.6160155" length="0.05"><parameters aperture="0.02" aprt_type="1" field="53.7316"/></accElement>
+  <accElement name="DTL:Cav01:Rg19" type="RFGAP" pos="1.6675186" length="0"><parameters phase="-32.05" mode="0" aperture="0.02" aprt_type="1" E0L="0.0003112047591" E0TL="0.000269986" cavity="DTL1" TTF="0.867551"/></accElement>
+  <accElement name="DTL1:BPM03" type="MARKER" pos="1.7196973" length="0"><parameters/></accElement>
+  <accElement name="DTL:Cav01:Rg20" type="RFGAP" pos="1.7720327" length="0"><parameters phase="-31.89" mode="0" aperture="0.02" aprt_type="1" E0L="0.0003163086892" E0TL="0.000275521" cavity="DTL1" TTF="0.871051"/></accElement>
+  <accElement name="DTL1:PMQ11" type="QUAD" pos="1.8250199" length="0.05"><parameters aperture="0.02" aprt_type="1" field="-52.8426"/></accElement>
+  <accElement name="DTL:Cav01:Rg21" type="RFGAP" pos="1.8782288" length="0"><parameters phase="-31.72" mode="0" aperture="0.02" aprt_type="1" E0L="0.0003212571" E0TL="0.000280762" cavity="DTL1" TTF="0.873948"/></accElement>
+  <accElement name="DTL1:DCV03" type="DCV" pos="1.9320821" length="0"><parameters B="0" effLength="1" convFactor="0.00017023" polarity="1"/></accElement>
+  <accElement name="DTL:Cav01:Rg22" type="RFGAP" pos="1.9861081" length="0"><parameters phase="-31.56" mode="0" aperture="0.02" aprt_type="1" E0L="0.0003264406756" E0TL="0.000286374" cavity="DTL1" TTF="0.877262"/></accElement>
+  <accElement name="DTL1:PMQ12" type="QUAD" pos="2.0407757" length="0.05"><parameters aperture="0.02" aprt_type="1" field="51.8217"/></accElement>
+  <accElement name="DTL:Cav01:Rg23" type="RFGAP" pos="2.0956815" length="0"><parameters phase="-31.4" mode="0" aperture="0.02" aprt_type="1" E0L="0.0003315260316" E0TL="0.000291726" cavity="DTL1" TTF="0.879949"/></accElement>
+  <accElement name="DTL1:DCH03" type="DCH" pos="2.1512265" length="0"><parameters B="0" effLength="1" convFactor="0.00017023" polarity="1"/></accElement>
+  <accElement name="DTL:Cav01:Rg24" type="RFGAP" pos="2.2069588" length="0"><parameters phase="-31.23" mode="0" aperture="0.02" aprt_type="1" E0L="0.0003367770092" E0TL="0.000297397" cavity="DTL1" TTF="0.883068"/></accElement>
+  <accElement name="DTL1:PMQ13" type="QUAD" pos="2.2632947" length="0.05"><parameters aperture="0.02" aprt_type="1" field="-50.9517"/></accElement>
+  <accElement name="DTL:Cav01:Rg25" type="RFGAP" pos="2.3199414" length="0"><parameters phase="-31.07" mode="0" aperture="0.02" aprt_type="1" E0L="0.0003418051873" E0TL="0.000302541" cavity="DTL1" TTF="0.885127"/></accElement>
+  <accElement name="DTL:Cav01:Rg26" type="RFGAP" pos="2.4346377" length="0"><parameters phase="-30.91" mode="0" aperture="0.02" aprt_type="1" E0L="0.0003468893373" E0TL="0.000307729" cavity="DTL1" TTF="0.88711"/></accElement>
+  <accElement name="DTL1:PMQ14" type="QUAD" pos="2.492681" length="0.05"><parameters aperture="0.02" aprt_type="1" field="49.9643"/></accElement>
+  <accElement name="DTL:Cav01:Rg27" type="RFGAP" pos="2.551056" length="0"><parameters phase="-30.74" mode="0" aperture="0.02" aprt_type="1" E0L="0.0003519650223" E0TL="0.000312905" cavity="DTL1" TTF="0.889023"/></accElement>
+  <accElement name="DTL1:DCV04" type="DCV" pos="2.6099517" length="0"><parameters B="0" effLength="1" convFactor="0.00017023" polarity="1"/></accElement>
+  <accElement name="DTL:Cav01:Rg28" type="RFGAP" pos="2.6691951" length="0"><parameters phase="-30.58" mode="0" aperture="0.02" aprt_type="1" E0L="0.0003570731784" E0TL="0.000318089" cavity="DTL1" TTF="0.890823"/></accElement>
+  <accElement name="DTL1:PMQ15" type="QUAD" pos="2.728952" length="0.05"><parameters aperture="0.02" aprt_type="1" field="-49.1202"/></accElement>
+  <accElement name="DTL:Cav01:Rg29" type="RFGAP" pos="2.7890664" length="0"><parameters phase="-30.41" mode="0" aperture="0.02" aprt_type="1" E0L="0.0003621633067" E0TL="0.000323259" cavity="DTL1" TTF="0.892578"/></accElement>
+  <accElement name="DTL1:DCH04" type="DCH" pos="2.849705" length="0"><parameters B="0" effLength="1" convFactor="0.00017023" polarity="1"/></accElement>
+  <accElement name="DTL:Cav01:Rg30" type="RFGAP" pos="2.9106681" length="0"><parameters phase="-30.25" mode="0" aperture="0.02" aprt_type="1" E0L="0.0003674270749" E0TL="0.000328719" cavity="DTL1" TTF="0.894651"/></accElement>
+  <accElement name="DTL1:PMQ16" type="QUAD" pos="2.9721483" length="0.05"><parameters aperture="0.02" aprt_type="1" field="48.1732"/></accElement>
+  <accElement name="DTL:Cav01:Rg31" type="RFGAP" pos="3.0340088" length="0"><parameters phase="-30.09" mode="0" aperture="0.02" aprt_type="1" E0L="0.0003725959017" E0TL="0.000333951" cavity="DTL1" TTF="0.896282"/></accElement>
+  <accElement name="DTL:Cav01:Rg32" type="RFGAP" pos="3.1590963" length="0"><parameters phase="-29.92" mode="0" aperture="0.02" aprt_type="1" E0L="0.0003775341245" E0TL="0.000338818" cavity="DTL1" TTF="0.89745"/></accElement>
+  <accElement name="DTL1:PMQ17" type="QUAD" pos="3.222324" length="0.05"><parameters aperture="0.02" aprt_type="1" field="-47.3716"/></accElement>
+  <accElement name="DTL:Cav01:Rg33" type="RFGAP" pos="3.285927" length="0"><parameters phase="-29.76" mode="0" aperture="0.02" aprt_type="1" E0L="0.0003828317618" E0TL="0.000344245" cavity="DTL1" TTF="0.899207"/></accElement>
+  <accElement name="DTL1:BPM04" type="MARKER" pos="3.3500074" length="0"><parameters/></accElement>
+  <accElement name="DTL:Cav01:Rg34" type="RFGAP" pos="3.4145129" length="0"><parameters phase="-29.59" mode="0" aperture="0.02" aprt_type="1" E0L="0.0003880169442" E0TL="0.00034945" cavity="DTL1" TTF="0.900605"/></accElement>
+  <accElement name="DTL1:PMQ18" type="QUAD" pos="3.479442" length="0.05"><parameters aperture="0.02" aprt_type="1" field="46.4787"/></accElement>
+  <accElement name="DTL:Cav01:Rg35" type="RFGAP" pos="3.5448505" length="0"><parameters phase="-29.43" mode="0" aperture="0.02" aprt_type="1" E0L="0.0003930935737" E0TL="0.000354434" cavity="DTL1" TTF="0.901653"/></accElement>
+  <accElement name="DTL:Cav01:Rg36" type="RFGAP" pos="3.6769465" length="0"><parameters phase="-29.27" mode="0" aperture="0.02" aprt_type="1" E0L="0.0003984757384" E0TL="0.000359926" cavity="DTL1" TTF="0.903257"/></accElement>
+  <accElement name="DTL1:PMQ19" type="QUAD" pos="3.7436457" length="0.05"><parameters aperture="0.02" aprt_type="1" field="-45.7144"/></accElement>
+  <accElement name="DTL:Cav01:Rg37" type="RFGAP" pos="3.8108087" length="0"><parameters phase="-29.1" mode="0" aperture="0.02" aprt_type="1" E0L="0.0004036996868" E0TL="0.00036515" cavity="DTL1" TTF="0.904509"/></accElement>
+  <accElement name="DTL:Cav01:Rg38" type="RFGAP" pos="3.9464333" length="0"><parameters phase="-28.94" mode="0" aperture="0.02" aprt_type="1" E0L="0.0004090195996" E0TL="0.000370483" cavity="DTL1" TTF="0.905783"/></accElement>
+  <accElement name="DTL1:PMQ20" type="QUAD" pos="4.0148798" length="0.05"><parameters aperture="0.02" aprt_type="1" field="44.8682"/></accElement>
+  <accElement name="DTL:Cav01:Rg39" type="RFGAP" pos="4.0838274" length="0"><parameters phase="-28.78" mode="0" aperture="0.02" aprt_type="1" E0L="0.0004143051376" E0TL="0.000375718" cavity="DTL1" TTF="0.906863"/></accElement>
+  <accElement name="DTL1:BPM05" type="MARKER" pos="4.1531597" length="0"><parameters/></accElement>
+  <accElement name="DTL:Cav01:Rg40" type="RFGAP" pos="4.2229977" length="0"><parameters phase="-28.61" mode="0" aperture="0.02" aprt_type="1" E0L="0.0004196064826" E0TL="0.000380988" cavity="DTL1" TTF="0.907965"/></accElement>
+  <accElement name="DTL1:PMQ21" type="QUAD" pos="4.2932076" length="0.05"><parameters aperture="0.02" aprt_type="1" field="-44.1382"/></accElement>
+  <accElement name="DTL:Cav01:Rg41" type="RFGAP" pos="4.3639398" length="0"><parameters phase="-28.45" mode="0" aperture="0.02" aprt_type="1" E0L="0.0004249040489" E0TL="0.000386262" cavity="DTL1" TTF="0.909057"/></accElement>
+  <accElement name="DTL:Cav01:Rg42" type="RFGAP" pos="4.5066642" length="0"><parameters phase="-28.28" mode="0" aperture="0.02" aprt_type="1" E0L="0.0004302485808" E0TL="0.000391546" cavity="DTL1" TTF="0.910046"/></accElement>
+  <accElement name="DTL1:PMQ22" type="QUAD" pos="4.5786691" length="0.05"><parameters aperture="0.02" aprt_type="1" field="43.3346"/></accElement>
+  <accElement name="DTL:Cav01:Rg43" type="RFGAP" pos="4.6511659" length="0"><parameters phase="-28.12" mode="0" aperture="0.02" aprt_type="1" E0L="0.0004359049755" E0TL="0.000397296" cavity="DTL1" TTF="0.911428"/></accElement>
+  <accElement name="DTL1:DCV05" type="DCV" pos="4.723995" length="0"><parameters B="0" effLength="1" convFactor="0.00017023" polarity="1"/></accElement>
+  <accElement name="DTL:Cav01:Rg44" type="RFGAP" pos="4.7974524" length="0"><parameters phase="-27.96" mode="0" aperture="0.02" aprt_type="1" E0L="0.0004409956892" E0TL="0.00040214" cavity="DTL1" TTF="0.911891"/></accElement>
+  <accElement name="DTL1:PMQ23" type="QUAD" pos="4.8712291" length="0.05"><parameters aperture="0.02" aprt_type="1" field="-42.6416"/></accElement>
+  <accElement name="DTL:Cav01:Rg45" type="RFGAP" pos="4.945529" length="0"><parameters phase="-27.79" mode="0" aperture="0.02" aprt_type="1" E0L="0.0004466979283" E0TL="0.000407904" cavity="DTL1" TTF="0.913154"/></accElement>
+  <accElement name="DTL1:DCH05" type="DCH" pos="5.0201632" length="0"><parameters B="0" effLength="1" convFactor="0.00017023" polarity="1"/></accElement>
+  <accElement name="DTL:Cav01:Rg46" type="RFGAP" pos="5.095391" length="0"><parameters phase="-27.63" mode="0" aperture="0.02" aprt_type="1" E0L="0.0004521620303" E0TL="0.000413277" cavity="DTL1" TTF="0.914002"/></accElement>
+  <accElement name="DTL1:PMQ24" type="QUAD" pos="5.1709099" length="0.05"><parameters aperture="0.02" aprt_type="1" field="41.8827"/></accElement>
+  <accElement name="DTL:Cav01:Rg47" type="RFGAP" pos="5.2470445" length="0"><parameters phase="-27.47" mode="0" aperture="0.02" aprt_type="1" E0L="0.0004576342337" E0TL="0.00041862" cavity="DTL1" TTF="0.914748"/></accElement>
+  <accElement name="DTL:Cav01:Rg48" type="RFGAP" pos="5.4004958" length="0"><parameters phase="-27.3" mode="0" aperture="0.02" aprt_type="1" E0L="0.0004631650117" E0TL="0.000424041" cavity="DTL1" TTF="0.915529"/></accElement>
+  <accElement name="DTL1:PMQ25" type="QUAD" pos="5.477826" length="0.05"><parameters aperture="0.02" aprt_type="1" field="-41.2164"/></accElement>
+  <accElement name="DTL:Cav01:Rg49" type="RFGAP" pos="5.5557386" length="0"><parameters phase="-27.14" mode="0" aperture="0.02" aprt_type="1" E0L="0.0004691526652" E0TL="0.000430038" cavity="DTL1" TTF="0.916627"/></accElement>
+  <accElement name="DTL1:DCV06" type="DCV" pos="5.6338943" length="0"><parameters B="0" effLength="1" convFactor="0.00017023" polarity="1"/></accElement>
+  <accElement name="DTL:Cav01:Rg50" type="RFGAP" pos="5.7127841" length="0"><parameters phase="-26.97" mode="0" aperture="0.02" aprt_type="1" E0L="0.0004741616075" E0TL="0.000434718" cavity="DTL1" TTF="0.916814"/></accElement>
+  <accElement name="DTL1:PMQ26" type="QUAD" pos="5.791905" length="0.05"><parameters aperture="0.02" aprt_type="1" field="40.4902"/></accElement>
+  <accElement name="DTL:Cav01:Rg51" type="RFGAP" pos="5.8716242" length="0"><parameters phase="-26.81" mode="0" aperture="0.02" aprt_type="1" E0L="0.0004804053362" E0TL="0.00044099" cavity="DTL1" TTF="0.917954"/></accElement>
+  <accElement name="DTL1:DCH06" type="DCH" pos="5.9515885" length="0"><parameters B="0" effLength="1" convFactor="0.00017023" polarity="1"/></accElement>
+  <accElement name="DTL:Cav01:Rg52" type="RFGAP" pos="6.0322661" length="0"><parameters phase="-26.65" mode="0" aperture="0.02" aprt_type="1" E0L="0.0004858740698" E0TL="0.000446218" cavity="DTL1" TTF="0.918382"/></accElement>
+  <accElement name="DTL1:PMQ27" type="QUAD" pos="6.1131728" length="0.05"><parameters aperture="0.02" aprt_type="1" field="-39.85"/></accElement>
+  <accElement name="DTL:Cav01:Rg53" type="RFGAP" pos="6.1947153" length="0"><parameters phase="-26.48" mode="0" aperture="0.02" aprt_type="1" E0L="0.0004922410089" E0TL="0.000452559" cavity="DTL1" TTF="0.919385"/></accElement>
+  <accElement name="DTL:Cav01:Rg54" type="RFGAP" pos="6.3589651" length="0"><parameters phase="-26.32" mode="0" aperture="0.02" aprt_type="1" E0L="0.0004976522758" E0TL="0.000457648" cavity="DTL1" TTF="0.919614"/></accElement>
+  <accElement name="DTL1:PMQ28" type="QUAD" pos="6.4416195" length="0.05"><parameters aperture="0.02" aprt_type="1" field="39.156"/></accElement>
+  <accElement name="DTL:Cav01:Rg55" type="RFGAP" pos="6.5250207" length="0"><parameters phase="-26.16" mode="0" aperture="0.02" aprt_type="1" E0L="0.0005035791922" E0TL="0.000463313" cavity="DTL1" TTF="0.92004"/></accElement>
+  <accElement name="DTL:Cav01:Rg56" type="RFGAP" pos="6.6928876" length="0"><parameters phase="-25.99" mode="0" aperture="0.02" aprt_type="1" E0L="0.000508592257" E0TL="0.000467853" cavity="DTL1" TTF="0.919898"/></accElement>
+  <accElement name="DTL1:PMQ29" type="QUAD" pos="6.7772933" length="0.05"><parameters aperture="0.02" aprt_type="1" field="-38.8753"/></accElement>
+  <accElement name="DTL:Cav01:Rg57" type="RFGAP" pos="6.8625564" length="0"><parameters phase="-25.83" mode="0" aperture="0.02" aprt_type="1" E0L="0.0005138305714" E0TL="0.000472608" cavity="DTL1" TTF="0.919774"/></accElement>
+  <accElement name="DTL1:BPM06" type="MARKER" pos="6.9478596" length="0"><parameters/></accElement>
+  <accElement name="DTL:Cav01:Rg58" type="RFGAP" pos="7.0340363" length="0"><parameters phase="-25.66" mode="0" aperture="0.02" aprt_type="1" E0L="0.0005190147745" E0TL="0.0004773" cavity="DTL1" TTF="0.919627"/></accElement>
+  <accElement name="DTL1:PMQ30" type="QUAD" pos="7.1197885" length="0.05"><parameters aperture="0.02" aprt_type="1" field="37.7475"/></accElement>
+  <accElement name="DTL:Cav01:Rg59" type="RFGAP" pos="7.207317" length="0"><parameters phase="-25.5" mode="0" aperture="0.02" aprt_type="1" E0L="0.0005178666811" E0TL="0.000477007" cavity="DTL1" TTF="0.9211"/></accElement>
+  <accElement name="DTL:Cav01:Rg60" type="RFGAP" pos="7.3801161" length="0"><parameters phase="-30" mode="0" aperture="0.02" aprt_type="1" E0L="0.0005105313415" E0TL="0.000463007" cavity="DTL1" TTF="0.906912"/></accElement>
+  <accElement name="DTL1:PMQ31" type="QUAD" pos="7.4660513" length="0.05"><parameters aperture="0.02" aprt_type="1" field="-37.8238"/></accElement>
+  <accElement name="DTL:Cav01:Rg61" type="RFGAP" pos="7.5543206" length="0"><parameters phase="-35" mode="0" aperture="0.02" aprt_type="1" E0L="0.0005235099999" E0TL="0.000474488" cavity="DTL1" TTF="0.906359"/></accElement>
+  <accElement name="DTL1:BCM01" type="MARKER" pos="7.6429486" length="0"><parameters/></accElement>
+  <accElement name="DTL1-END" type="MARKER" pos="7.7959376" length="0"><parameters/></accElement>
+ </DTL1>
+ <DTL2 bpmFrequency="704420000" length="7.3645047" name="DTL2">
+  <Cavities>
+   <Cavity ampl="1" frequency="352210000" name="DTL2" pos="3.407304921" ess_name="DTL-020:EMR-Cav-001"/>
+  </Cavities>
+  <accElement name="DTL2-START" type="MARKER" pos="0" length="0"><parameters/></accElement>
+  <accElement name="DTL2:PMQ01" type="QUAD" pos="0.025" length="0.0499"><parameters aperture="0.022" aprt_type="1" field="36.4608"/></accElement>
+  <accElement name="DTL:Cav02:Rg01" type="RFGAP" pos="0.1155519" length="0"><parameters phase="-34" mode="0" aperture="0.022" aprt_type="1" E0L="0.0005728014808" E0TL="0.000512462" cavity="DTL2" TTF="0.894659"/></accElement>
+  <accElement name="DTL:Cav02:Rg02" type="RFGAP" pos="0.2975288" length="0"><parameters phase="-30" mode="0" aperture="0.022" aprt_type="1" E0L="0.0005785348162" E0TL="0.000517165" cavity="DTL2" TTF="0.893922"/></accElement>
+  <accElement name="DTL2:PMQ02" type="QUAD" pos="0.3890799" length="0.08"><parameters aperture="0.022" aprt_type="1" field="-23.5715"/></accElement>
+  <accElement name="DTL:Cav02:Rg03" type="RFGAP" pos="0.4815677" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0005770817208" E0TL="0.000516678" cavity="DTL2" TTF="0.895329"/></accElement>
+  <accElement name="DTL2:BPM01" type="MARKER" pos="0.5722174" length="0"><parameters/></accElement>
+  <accElement name="DTL:Cav02:Rg04" type="RFGAP" pos="0.6651745" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0005827235577" E0TL="0.000521618" cavity="DTL2" TTF="0.895138"/></accElement>
+  <accElement name="DTL2:PMQ03" type="QUAD" pos="0.7567252" length="0.08"><parameters aperture="0.022" aprt_type="1" field="23.2883"/></accElement>
+  <accElement name="DTL:Cav02:Rg05" type="RFGAP" pos="0.8506165" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0005884477381" E0TL="0.000526606" cavity="DTL2" TTF="0.894907"/></accElement>
+  <accElement name="DTL2:DCV01" type="DCV" pos="0.9430594" length="0"><parameters B="0" effLength="1" convFactor="0.00017023" polarity="1"/></accElement>
+  <accElement name="DTL:Cav02:Rg06" type="RFGAP" pos="1.0378906" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0005941281946" E0TL="0.000531475" cavity="DTL2" TTF="0.894546"/></accElement>
+  <accElement name="DTL2:PMQ04" type="QUAD" pos="1.1312403" length="0.08"><parameters aperture="0.022" aprt_type="1" field="-23.4903"/></accElement>
+  <accElement name="DTL:Cav02:Rg07" type="RFGAP" pos="1.2269932" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0005999000295" E0TL="0.000536469" cavity="DTL2" TTF="0.894264"/></accElement>
+  <accElement name="DTL2:DCH01" type="DCH" pos="1.3212314" length="0"><parameters B="0" effLength="1" convFactor="0.00017023" polarity="1"/></accElement>
+  <accElement name="DTL:Cav02:Rg08" type="RFGAP" pos="1.4179212" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0006055927548" E0TL="0.0005413" cavity="DTL2" TTF="0.893835"/></accElement>
+  <accElement name="DTL2:PMQ05" type="QUAD" pos="1.5130547" length="0.08"><parameters aperture="0.022" aprt_type="1" field="22.7695"/></accElement>
+  <accElement name="DTL:Cav02:Rg09" type="RFGAP" pos="1.6106707" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0006113296291" E0TL="0.000546157" cavity="DTL2" TTF="0.893392"/></accElement>
+  <accElement name="DTL:Cav02:Rg10" type="RFGAP" pos="1.8052381" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0006170327141" E0TL="0.000550959" cavity="DTL2" TTF="0.892917"/></accElement>
+  <accElement name="DTL2:PMQ06" type="QUAD" pos="1.9021476" length="0.08"><parameters aperture="0.022" aprt_type="1" field="-22.9598"/></accElement>
+  <accElement name="DTL:Cav02:Rg11" type="RFGAP" pos="2.0016196" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0006226884305" E0TL="0.000555628" cavity="DTL2" TTF="0.892305"/></accElement>
+  <accElement name="DTL:Cav02:Rg12" type="RFGAP" pos="2.1998111" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0006284533345" E0TL="0.000560444" cavity="DTL2" TTF="0.891783"/></accElement>
+  <accElement name="DTL2:PMQ07" type="QUAD" pos="2.2984967" length="0.08"><parameters aperture="0.022" aprt_type="1" field="22.4318"/></accElement>
+  <accElement name="DTL:Cav02:Rg13" type="RFGAP" pos="2.3998086" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0006341124296" E0TL="0.000565069" cavity="DTL2" TTF="0.891118"/></accElement>
+  <accElement name="DTL:Cav02:Rg14" type="RFGAP" pos="2.601608" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0006398740112" E0TL="0.000569843" cavity="DTL2" TTF="0.890555"/></accElement>
+  <accElement name="DTL2:PMQ08" type="QUAD" pos="2.702062" length="0.08"><parameters aperture="0.022" aprt_type="1" field="-22.3473"/></accElement>
+  <accElement name="DTL:Cav02:Rg15" type="RFGAP" pos="2.8052053" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0006455663627" E0TL="0.000574454" cavity="DTL2" TTF="0.889845"/></accElement>
+  <accElement name="DTL2:BPM02" type="MARKER" pos="2.9065399" length="0"><parameters/></accElement>
+  <accElement name="DTL:Cav02:Rg16" type="RFGAP" pos="3.0105961" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0006512566386" E0TL="0.000579044" cavity="DTL2" TTF="0.889118"/></accElement>
+  <accElement name="DTL2:PMQ09" type="QUAD" pos="3.1128098" length="0.08"><parameters aperture="0.022" aprt_type="1" field="22.3743"/></accElement>
+  <accElement name="DTL:Cav02:Rg17" type="RFGAP" pos="3.217776" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0006569717245" E0TL="0.000583632" cavity="DTL2" TTF="0.888367"/></accElement>
+  <accElement name="DTL2:DCV02" type="DCV" pos="3.3208571" length="0"><parameters B="0" effLength="1" convFactor="0.00017023" polarity="1"/></accElement>
+  <accElement name="DTL:Cav02:Rg18" type="RFGAP" pos="3.4267405" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0006625628614" E0TL="0.000588004" cavity="DTL2" TTF="0.887469"/></accElement>
+  <accElement name="DTL2:PMQ10" type="QUAD" pos="3.5307051" length="0.08"><parameters aperture="0.022" aprt_type="1" field="-22.151"/></accElement>
+  <accElement name="DTL:Cav02:Rg19" type="RFGAP" pos="3.637485" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0006682873245" E0TL="0.000592555" cavity="DTL2" TTF="0.886677"/></accElement>
+  <accElement name="DTL2:DCH02" type="DCH" pos="3.7423127" length="0"><parameters B="0" effLength="1" convFactor="0.00017023" polarity="1"/></accElement>
+  <accElement name="DTL:Cav02:Rg20" type="RFGAP" pos="3.850005" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0006738926478" E0TL="0.000596893" cavity="DTL2" TTF="0.885739"/></accElement>
+  <accElement name="DTL2:PMQ11" type="QUAD" pos="3.9557111" length="0.08"><parameters aperture="0.022" aprt_type="1" field="21.7321"/></accElement>
+  <accElement name="DTL:Cav02:Rg21" type="RFGAP" pos="4.0642955" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0006796382013" E0TL="0.00060142" cavity="DTL2" TTF="0.884912"/></accElement>
+  <accElement name="DTL:Cav02:Rg22" type="RFGAP" pos="4.280352" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0006852657385" E0TL="0.000605729" cavity="DTL2" TTF="0.883933"/></accElement>
+  <accElement name="DTL2:PMQ12" type="QUAD" pos="4.3877819" length="0.08"><parameters aperture="0.022" aprt_type="1" field="-21.5151"/></accElement>
+  <accElement name="DTL:Cav02:Rg23" type="RFGAP" pos="4.4981695" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0006909193253" E0TL="0.000610041" cavity="DTL2" TTF="0.882941"/></accElement>
+  <accElement name="DTL:Cav02:Rg24" type="RFGAP" pos="4.717743" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0006965954137" E0TL="0.000614347" cavity="DTL2" TTF="0.881928"/></accElement>
+  <accElement name="DTL2:PMQ13" type="QUAD" pos="4.8268943" length="0.08"><parameters aperture="0.022" aprt_type="1" field="21.2823"/></accElement>
+  <accElement name="DTL:Cav02:Rg25" type="RFGAP" pos="4.9390675" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0007022471719" E0TL="0.000618599" cavity="DTL2" TTF="0.880885"/></accElement>
+  <accElement name="DTL:Cav02:Rg26" type="RFGAP" pos="5.162138" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0007079416893" E0TL="0.000622874" cavity="DTL2" TTF="0.879838"/></accElement>
+  <accElement name="DTL2:PMQ14" type="QUAD" pos="5.2730023" length="0.08"><parameters aperture="0.022" aprt_type="1" field="-21.0756"/></accElement>
+  <accElement name="DTL:Cav02:Rg27" type="RFGAP" pos="5.3869492" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0007136455294" E0TL="0.000627126" cavity="DTL2" TTF="0.878764"/></accElement>
+  <accElement name="DTL2:BPM03" type="MARKER" pos="5.4986662" length="0"><parameters/></accElement>
+  <accElement name="DTL:Cav02:Rg28" type="RFGAP" pos="5.6134962" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0007193581723" E0TL="0.000631367" cavity="DTL2" TTF="0.877681"/></accElement>
+  <accElement name="DTL2:PMQ15" type="QUAD" pos="5.7260635" length="0.08"><parameters aperture="0.022" aprt_type="1" field="20.8547"/></accElement>
+  <accElement name="DTL:Cav02:Rg29" type="RFGAP" pos="5.8417737" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0007251077189" E0TL="0.00063562" cavity="DTL2" TTF="0.876587"/></accElement>
+  <accElement name="DTL2:DCV03" type="DCV" pos="5.9551784" length="0"><parameters B="0" effLength="1" convFactor="0.00017023" polarity="1"/></accElement>
+  <accElement name="DTL:Cav02:Rg30" type="RFGAP" pos="6.0717765" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0007307279279" E0TL="0.000639631" cavity="DTL2" TTF="0.875334"/></accElement>
+  <accElement name="DTL2:PMQ16" type="QUAD" pos="6.1860354" length="0.08"><parameters aperture="0.022" aprt_type="1" field="-19.8501"/></accElement>
+  <accElement name="DTL:Cav02:Rg31" type="RFGAP" pos="6.303499" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0007363750337" E0TL="0.000643742" cavity="DTL2" TTF="0.874204"/></accElement>
+  <accElement name="DTL2:DCH03" type="DCH" pos="6.4181002" length="0"><parameters B="0" effLength="1" convFactor="0.00017023" polarity="1"/></accElement>
+  <accElement name="DTL:Cav02:Rg32" type="RFGAP" pos="6.5369356" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0007329507475" E0TL="0.000642553" cavity="DTL2" TTF="0.876666"/></accElement>
+  <accElement name="DTL2:PMQ17" type="QUAD" pos="6.6499728" length="0.08"><parameters aperture="0.022" aprt_type="1" field="20.2603"/></accElement>
+  <accElement name="DTL:Cav02:Rg33" type="RFGAP" pos="6.7691243" length="0"><parameters phase="-30" mode="0" aperture="0.022" aprt_type="1" E0L="0.0007398971403" E0TL="0.000647538" cavity="DTL2" TTF="0.875173"/></accElement>
+  <accElement name="DTL:Cav02:Rg34" type="RFGAP" pos="7.0032389" length="0"><parameters phase="-34" mode="0" aperture="0.022" aprt_type="1" E0L="0.0007676818396" E0TL="0.000660472" cavity="DTL2" TTF="0.860346"/></accElement>
+  <accElement name="DTL2:PMQ18" type="QUAD" pos="7.1261367" length="0.08"><parameters aperture="0.022" aprt_type="1" field="-20.5247"/></accElement>
+  <accElement name="DTL2-END" type="MARKER" pos="7.3645046" length="0"><parameters/></accElement>
+ </DTL2>
+ <DTL3 bpmFrequency="704420000" length="7.866114" name="DTL3">
+  <Cavities>
+   <Cavity ampl="1" frequency="352210000" name="DTL3" pos="3.685345648" ess_name="DTL-030:EMR-Cav-001"/>
+  </Cavities>
+  <accElement name="DTL3-START" type="MARKER" pos="0" length="0"><parameters/></accElement>
+  <accElement name="DTL3:BCM01" type="MARKER" pos="0" length="0"><parameters/></accElement>
+  <accElement name="DTL:Cav03:Rg01" type="RFGAP" pos="0.1208746" length="0"><parameters phase="-34" mode="0" aperture="0.022" aprt_type="1" E0L="0.0007443570209" E0TL="0.000644538" cavity="DTL3" TTF="0.865899"/></accElement>
+  <accElement name="DTL3:PMQ01" type="QUAD" pos="0.2419694" length="0.08"><parameters aperture="0.022" aprt_type="1" field="19.8653"/></accElement>
+  <accElement name="DTL:Cav03:Rg02" type="RFGAP" pos="0.3633872" length="0"><parameters phase="-30" mode="0" aperture="0.022" aprt_type="1" E0L="0.0007491192342" E0TL="0.000647042" cavity="DTL3" TTF="0.863737"/></accElement>
+  <accElement name="DTL:Cav03:Rg03" type="RFGAP" pos="0.6078427" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.000745261978" E0TL="0.000646242" cavity="DTL3" TTF="0.867134"/></accElement>
+  <accElement name="DTL3:PMQ02" type="QUAD" pos="0.7278389" length="0.08"><parameters aperture="0.022" aprt_type="1" field="-19.0015"/></accElement>
+  <accElement name="DTL:Cav03:Rg04" type="RFGAP" pos="0.850918" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0007498781505" E0TL="0.000649261" cavity="DTL3" TTF="0.865822"/></accElement>
+  <accElement name="DTL3:BPM01" type="MARKER" pos="0.9717158" length="0"><parameters/></accElement>
+  <accElement name="DTL:Cav03:Rg05" type="RFGAP" pos="1.0956229" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0007546529678" E0TL="0.000652399" cavity="DTL3" TTF="0.864502"/></accElement>
+  <accElement name="DTL3:PMQ03" type="QUAD" pos="1.21722" length="0.08"><parameters aperture="0.022" aprt_type="1" field="19.2797"/></accElement>
+  <accElement name="DTL:Cav03:Rg06" type="RFGAP" pos="1.3419523" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0007594341317" E0TL="0.00065552" cavity="DTL3" TTF="0.863169"/></accElement>
+  <accElement name="DTL3:DCV01" type="DCV" pos="1.4643455" length="0"><parameters B="0" effLength="1" convFactor="0.00017023" polarity="1"/></accElement>
+  <accElement name="DTL:Cav03:Rg07" type="RFGAP" pos="1.5899006" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0007642311044" E0TL="0.000658635" cavity="DTL3" TTF="0.861827"/></accElement>
+  <accElement name="DTL3:PMQ04" type="QUAD" pos="1.7130874" length="0.08"><parameters aperture="0.022" aprt_type="1" field="-19.3638"/></accElement>
+  <accElement name="DTL:Cav03:Rg08" type="RFGAP" pos="1.8394624" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.000769021136" E0TL="0.000661725" cavity="DTL3" TTF="0.860477"/></accElement>
+  <accElement name="DTL3:DCH01" type="DCH" pos="1.9634308" length="0"><parameters B="0" effLength="1" convFactor="0.00017023" polarity="1"/></accElement>
+  <accElement name="DTL:Cav03:Rg09" type="RFGAP" pos="2.0906323" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0007736846088" E0TL="0.000664568" cavity="DTL3" TTF="0.858965"/></accElement>
+  <accElement name="DTL3:PMQ05" type="QUAD" pos="2.2153986" length="0.08"><parameters aperture="0.022" aprt_type="1" field="19.1826"/></accElement>
+  <accElement name="DTL:Cav03:Rg10" type="RFGAP" pos="2.3434044" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0007784869979" E0TL="0.000667625" cavity="DTL3" TTF="0.857593"/></accElement>
+  <accElement name="DTL:Cav03:Rg11" type="RFGAP" pos="2.5977733" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0007833020912" E0TL="0.000670675" cavity="DTL3" TTF="0.856215"/></accElement>
+  <accElement name="DTL3:PMQ06" type="QUAD" pos="2.7241078" length="0.08"><parameters aperture="0.022" aprt_type="1" field="-19.0165"/></accElement>
+  <accElement name="DTL:Cav03:Rg12" type="RFGAP" pos="2.8537334" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0007881278902" E0TL="0.000673713" cavity="DTL3" TTF="0.854827"/></accElement>
+  <accElement name="DTL:Cav03:Rg13" type="RFGAP" pos="3.1112793" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0007927880311" E0TL="0.000676467" cavity="DTL3" TTF="0.853276"/></accElement>
+  <accElement name="DTL3:PMQ07" type="QUAD" pos="3.2391709" length="0.08"><parameters aperture="0.022" aprt_type="1" field="18.8414"/></accElement>
+  <accElement name="DTL:Cav03:Rg14" type="RFGAP" pos="3.370405" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0007976214792" E0TL="0.000679473" cavity="DTL3" TTF="0.851874"/></accElement>
+  <accElement name="DTL:Cav03:Rg15" type="RFGAP" pos="3.6311052" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0008022763516" E0TL="0.000682182" cavity="DTL3" TTF="0.850308"/></accElement>
+  <accElement name="DTL3:PMQ08" type="QUAD" pos="3.7605433" length="0.08"><parameters aperture="0.022" aprt_type="1" field="-18.6843"/></accElement>
+  <accElement name="DTL:Cav03:Rg16" type="RFGAP" pos="3.8933739" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0008071201132" E0TL="0.000685157" cavity="DTL3" TTF="0.848891"/></accElement>
+  <accElement name="DTL:Cav03:Rg17" type="RFGAP" pos="4.1572056" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0008117699682" E0TL="0.00068782" cavity="DTL3" TTF="0.847309"/></accElement>
+  <accElement name="DTL3:PMQ09" type="QUAD" pos="4.2881787" length="0.08"><parameters aperture="0.022" aprt_type="1" field="18.5189"/></accElement>
+  <accElement name="DTL:Cav03:Rg18" type="RFGAP" pos="4.4225945" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0008166153984" E0TL="0.000690757" cavity="DTL3" TTF="0.845878"/></accElement>
+  <accElement name="DTL3:BPM02" type="MARKER" pos="4.5543204" length="0"><parameters/></accElement>
+  <accElement name="DTL:Cav03:Rg19" type="RFGAP" pos="4.6895349" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0008212684609" E0TL="0.000693383" cavity="DTL3" TTF="0.844283"/></accElement>
+  <accElement name="DTL3:PMQ10" type="QUAD" pos="4.8220318" length="0.08"><parameters aperture="0.022" aprt_type="1" field="-18.3653"/></accElement>
+  <accElement name="DTL:Cav03:Rg20" type="RFGAP" pos="4.958021" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0008261200228" E0TL="0.000696287" cavity="DTL3" TTF="0.84284"/></accElement>
+  <accElement name="DTL3:DCV02" type="DCV" pos="5.091264" length="0"><parameters B="0" effLength="1" convFactor="0.00017023" polarity="1"/></accElement>
+  <accElement name="DTL:Cav03:Rg21" type="RFGAP" pos="5.2280472" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0008307767655" E0TL="0.000698876" cavity="DTL3" TTF="0.841232"/></accElement>
+  <accElement name="DTL3:PMQ11" type="QUAD" pos="5.3620456" length="0.08"><parameters aperture="0.022" aprt_type="1" field="18.2038"/></accElement>
+  <accElement name="DTL:Cav03:Rg22" type="RFGAP" pos="5.4996076" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0008354430229" E0TL="0.000701453" cavity="DTL3" TTF="0.839618"/></accElement>
+  <accElement name="DTL3:DCH02" type="DCH" pos="5.6343694" length="0"><parameters B="0" effLength="1" convFactor="0.00017023" polarity="1"/></accElement>
+  <accElement name="DTL:Cav03:Rg23" type="RFGAP" pos="5.7726963" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0008403063373" E0TL="0.000704312" cavity="DTL3" TTF="0.838161"/></accElement>
+  <accElement name="DTL3:PMQ12" type="QUAD" pos="5.9081956" length="0.08"><parameters aperture="0.022" aprt_type="1" field="-18.0679"/></accElement>
+  <accElement name="DTL:Cav03:Rg24" type="RFGAP" pos="6.0473079" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0008449729719" E0TL="0.000706852" cavity="DTL3" TTF="0.836538"/></accElement>
+  <accElement name="DTL:Cav03:Rg25" type="RFGAP" pos="6.3234363" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0008496410986" E0TL="0.000709373" cavity="DTL3" TTF="0.834909"/></accElement>
+  <accElement name="DTL3:PMQ13" type="QUAD" pos="6.4604368" length="0.08"><parameters aperture="0.022" aprt_type="1" field="18.0938"/></accElement>
+  <accElement name="DTL:Cav03:Rg26" type="RFGAP" pos="6.6010758" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0008543504684" E0TL="0.000712049" cavity="DTL3" TTF="0.833439"/></accElement>
+  <accElement name="DTL:Cav03:Rg27" type="RFGAP" pos="6.8802204" length="0"><parameters phase="-25.5" mode="0" aperture="0.022" aprt_type="1" E0L="0.0008490182205" E0TL="0.00071158" cavity="DTL3" TTF="0.838121"/></accElement>
+  <accElement name="DTL3:PMQ14" type="QUAD" pos="7.0152358" length="0.08"><parameters aperture="0.022" aprt_type="1" field="-18.0416"/></accElement>
+  <accElement name="DTL:Cav03:Rg28" type="RFGAP" pos="7.1573452" length="0"><parameters phase="-30" mode="0" aperture="0.022" aprt_type="1" E0L="0.0008552683041" E0TL="0.000715077" cavity="DTL3" TTF="0.836085"/></accElement>
+  <accElement name="DTL:Cav03:Rg29" type="RFGAP" pos="7.4362636" length="0"><parameters phase="-34" mode="0" aperture="0.022" aprt_type="1" E0L="0.0008837716575" E0TL="0.00071876" cavity="DTL3" TTF="0.813287"/></accElement>
+  <accElement name="DTL3:PMQ15" type="QUAD" pos="7.582633" length="0.08"><parameters aperture="0.022" aprt_type="1" field="17.2233"/></accElement>
+  <accElement name="DTL3-END" type="MARKER" pos="7.8661139" length="0"><parameters/></accElement>
+ </DTL3>
+ <DTL4 bpmFrequency="704420000" length="10.1263381" name="DTL4">
+  <Cavities>
+   <Cavity ampl="1" frequency="352210000" name="DTL4" pos="3.850133204" ess_name="DTL-040:EMR-Cav-001"/>
+  </Cavities>
+  <accElement name="DTL4-START" type="MARKER" pos="0" length="0"><parameters/></accElement>
+  <accElement name="DTL4:BCM01" type="MARKER" pos="0" length="0"><parameters/></accElement>
+  <accElement name="DTL:Cav04:Rg01" type="RFGAP" pos="0.143633" length="0"><parameters phase="-34" mode="0" aperture="0.024" aprt_type="1" E0L="0.0008737454271" E0TL="0.000709594" cavity="DTL4" TTF="0.812129"/></accElement>
+  <accElement name="DTL4:PMQ01" type="QUAD" pos="0.2874172" length="0.08"><parameters aperture="0.024" aprt_type="1" field="-17.1713"/></accElement>
+  <accElement name="DTL:Cav04:Rg02" type="RFGAP" pos="0.4315613" length="0"><parameters phase="-30" mode="0" aperture="0.024" aprt_type="1" E0L="0.0008777934419" E0TL="0.000710443" cavity="DTL4" TTF="0.809351"/></accElement>
+  <accElement name="DTL4:BPM01" type="MARKER" pos="0.576001" length="0"><parameters/></accElement>
+  <accElement name="DTL:Cav04:Rg03" type="RFGAP" pos="0.7213027" length="0"><parameters phase="-25.5" mode="0" aperture="0.024" aprt_type="1" E0L="0.0008726467331" E0TL="0.000711564" cavity="DTL4" TTF="0.815409"/></accElement>
+  <accElement name="DTL4:PMQ02" type="QUAD" pos="0.863303" length="0.08"><parameters aperture="0.024" aprt_type="1" field="17.3295"/></accElement>
+  <accElement name="DTL:Cav04:Rg04" type="RFGAP" pos="1.0089126" length="0"><parameters phase="-25.5" mode="0" aperture="0.024" aprt_type="1" E0L="0.0008765903746" E0TL="0.000713371" cavity="DTL4" TTF="0.813802"/></accElement>
+  <accElement name="DTL4:DCV01" type="DCV" pos="1.1516208" length="0"><parameters B="0" effLength="1" convFactor="0.00017023" polarity="1"/></accElement>
+  <accElement name="DTL:Cav04:Rg05" type="RFGAP" pos="1.2979593" length="0"><parameters phase="-25.5" mode="0" aperture="0.024" aprt_type="1" E0L="0.0008807501656" E0TL="0.00071534" cavity="DTL4" TTF="0.812194"/></accElement>
+  <accElement name="DTL4:PMQ03" type="QUAD" pos="1.4413718" length="0.08"><parameters aperture="0.024" aprt_type="1" field="-17.2763"/></accElement>
+  <accElement name="DTL:Cav04:Rg06" type="RFGAP" pos="1.588437" length="0"><parameters phase="-25.5" mode="0" aperture="0.024" aprt_type="1" E0L="0.0008849311114" E0TL="0.000717311" cavity="DTL4" TTF="0.810584"/></accElement>
+  <accElement name="DTL4:DCH01" type="DCH" pos="1.7325522" length="0"><parameters B="0" effLength="1" convFactor="0.00017023" polarity="1"/></accElement>
+  <accElement name="DTL:Cav04:Rg07" type="RFGAP" pos="1.8803401" length="0"><parameters phase="-25.5" mode="0" aperture="0.024" aprt_type="1" E0L="0.0008891381768" E0TL="0.000719287" cavity="DTL4" TTF="0.808971"/></accElement>
+  <accElement name="DTL4:PMQ04" type="QUAD" pos="2.025154" length="0.08"><parameters aperture="0.024" aprt_type="1" field="16.9784"/></accElement>
+  <accElement name="DTL:Cav04:Rg08" type="RFGAP" pos="2.1736631" length="0"><parameters phase="-25.5" mode="0" aperture="0.024" aprt_type="1" E0L="0.0008933681135" E0TL="0.000721267" cavity="DTL4" TTF="0.807357"/></accElement>
+  <accElement name="DTL:Cav04:Rg09" type="RFGAP" pos="2.4684002" length="0"><parameters phase="-25.5" mode="0" aperture="0.024" aprt_type="1" E0L="0.0008975765225" E0TL="0.000723216" cavity="DTL4" TTF="0.805743"/></accElement>
+  <accElement name="DTL4:PMQ05" type="QUAD" pos="2.6146044" length="0.08"><parameters aperture="0.024" aprt_type="1" field="-16.8507"/></accElement>
+  <accElement name="DTL:Cav04:Rg10" type="RFGAP" pos="2.7645459" length="0"><parameters phase="-25.5" mode="0" aperture="0.024" aprt_type="1" E0L="0.0009018264528" E0TL="0.000725183" cavity="DTL4" TTF="0.804127"/></accElement>
+  <accElement name="DTL:Cav04:Rg11" type="RFGAP" pos="3.0620947" length="0"><parameters phase="-25.5" mode="0" aperture="0.024" aprt_type="1" E0L="0.0009058237895" E0TL="0.000726785" cavity="DTL4" TTF="0.802347"/></accElement>
+  <accElement name="DTL4:PMQ06" type="QUAD" pos="3.2096778" length="0.08"><parameters aperture="0.024" aprt_type="1" field="16.7175"/></accElement>
+  <accElement name="DTL:Cav04:Rg12" type="RFGAP" pos="3.3610406" length="0"><parameters phase="-25.5" mode="0" aperture="0.024" aprt_type="1" E0L="0.0009100657026" E0TL="0.000728716" cavity="DTL4" TTF="0.800729"/></accElement>
+  <accElement name="DTL:Cav04:Rg13" type="RFGAP" pos="3.6613781" length="0"><parameters phase="-25.5" mode="0" aperture="0.024" aprt_type="1" E0L="0.0009142960114" E0TL="0.000730624" cavity="DTL4" TTF="0.799111"/></accElement>
+  <accElement name="DTL4:PMQ07" type="QUAD" pos="3.8103296" length="0.08"><parameters aperture="0.024" aprt_type="1" field="-16.5964"/></accElement>
+  <accElement name="DTL:Cav04:Rg14" type="RFGAP" pos="3.9631017" length="0"><parameters phase="-25.5" mode="0" aperture="0.024" aprt_type="1" E0L="0.0009185510092" E0TL="0.000732538" cavity="DTL4" TTF="0.797493"/></accElement>
+  <accElement name="DTL4:BPM02" type="MARKER" pos="4.1127333" length="0"><parameters/></accElement>
+  <accElement name="DTL:Cav04:Rg15" type="RFGAP" pos="4.2662059" length="0"><parameters phase="-25.5" mode="0" aperture="0.024" aprt_type="1" E0L="0.0009228243702" E0TL="0.000734451" cavity="DTL4" TTF="0.795873"/></accElement>
+  <accElement name="DTL4:PMQ08" type="QUAD" pos="4.4165147" length="0.08"><parameters aperture="0.024" aprt_type="1" field="16.4704"/></accElement>
+  <accElement name="DTL:Cav04:Rg16" type="RFGAP" pos="4.5706851" length="0"><parameters phase="-25.5" mode="0" aperture="0.024" aprt_type="1" E0L="0.0009271455641" E0TL="0.00073639" cavity="DTL4" TTF="0.794255"/></accElement>
+  <accElement name="DTL4:DCV02" type="DCV" pos="4.7216683" length="0"><parameters B="0" effLength="1" convFactor="0.00017023" polarity="1"/></accElement>
+  <accElement name="DTL:Cav04:Rg17" type="RFGAP" pos="4.8765336" length="0"><parameters phase="-25.5" mode="0" aperture="0.024" aprt_type="1" E0L="0.0009314970157" E0TL="0.000738339" cavity="DTL4" TTF="0.792637"/></accElement>
+  <accElement name="DTL4:PMQ09" type="QUAD" pos="5.0281772" length="0.08"><parameters aperture="0.024" aprt_type="1" field="-16.3518"/></accElement>
+  <accElement name="DTL:Cav04:Rg18" type="RFGAP" pos="5.1837462" length="0"><parameters phase="-25.5" mode="0" aperture="0.024" aprt_type="1" E0L="0.0009356404596" E0TL="0.000739955" cavity="DTL4" TTF="0.790854"/></accElement>
+  <accElement name="DTL4:DCH02" type="DCH" pos="5.3360711" length="0"><parameters B="0" effLength="1" convFactor="0.00017023" polarity="1"/></accElement>
+  <accElement name="DTL:Cav04:Rg19" type="RFGAP" pos="5.492317" length="0"><parameters phase="-25.5" mode="0" aperture="0.024" aprt_type="1" E0L="0.0009400511885" E0TL="0.000741926" cavity="DTL4" TTF="0.78924"/></accElement>
+  <accElement name="DTL4:PMQ10" type="QUAD" pos="5.6453074" length="0.08"><parameters aperture="0.024" aprt_type="1" field="16.2285"/></accElement>
+  <accElement name="DTL:Cav04:Rg20" type="RFGAP" pos="5.8022404" length="0"><parameters phase="-25.5" mode="0" aperture="0.024" aprt_type="1" E0L="0.0009444733641" E0TL="0.000743888" cavity="DTL4" TTF="0.787622"/></accElement>
+  <accElement name="DTL:Cav04:Rg21" type="RFGAP" pos="6.1135112" length="0"><parameters phase="-25.5" mode="0" aperture="0.024" aprt_type="1" E0L="0.0009489494991" E0TL="0.00074588" cavity="DTL4" TTF="0.786006"/></accElement>
+  <accElement name="DTL4:PMQ11" type="QUAD" pos="6.2678149" length="0.08"><parameters aperture="0.024" aprt_type="1" field="-16.2936"/></accElement>
+  <accElement name="DTL:Cav04:Rg22" type="RFGAP" pos="6.4261237" length="0"><parameters phase="-25.5" mode="0" aperture="0.024" aprt_type="1" E0L="0.0009532316536" E0TL="0.00074755" cavity="DTL4" TTF="0.784227"/></accElement>
+  <accElement name="DTL:Cav04:Rg23" type="RFGAP" pos="6.7400723" length="0"><parameters phase="-25.5" mode="0" aperture="0.024" aprt_type="1" E0L="0.0009576304538" E0TL="0.000749455" cavity="DTL4" TTF="0.782614"/></accElement>
+  <accElement name="DTL4:PMQ12" type="QUAD" pos="6.8952521" length="0.08"><parameters aperture="0.024" aprt_type="1" field="16.3707"/></accElement>
+  <accElement name="DTL:Cav04:Rg24" type="RFGAP" pos="7.0553518" length="0"><parameters phase="-25.5" mode="0" aperture="0.024" aprt_type="1" E0L="0.0009517660867" E0TL="0.000751702" cavity="DTL4" TTF="0.789797"/></accElement>
+  <accElement name="DTL:Cav04:Rg25" type="RFGAP" pos="7.3679925" length="0"><parameters phase="-30" mode="0" aperture="0.024" aprt_type="1" E0L="0.0009579195629" E0TL="0.00075424" cavity="DTL4" TTF="0.787373"/></accElement>
+  <accElement name="DTL4:PMQ13" type="QUAD" pos="7.5224243" length="0.08"><parameters aperture="0.024" aprt_type="1" field="-16.0338"/></accElement>
+  <accElement name="DTL:Cav04:Rg26" type="RFGAP" pos="7.6823133" length="0"><parameters phase="-34" mode="0" aperture="0.024" aprt_type="1" E0L="0.0009872947484" E0TL="0.000748402" cavity="DTL4" TTF="0.758033"/></accElement>
+  <accElement name="DTL4:BCM02" type="MARKER" pos="7.8473451" length="0"><parameters/></accElement>
+  <accElement name="DTL4-END" type="MARKER" pos="10.126338" length="0"><parameters/></accElement>
+ </DTL4>
+</ess>

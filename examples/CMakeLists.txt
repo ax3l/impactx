@@ -2318,3 +2318,58 @@ add_impactx_test(quad-softedge-chromatic.py
     OFF  # analysis in situ in run script
     OFF  # no plot script yet
 )
+
+# SNS Linac: MEBT and First DTL Tank ###########
+file(COPY ${ImpactX_SOURCE_DIR}/examples/sns_linac/sns_mebt_dtl1.xml
+     DESTINATION ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/sns-linac.py)
+add_impactx_test(sns-linac.py
+    examples/sns_linac/run_sns_linac.py
+    OFF  # ImpactX MPI-parallel
+    examples/sns_linac/analysis_sns_linac.py
+    OFF  # no plot script yet
+)
+
+# Virtual Accelerator: Orbit Correction and Phase Scan in the SNS Linac ###########
+file(COPY ${ImpactX_SOURCE_DIR}/examples/sns_linac/sns_mebt_dtl1.xml
+     DESTINATION ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/sns-virtual-accelerator.MPI.py)
+add_impactx_test(sns-virtual-accelerator.MPI.py
+    examples/sns_linac/run_sns_virtual_accelerator.py
+    ON   # ImpactX MPI-parallel
+    examples/sns_linac/analysis_sns_virtual_accelerator.py
+    OFF  # no plot script yet
+)
+
+# SNS Accumulator Ring: Optics and Space Charge Tune Shift ###########
+if(ImpactX_FFT)
+    file(COPY ${ImpactX_SOURCE_DIR}/examples/sns_ring/sns_ring.madx
+         DESTINATION ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/sns-ring.py)
+    add_impactx_test(sns-ring.py
+        examples/sns_ring/run_sns_ring.py
+        OFF  # ImpactX MPI-parallel
+        examples/sns_ring/analysis_sns_ring.py
+        OFF  # no plot script yet
+    )
+endif()
+
+# ESS Linac: MEBT and DTL with 3D Space Charge ###########
+if(ImpactX_FFT)
+    file(COPY ${ImpactX_SOURCE_DIR}/examples/ess_linac/ess_mebt_dtl.xml
+         DESTINATION ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/ess-linac.py)
+    add_impactx_test(ess-linac.py
+        examples/ess_linac/run_ess_linac.py
+        OFF  # ImpactX MPI-parallel
+        examples/ess_linac/analysis_ess_linac.py
+        OFF  # no plot script yet
+    )
+endif()
+
+# ESS MEBT with Overlapping Fields of Quadrupoles and RF Gaps ###########
+file(COPY ${ImpactX_SOURCE_DIR}/examples/ess_linac/ess_mebt_dtl.xml
+          ${ImpactX_SOURCE_DIR}/examples/ess_linac/ess_mebt_gap_field.dat
+     DESTINATION ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/ess-mebt-fields.py)
+add_impactx_test(ess-mebt-fields.py
+    examples/ess_linac/run_ess_mebt_fields.py
+    OFF  # ImpactX MPI-parallel
+    examples/ess_linac/analysis_ess_mebt_fields.py
+    OFF  # no plot script yet
+)
