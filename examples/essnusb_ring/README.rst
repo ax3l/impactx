@@ -43,19 +43,21 @@ We run the following script to analyze correctness:
 
 .. _examples-essnusb-space-charge:
 
-ESSnuSB Accumulator Ring: Space Charge Tune Shift
-=================================================
+ESSnuSB Accumulator Ring: Space Charge Tune Shifts
+==================================================
 
 The beam in the ESSnuSB accumulator ring is painted to a large and uniform cross section, which limits the change of the betatron tunes by space charge.
 This example calculates the tune shift of the particles in the full beam of :math:`2.2 \times 10^{14}` protons at the end of the accumulation, with a gap of 100 ns for the extraction.
+The beam oscillates around the closed orbit with an amplitude of 5 mm, to also calculate the shift of the coherent tune from the image charges on the walls of the beam pipe.
 
-The parameters are from the `ESSnuSB conceptual design report <https://arxiv.org/abs/2206.01208>`__, Section 4.2, which also uses a slice-by-slice 2D space charge model.
-See the ``"Sliced2D"`` model of :py:attr:`impactx.ImpactX.space_charge`.
+The parameters are from the `ESSnuSB conceptual design report <https://arxiv.org/abs/2206.01208>`__, Section 4.2, which also uses a slice-by-slice 2D space charge model with an aperture of 200 mm for the image charges.
+See the ``"Sliced2D"`` model of :py:attr:`impactx.ImpactX.space_charge`, and :py:attr:`impactx.ImpactX.space_charge_pipe_shape` for the walls.
 The ring is a channel with constant focusing and the tunes of the lattice.
 All particles are within an emittance of 70 mm mrad, as in the report.
-The K-V distribution of the beam, and ends of the beam with a length of 100 ns, are assumptions of this example.
+The K-V distribution of the beam, ends of the beam with a length of 100 ns, a round pipe, and the amplitude of the oscillation are assumptions of this example.
 
 In this test, the tune shift must agree with the analytical value for the local line density, -0.020 in the center of the beam, and must be lower at the ends.
+The coherent tune shift must agree with the one from the image charges in a round pipe, -0.0010.
 As in the report, the tune spread must be less than 0.05.
 
 Run

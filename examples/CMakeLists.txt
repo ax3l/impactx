@@ -2411,6 +2411,18 @@ if(ImpactX_FFT)
     )
 endif()
 
+# SNS Accumulator Ring: Image Charges on the Beam Pipe ###########
+if(ImpactX_FFT)
+    file(COPY ${ImpactX_SOURCE_DIR}/examples/sns_ring/sns_ring.madx
+         DESTINATION ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/sns-ring-beam-pipe.MPI.py)
+    add_impactx_test(sns-ring-beam-pipe.MPI.py
+        examples/sns_ring/run_sns_beam_pipe.py
+        ON   # ImpactX MPI-parallel
+        examples/sns_ring/analysis_sns_beam_pipe.py
+        OFF  # no plot script yet
+    )
+endif()
+
 # ESSnuSB Accumulator Ring: Barrier RF ###########
 add_impactx_test(essnusb-barrier-rf.py
     examples/essnusb_ring/run_essnusb_barrier_rf.py

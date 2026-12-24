@@ -238,3 +238,42 @@ We run the following script to analyze correctness:
    .. literalinclude:: analysis_sns_instability_space_charge.py
       :language: python3
       :caption: You can copy this file from ``examples/sns_ring/analysis_sns_instability_space_charge.py``.
+
+
+.. _examples-sns-ring-beam-pipe:
+
+SNS Accumulator Ring: Image Charges on the Beam Pipe
+====================================================
+
+A beam that is not in the center of the beam pipe attracts more charges of the opposite sign on the wall that is closer.
+These image charges pull the whole beam towards this wall and change the coherent tunes, i.e., the tunes for oscillations of the center of the beam.
+The space charge force within the beam changes the tunes of the particles, but does not act on the center of the beam.
+
+A K-V beam with :math:`10^{14}` protons and an offset of 5 mm from the closed orbit is tracked for one turn in the lattice of the SNS ring, with 2.5D space charge in a round beam pipe.
+See :py:attr:`impactx.ImpactX.space_charge_pipe_shape` for the walls.
+As in the other examples for this ring, the pipe has a radius of 10 cm everywhere.
+
+In this test, the center of the beam after one turn must agree with the linear map of the ring that includes the force of the image charges.
+The walls shift the coherent tunes of this map by -0.011 in x and by -0.009 in y.
+
+Run
+---
+
+This example can be run as a **Python** script: ``python3 run_sns_beam_pipe.py``.
+For `MPI-parallel <https://www.mpi-forum.org>`__ runs, prefix this line with ``mpiexec -n 4 ...`` or ``srun -n 4 ...``, depending on the system.
+
+.. literalinclude:: run_sns_beam_pipe.py
+   :language: python3
+   :caption: You can copy this file from ``examples/sns_ring/run_sns_beam_pipe.py``.
+
+
+Analyze
+-------
+
+We run the following script to analyze correctness:
+
+.. dropdown:: Script ``analysis_sns_beam_pipe.py``
+
+   .. literalinclude:: analysis_sns_beam_pipe.py
+      :language: python3
+      :caption: You can copy this file from ``examples/sns_ring/analysis_sns_beam_pipe.py``.

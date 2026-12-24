@@ -19,6 +19,8 @@ tune = {"x": 8.24, "y": 8.31}
 protons = 2.2e14
 # 100% of the painted beam is within this emittance, Section 4.2, m
 emittance = 70.0e-6
+pipe_radius = 0.1  # overall aperture of 200 mm, Section 4.2, m
+offset = 0.005  # of the beam from the closed orbit, m
 gap = 100.0e-9  # free of beam for the extraction, s
 edge = 100.0e-9  # length of the ends of the beam, with an increasing line density, s
 
@@ -35,6 +37,9 @@ sim.n_cell = [32, 32, 64]
 sim.prob_relative = [1.1]
 sim.particle_shape = 2
 sim.space_charge_apply_longitudinal_kick = False
+sim.space_charge_pipe_shape = "elliptical"
+sim.space_charge_pipe_aperture_x = pipe_radius
+sim.space_charge_pipe_aperture_y = pipe_radius
 sim.diagnostics = False
 sim.verbose = 0
 
@@ -73,7 +78,7 @@ angle = {"x": 2.0 * np.pi * u[1], "y": 2.0 * np.pi * u[2]}
 beam = {}
 for v in ("x", "y"):
     r = np.sqrt(emittance * action[v] / k[v])
-    beam[v] = r * np.cos(angle[v])
+    beam[v] = offset + r * np.cos(angle[v])
     beam[f"p{v}"] = -r * k[v] * np.sin(angle[v])
 sim.beam.add_n_particles(
     beam["x"],
@@ -89,7 +94,7 @@ sim.beam.add_n_particles(
 
 def oscillation(sim):
     """Betatron oscillation x - i px / k of all particles, sorted by their arrival time"""
-    df = sim.beam.to_df(local=True).sort_values("position_t")
+    df = sim.beam.to_df(local=True).astype(float).sort_values("position_t")
     out = {
         v: (df[f"position_{v}"] - 1j * df[f"momentum_{v}"] / k[v]).to_numpy()
         for v in ("x", "y")
@@ -106,14 +111,32 @@ final, _ = oscillation(sim)
 results = {
     "protons": protons,
     "emittance": emittance,
+    "pipe_radius": pipe_radius,
+    "tune": tune,
     "circumference": circumference,
     "gamma": ref.gamma,
-    "t": t.tolist(),
 }
+
+
+def tune_shift(initial, final, tune):
+    """Tune from the phase advance, relative to the one without space charge"""
+    phase = np.angle(final / initial * np.exp(-2j * np.pi * tune * turns))
+    return phase / (2.0 * np.pi * turns)
+
+
+# groups of neighbors along the beam
+groups = np.array_split(np.arange(npart), 40)
+results["length"] = [ref.beta * (t[g[-1]] - t[g[0]]) for g in groups]
 for v in ("x", "y"):
-    # phase advance in addition to the one without space charge
-    phase = np.angle(final[v] / initial[v] * np.exp(-2j * np.pi * tune[v] * turns))
-    results[f"tune_shift_{v}"] = (phase / (2.0 * np.pi * turns)).tolist()
+    coherent = []
+    incoherent = []
+    for g in groups:
+        # oscillation of the center, and of the particles around the center
+        start, end = initial[v][g].mean(), final[v][g].mean()
+        coherent.append(tune_shift(start, end, tune[v]))
+        incoherent.append(tune_shift(initial[v][g] - start, final[v][g] - end, tune[v]))
+    results[f"coherent_{v}"] = np.array(coherent).tolist()
+    results[f"incoherent_{v}"] = np.array(incoherent).tolist()
 
 with open("results.json", "w") as f:
     json.dump(results, f)

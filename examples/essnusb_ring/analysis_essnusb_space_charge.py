@@ -18,21 +18,20 @@ with open("results.json") as f:
 
 gamma = results["gamma"]
 beta = math.sqrt(1.0 - 1.0 / gamma**2)
-t = np.array(results["t"])
+circumference = results["circumference"]
 
-# groups of neighbors along the beam, and their line density in 1/m
-groups = np.array_split(np.arange(t.size), 40)
-center = np.array([t[g].mean() for g in groups])
-length = np.array([beta * (t[g[-1]] - t[g[0]]) for g in groups])
-line_density = results["protons"] / len(groups) / length
+# groups of neighbors along the beam: line density in 1/m
+length = np.array(results["length"])
+line_density = results["protons"] / length.size / length
 
 for v in ("x", "y"):
-    # Tune shift of a round K-V beam that fills the ring with the local line density
-    expected = -r_p * line_density * results["circumference"]
+    # Tune shift of the particles in a round K-V beam that fills the ring with the local line
+    # density. For small oscillations of the beam, the walls of a round pipe do not change it.
+    expected = -r_p * line_density * circumference
     expected /= 2.0 * math.pi * results["emittance"] * beta**2 * gamma**3
 
-    shift = np.array(results[f"tune_shift_{v}"])
-    mean = np.array([shift[g].mean() for g in groups])
+    shift = np.array(results[f"incoherent_{v}"])
+    mean = shift.mean(axis=1)
     largest = -np.percentile(shift, 0.1)
     print(
         f"tune shift in {v}: center {mean[20]:.4f}, expected {expected[20]:.4f}, "
@@ -48,3 +47,15 @@ for v in ("x", "y"):
 
     # Reference: ESSnuSB conceptual design report, Figure 4.10: tune spread less than 0.05
     assert largest < 0.05
+
+    # Tune shift for the oscillation of the center of the beam. A beam does not push its own
+    # center, and only the image charges on the walls of the pipe contribute:
+    #   E = lambda / (2 pi eps0) * offset / pipe_radius^2 for small offsets
+    expected = -r_p * line_density * (circumference / (2.0 * math.pi)) ** 2
+    expected /= results["tune"][v] * beta**2 * gamma**3 * results["pipe_radius"] ** 2
+
+    # mean of the groups with a constant line density
+    coherent = np.mean(results[f"coherent_{v}"][2:-2])
+    expected = np.mean(expected[2:-2])
+    print(f"coherent tune shift in {v}: {coherent:.6f}, expected {expected:.6f}")
+    assert np.isclose(coherent, expected, rtol=0.03, atol=0.0)
