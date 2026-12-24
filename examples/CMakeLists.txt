@@ -2423,6 +2423,16 @@ if(ImpactX_FFT)
     )
 endif()
 
+# SNS Accumulator Ring: Injection Chicane From a 3D Field Map ###########
+file(COPY ${ImpactX_SOURCE_DIR}/examples/sns_ring/sns_ring.madx
+     DESTINATION ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/sns-ring-chicane.py)
+add_impactx_test(sns-ring-chicane.py
+    examples/sns_ring/run_sns_chicane.py
+    OFF  # ImpactX MPI-parallel
+    examples/sns_ring/analysis_sns_chicane.py
+    OFF  # no plot script yet
+)
+
 # ESSnuSB Accumulator Ring: Barrier RF ###########
 add_impactx_test(essnusb-barrier-rf.py
     examples/essnusb_ring/run_essnusb_barrier_rf.py
@@ -2461,5 +2471,13 @@ add_impactx_test(ess-mebt-fields.py
     examples/ess_linac/run_ess_mebt_fields.py
     OFF  # ImpactX MPI-parallel
     examples/ess_linac/analysis_ess_mebt_fields.py
+    OFF  # no plot script yet
+)
+
+# ESS Linac: Spoke Cavities From a 3D Field Map ###########
+add_impactx_test(ess-spoke.MPI.py
+    examples/ess_linac/run_ess_spoke.py
+    ON   # ImpactX MPI-parallel
+    examples/ess_linac/analysis_ess_spoke.py
     OFF  # no plot script yet
 )

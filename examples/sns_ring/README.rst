@@ -277,3 +277,46 @@ We run the following script to analyze correctness:
    .. literalinclude:: analysis_sns_beam_pipe.py
       :language: python3
       :caption: You can copy this file from ``examples/sns_ring/analysis_sns_beam_pipe.py``.
+
+
+.. _examples-sns-ring-chicane:
+
+SNS Accumulator Ring: 3D Field of the Injection Chicane
+=======================================================
+
+Four dipole magnets move the closed orbit of the ring by 10 cm towards the injected beam.
+The magnets are short and close to each other, so that their fringe fields overlap.
+In this example, the four magnets and the drifts between them are replaced by one 3D map of the magnetic field, see :py:class:`impactx.elements.FieldMap3D`.
+The reference particle follows its orbit in the field.
+
+The field is an analytical model that fulfills Maxwell's equations.
+The shape of its edges and the width of the poles, 60 cm, are chosen for this example and are not the ones of the accelerator.
+For measured fields or fields from a field solver, see :ref:`usage-python-field-maps`.
+
+In this test, the height of the orbit bump must agree with the one in magnets with hard edges, and the bump must be closed.
+The orbit in the bump is closer to one side of the poles, where the field is lower.
+This is a quadrupole error, which magnets with hard edges do not have.
+The changes of the linear map and of the tunes of the ring must agree with this error to first order.
+A matched beam is tracked for 50 turns, and its emittances must be conserved.
+
+Run
+---
+
+This example can be run as a **Python** script: ``python3 run_sns_chicane.py``.
+For `MPI-parallel <https://www.mpi-forum.org>`__ runs, prefix this line with ``mpiexec -n 4 ...`` or ``srun -n 4 ...``, depending on the system.
+
+.. literalinclude:: run_sns_chicane.py
+   :language: python3
+   :caption: You can copy this file from ``examples/sns_ring/run_sns_chicane.py``.
+
+
+Analyze
+-------
+
+We run the following script to analyze correctness:
+
+.. dropdown:: Script ``analysis_sns_chicane.py``
+
+   .. literalinclude:: analysis_sns_chicane.py
+      :language: python3
+      :caption: You can copy this file from ``examples/sns_ring/analysis_sns_chicane.py``.
