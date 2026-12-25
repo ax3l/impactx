@@ -13,7 +13,7 @@ import math
 
 import numpy as np
 
-from impactx import elements
+from impactx import CoordSystem, coordinate_transformation, elements
 
 from .instruments import BeamPositionMonitor, CurrentMonitor, Screen, WireScanner
 
@@ -58,6 +58,9 @@ def _restore_beam(beam, state):
     """Replace the reference particle and the particles of this MPI rank"""
     ref, particles = state
     beam.clear_particles()
+    # a tracking that stopped with an error in the space charge model leaves the beam at fixed t
+    if beam.coord_system != CoordSystem.s:
+        coordinate_transformation(beam, CoordSystem.s)
     beam.set_ref_particle(ref)
     if particles is not None:
         x, y, t, px, py, pt, w = particles

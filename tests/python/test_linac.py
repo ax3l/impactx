@@ -13,7 +13,16 @@ import numpy as np
 import pytest
 from scipy.integrate import trapezoid
 
-from impactx import Config, ImpactX, distribution, elements, push, twiss
+from impactx import (
+    Config,
+    CoordSystem,
+    ImpactX,
+    coordinate_transformation,
+    distribution,
+    elements,
+    push,
+    twiss,
+)
 from impactx.linac import (
     BeamPositionMonitor,
     Cavity,
@@ -635,3 +644,15 @@ def test_model_lost_particles(sim, linac):
     model.reset_optics()
     model.track()
     assert lost() == design
+
+
+def test_model_after_error(sim, linac):
+    """The model can track again after a tracking that stopped in the space charge model"""
+    add_beam(sim)
+    model = LinacModel(sim, linac, BUNCH_FREQUENCY, [BeamPositionMonitor("BPM2", 8e8)])
+    design = model.get_measurements()
+
+    coordinate_transformation(sim.beam, CoordSystem.t)
+    model.force_track()
+    assert sim.beam.coord_system == CoordSystem.s
+    assert model.get_measurements() == design
