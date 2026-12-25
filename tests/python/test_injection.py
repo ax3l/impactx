@@ -19,6 +19,7 @@ from impactx.injection import (
     Injector,
     Joho,
     OrbitBump,
+    ParticleBeam,
     UniformBunch,
     root_waveform,
     stripping_fractions,
@@ -273,4 +274,44 @@ def test_injector(sim):
 
     copper = elements.Foil(areal_density=1.0, material="copper")
     with pytest.raises(ValueError, match="only known for carbon"):
-        Injector(None, None, None, 1, 1.0, 1, foil=copper)
+        Injector(npart=1, charge_C=1.0, turns=1, foil=copper)
+
+
+def test_particle_beam(sim):
+    """Injection of particles from another beam, with correlations between the planes"""
+    npart = 10_000
+    rng = np.random.default_rng(seed=3)
+    x, y, pt = rng.normal(0.0, 1.0e-3, (3, 500))
+    given = np.array([x, 0.1 * x, y, 0.2 * x, 0.0 * x, pt])
+    w = np.where(x > 0.0, 3.0, 0.0)
+
+    beam = ParticleBeam(*given, w=w)
+    sim.lattice.append(elements.Marker(name="start"))
+    sim.hook["before_period"] = Injector(
+        beam=beam, npart=npart, charge_C=1.0e-9, turns=1
+    )
+    sim.track_particles()
+    df = sim.beam.to_df(local=True)
+    assert len(df) == npart
+    columns = ["position_x", "momentum_x", "position_y", "momentum_y"]
+    columns += ["position_t", "momentum_t"]
+    particles = df[columns].to_numpy().T
+
+    # only particles of the other beam with a weight, and each of them about equally often
+    selected = given[:, w > 0.0]
+    index = np.argmin(np.abs(particles[0][:, None] - selected[0]), axis=1)
+    np.testing.assert_allclose(particles, selected[:, index], rtol=1.0e-5, atol=1.0e-9)
+    n = selected.shape[1]
+    times = np.bincount(index, minlength=n)
+    chi2 = np.sum((times - npart / n) ** 2) / (npart / n)
+    assert abs(chi2 - n) < 6.0 * math.sqrt(2.0 * n)
+
+    with pytest.raises(ValueError, match="weight"):
+        ParticleBeam(*given, w=-w)
+    with pytest.raises(ValueError, match="arrays"):
+        ParticleBeam(*np.zeros((6, 0)))
+    plane = Joho(1.0, 1.0e-7, beta=10.0)
+    with pytest.raises(ValueError, match="either"):
+        Injector(x=plane, y=plane, npart=1, charge_C=1.0, turns=1)
+    with pytest.raises(ValueError, match="either"):
+        Injector(x=plane, beam=beam, npart=1, charge_C=1.0, turns=1)

@@ -157,6 +157,38 @@ class UniformBunch:
         return t, pt
 
 
+class ParticleBeam:
+    """Draws particles from a given beam, with all correlations between the planes
+
+    Use this for a beam that was tracked before, e.g., through an
+    :py:class:`impactx.elements.LaserStripping`.
+
+    Parameters
+    ----------
+    x, px, y, py, t, pt : array_like
+        Phase space of the particles, relative to the reference particle. Every MPI rank draws
+        from its own arrays.
+    w : array_like, optional
+        weights of the particles, all equal by default
+    """
+
+    def __init__(self, x, px, y, py, t, pt, w=None):
+        self.particles = np.array([x, px, y, py, t, pt], dtype=np.float64)
+        if self.particles.ndim != 2 or self.particles.shape[1] == 0:
+            raise ValueError("ParticleBeam: needs one-dimensional arrays of particles")
+        self.probability = None
+        if w is not None:
+            w = np.asarray(w, dtype=np.float64)
+            if w.shape != self.particles.shape[1:] or np.any(w < 0.0) or w.sum() == 0.0:
+                raise ValueError("ParticleBeam: needs a positive weight per particle")
+            self.probability = w / w.sum()
+
+    def __call__(self, npart, turn, rng):
+        """Draw positions and momenta"""
+        size = self.particles.shape[1]
+        return self.particles[:, rng.choice(size, npart, p=self.probability)]
+
+
 def _on_foil(foil, x, y):
     """Which positions are on the foil?"""
     angle = math.radians(foil.rotation)
@@ -190,6 +222,9 @@ class Injector:
         particle. These are functions of the number of particles, the turn, and a
         ``numpy.random.Generator``, which return the arrays of the positions and momenta, e.g.,
         :py:class:`Joho` and :py:class:`UniformBunch`.
+    beam : callable
+        Distribution in (x, px, y, py, t, pt) instead of the ones in the planes, a function that
+        returns all six arrays, e.g., :py:class:`ParticleBeam`.
     npart : int
         number of simulation particles per turn, on all MPI ranks together
     charge_C : float
@@ -203,12 +238,28 @@ class Injector:
         seed of the random numbers
     """
 
-    def __init__(self, x, y, t, npart, charge_C, turns, foil=None, seed=0):
+    def __init__(
+        self,
+        x=None,
+        y=None,
+        t=None,
+        *,
+        npart,
+        charge_C,
+        turns,
+        beam=None,
+        foil=None,
+        seed=0,
+    ):
         if foil is not None and foil.material != "carbon":
             raise ValueError("The stripping cross sections are only known for carbon")
+        planes = [plane is not None for plane in (x, y, t)]
+        if any(planes) if beam is not None else not all(planes):
+            raise ValueError("Injector: needs either x, y and t, or a beam")
         self.x = x
         self.y = y
         self.t = t
+        self.beam = beam
         self.npart = npart
         self.charge_C = charge_C
         self.turns = turns
@@ -256,9 +307,12 @@ class Injector:
             nranks = amr.ParallelDescriptor.NProcs()
         n = self.npart // nranks + (1 if rank < self.npart % nranks else 0)
         rng = np.random.default_rng([self.seed, turn, rank])
-        x, px = self.x(n, turn, rng)
-        y, py = self.y(n, turn, rng)
-        t, pt = self.t(n, turn, rng)
+        if self.beam is not None:
+            x, px, y, py, t, pt = self.beam(n, turn, rng)
+        else:
+            x, px = self.x(n, turn, rng)
+            y, py = self.y(n, turn, rng)
+            t, pt = self.t(n, turn, rng)
 
         beam = sim.beam
         ref = beam.ref

@@ -3947,7 +3947,7 @@ Injection into Rings
 The module ``impactx.injection`` adds particles to the beam in every turn, e.g., for charge-exchange injection of negative hydrogen ions through a stripping foil, and moves the closed orbit at the injection point to paint the beam.
 See the :ref:`SNS example <examples-sns-ring-injection>`.
 
-.. py:class:: impactx.injection.Injector(x, y, t, npart, charge_C, turns, foil=None, seed=0)
+.. py:class:: impactx.injection.Injector(x=None, y=None, t=None, *, npart, charge_C, turns, beam=None, foil=None, seed=0)
 
    Adds protons to the beam at the start of every turn.
    The injection point is the start of the lattice.
@@ -3978,6 +3978,7 @@ See the :ref:`SNS example <examples-sns-ring-injection>`.
    :param x: distribution of (x, px), relative to the reference particle: a function of the number of particles, the turn, and a ``numpy.random.Generator``, which returns the arrays of positions and momenta, e.g., :py:class:`~impactx.injection.Joho`
    :param y: distribution of (y, py)
    :param t: distribution of (t, pt), e.g., :py:class:`~impactx.injection.UniformBunch`
+   :param beam: distribution of (x, px, y, py, t, pt) instead of the ones in the planes: a function that returns all six arrays, e.g., :py:class:`~impactx.injection.ParticleBeam`
    :param npart: number of simulation particles per turn, on all MPI ranks together
    :param charge_C: charge that arrives at the injection point per turn in C
    :param turns: number of turns with injection
@@ -4019,6 +4020,14 @@ See the :ref:`SNS example <examples-sns-ring-injection>`.
    :param t_max: end of the injected bunch in m
    :param pt: mean energy deviation, as in the phase space variable ``pt``
    :param sigma_pt: rms energy spread
+
+.. py:class:: impactx.injection.ParticleBeam(x, px, y, py, t, pt, w=None)
+
+   Draws particles from a given beam, with all correlations between the planes.
+   Use this for a beam that was tracked before, e.g., through an :py:class:`impactx.elements.LaserStripping`.
+
+   :param x, px, y, py, t, pt: arrays of the phase space of the particles, relative to the reference particle; every MPI rank draws from its own arrays
+   :param w: weights of the particles, all equal by default
 
 .. py:class:: impactx.injection.OrbitBump(lattice, ref, xkickers=(), ykickers=())
 
