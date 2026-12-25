@@ -2433,6 +2433,18 @@ add_impactx_test(sns-ring-beam-loading.py
     OFF  # no plot script yet
 )
 
+# Dipole mode of the RF cavities of the SNS accumulator ring ##################
+#
+# copy MAD-X lattice file
+file(COPY ${ImpactX_SOURCE_DIR}/examples/sns_ring/sns_ring.madx
+     DESTINATION ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/sns-ring-dipole-mode.py)
+add_impactx_test(sns-ring-dipole-mode.py
+    examples/sns_ring/run_sns_dipole_mode.py
+    OFF  # ImpactX MPI-parallel
+    examples/sns_ring/analysis_sns_dipole_mode.py
+    OFF  # no plot script yet
+)
+
 # SNS Accumulator Ring: Instability With Space Charge ###########
 if(ImpactX_FFT)
     file(COPY ${ImpactX_SOURCE_DIR}/examples/sns_ring/sns_ring.madx

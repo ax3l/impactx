@@ -412,3 +412,58 @@ References:
 
 * M. Blaskiewicz et al., *Ring RF and Longitudinal Dynamics in the SNS*, Proc. EPAC 2000, `TUP3B03 <https://accelconf.web.cern.ch/e00/PAPERS/TUP3B03.pdf>`__
 * M. Blaskiewicz et al., *RF System for the SNS Accumulator Ring*, Proc. PAC 2001, `ROAA007 <https://jacow.org/p01/papers/ROAA007.pdf>`__
+
+
+.. _examples-sns-ring-dipole-mode:
+
+SNS Accumulator Ring: Dipole Mode of the RF Cavities
+====================================================
+
+The RF cavities for the first harmonic have a horizontal dipole mode with a high quality factor.
+Its impedance was measured on a prototype with and without rods that damp the mode, see the reference.
+The values in this example are read from a figure of this publication:
+
+* without rods: 6 kΩ/m at 17.65 MHz with a quality factor of 150
+* with rods: 3.2 kΩ/m at 17.82 MHz with a quality factor of 70
+
+The mode can drive a horizontal instability of the beam, and its voltage lasts for several turns.
+See :py:class:`impactx.elements.TransverseResonator` and the :ref:`theory of ring impedances <theory-ring-impedances>`.
+
+In this example, a coasting beam with :math:`1.5 \times 10^{14}` protons at 1 GeV oscillates with 23 waves around the ring, as seen at a fixed time, and passes the cavities in 800 turns.
+The cavities see this oscillation with the frequency :math:`(23 - Q_x) f_0`, which depends on the horizontal tune :math:`Q_x`.
+The mode is narrow compared to the revolution frequency :math:`f_0`, so the growth of the oscillation depends on the tune:
+for the tune of the lattice, 6.18, the oscillation is close to the resonance of the cavities with rods, and grows faster than without rods.
+For a tune of 6.315, it is at the resonance of the cavities without rods, and the rods slow down the growth by a factor of five.
+
+The model is simplified: the ring is a linear map, and all particles have the same energy.
+A spread of the energy damps the oscillation, and space charge can remove this damping, see :ref:`examples-sns-ring-instability-space-charge`.
+Smaller modes at other frequencies are not included.
+
+In this test, the amplitude of the oscillation in every turn and the voltage of the cavities must agree with an independent tracking, which sums the wakefields of all particles without a grid.
+The growth rates must agree with the impedance at the frequency of the oscillation.
+
+Run
+---
+
+This example can be run as a **Python** script: ``python3 run_sns_dipole_mode.py``.
+
+.. literalinclude:: run_sns_dipole_mode.py
+   :language: python3
+   :caption: You can copy this file from ``examples/sns_ring/run_sns_dipole_mode.py``.
+
+
+Analyze
+-------
+
+We run the following script to analyze correctness:
+
+.. dropdown:: Script ``analysis_sns_dipole_mode.py``
+
+   .. literalinclude:: analysis_sns_dipole_mode.py
+      :language: python3
+      :caption: You can copy this file from ``examples/sns_ring/analysis_sns_dipole_mode.py``.
+
+
+Reference:
+
+* H. Hahn, M. Blaskiewicz, D. Davino, *Coupling Impedance Measurements of the SNS RF Cavity and Extraction Kicker Magnet*, Proc. PAC 2003, p. 3035, `RPPB010 <https://proceedings.jacow.org/p03/PAPERS/RPPB010.PDF>`__
