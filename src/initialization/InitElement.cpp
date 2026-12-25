@@ -308,7 +308,10 @@ namespace detail
             detail::queryAddResize(pp_element, "ttf_S", ttf_S);
             pp_element.queryAdd("driven", driven);
 
-            m_lattice.emplace_back( RFGap(V, freq, phase, ttf_T, ttf_S, driven, a["dx"], a["dy"], a["rotation_degree"], b["aperture_x"], b["aperture_y"], element_name) );
+            m_lattice.emplace_back( RFGap(
+                V, freq, phase, ttf_T, ttf_S, driven, a["dx"], a["dy"], a["rotation_degree"],
+                b["aperture_x"], b["aperture_y"], element_name
+            ) );
         } else if (element_type == "rfwaveform")
         {
             auto a = detail::query_alignment<RFWaveform>(pp_element);
@@ -320,7 +323,10 @@ namespace detail
             pp_element.getWithParser("circumference", circumference);
             detail::queryAddResize(pp_element, "waveform", waveform);
 
-            m_lattice.emplace_back( RFWaveform(V, waveform, circumference, a["dx"], a["dy"], a["rotation_degree"], b["aperture_x"], b["aperture_y"], element_name) );
+            m_lattice.emplace_back( RFWaveform(
+                V, waveform, circumference, a["dx"], a["dy"], a["rotation_degree"],
+                b["aperture_x"], b["aperture_y"], element_name
+            ) );
         } else if (element_type == "longitudinal_impedance")
         {
             amrex::ParticleReal circumference;
@@ -330,7 +336,10 @@ namespace detail
             pp_element.queryAddWithParser("geometry_factor", geometry_factor);
             pp_element.queryAddWithParser("num_harmonics", num_harmonics);
 
-            m_lattice.emplace_back( LongitudinalImpedance(circumference, detail::query_impedance(pp_element), geometry_factor, num_harmonics, element_name) );
+            m_lattice.emplace_back( LongitudinalImpedance(
+                circumference, detail::query_impedance(pp_element), geometry_factor, num_harmonics,
+                element_name
+            ) );
         } else if (element_type == "longitudinal_resonator")
         {
             amrex::ParticleReal circumference, shunt_impedance, quality_factor, resonance;
@@ -343,7 +352,10 @@ namespace detail
             pp_element.queryAdd("steady_state", steady_state);
             pp_element.queryAddWithParser("num_harmonics", num_harmonics);
 
-            m_lattice.emplace_back( LongitudinalResonator(circumference, shunt_impedance, quality_factor, resonance, steady_state, num_harmonics, element_name) );
+            m_lattice.emplace_back( LongitudinalResonator(
+                circumference, shunt_impedance, quality_factor, resonance, steady_state,
+                num_harmonics, element_name
+            ) );
         } else if (element_type == "transverse_impedance")
         {
             std::string plane;
@@ -357,7 +369,10 @@ namespace detail
             pp_element.queryAddWithParser("alpha", alpha);
             pp_element.queryAddWithParser("num_harmonics", num_harmonics);
 
-            m_lattice.emplace_back( TransverseImpedance(amrex::getEnum<TransverseImpedance::Plane>(plane), circumference, tune, beta, alpha, detail::query_impedance(pp_element), num_harmonics, element_name) );
+            m_lattice.emplace_back( TransverseImpedance(
+                amrex::getEnum<TransverseImpedance::Plane>(plane), circumference, tune, beta,
+                alpha, detail::query_impedance(pp_element), num_harmonics, element_name
+            ) );
         } else if (element_type == "electron_cloud")
         {
             amrex::ParticleReal length, density, pipe_aperture_x, pipe_aperture_y;
@@ -372,8 +387,12 @@ namespace detail
             pp_element.queryAdd("pipe_shape", pipe_shape);
             pp_element.getWithParser("pipe_aperture_x", pipe_aperture_x);
             pp_element.getWithParser("pipe_aperture_y", pipe_aperture_y);
-            if (pp_element.queryWithParser("cloud_size_x", cloud_size)) { cloud_size_x = cloud_size; }
-            if (pp_element.queryWithParser("cloud_size_y", cloud_size)) { cloud_size_y = cloud_size; }
+            if (pp_element.queryWithParser("cloud_size_x", cloud_size)) {
+                cloud_size_x = cloud_size;
+            }
+            if (pp_element.queryWithParser("cloud_size_y", cloud_size)) {
+                cloud_size_y = cloud_size;
+            }
             pp_element.queryAddWithParser("num_cells", num_cells);
             pp_element.queryAddWithParser("num_steps", num_steps);
             pp_element.queryAddWithParser("num_electrons", num_electrons);
@@ -383,7 +402,10 @@ namespace detail
                 static_cast<amrex::Real>(pipe_aperture_x),
                 static_cast<amrex::Real>(pipe_aperture_y)
             };
-            m_lattice.emplace_back( ElectronCloud(length, density, pipe, cloud_size_x, cloud_size_y, num_cells, num_steps, num_electrons, element_name) );
+            m_lattice.emplace_back( ElectronCloud(
+                length, density, pipe, cloud_size_x, cloud_size_y, num_cells, num_steps,
+                num_electrons, element_name
+            ) );
         } else if (element_type == "transverse_resonator")
         {
             std::string plane;
@@ -396,7 +418,10 @@ namespace detail
             pp_element.getWithParser("resonance", resonance);
             pp_element.queryAddWithParser("num_harmonics", num_harmonics);
 
-            m_lattice.emplace_back( TransverseResonator(amrex::getEnum<TransverseResonator::Plane>(plane), circumference, shunt_impedance, quality_factor, resonance, num_harmonics, element_name) );
+            m_lattice.emplace_back( TransverseResonator(
+                amrex::getEnum<TransverseResonator::Plane>(plane), circumference, shunt_impedance,
+                quality_factor, resonance, num_harmonics, element_name
+            ) );
         } else if (element_type == "detuning_impedance")
         {
             std::string plane;
@@ -406,7 +431,10 @@ namespace detail
             pp_element.getWithParser("circumference", circumference);
             pp_element.queryAddWithParser("num_harmonics", num_harmonics);
 
-            m_lattice.emplace_back( DetuningImpedance(amrex::getEnum<DetuningImpedance::Plane>(plane), circumference, detail::query_impedance(pp_element), num_harmonics, element_name) );
+            m_lattice.emplace_back( DetuningImpedance(
+                amrex::getEnum<DetuningImpedance::Plane>(plane), circumference,
+                detail::query_impedance(pp_element), num_harmonics, element_name
+            ) );
         } else if (element_type == "onaxis_fieldmap")
         {
             auto const [ds, nslice] = detail::query_ds(pp_element, nslice_default);
@@ -432,7 +460,11 @@ namespace detail
             pp_element.queryAddWithParser("gscale", gscale);
             pp_element.queryAddWithParser("mapsteps", mapsteps);
 
-            m_lattice.emplace_back( OnAxisFieldMap(ds, ez, escale, freq, phase, bz, bscale, gradient, gscale, a["dx"], a["dy"], a["rotation_degree"], b["aperture_x"], b["aperture_y"], mapsteps, nslice, element_name) );
+            m_lattice.emplace_back( OnAxisFieldMap(
+                ds, ez, escale, freq, phase, bz, bscale, gradient, gscale, a["dx"], a["dy"],
+                a["rotation_degree"], b["aperture_x"], b["aperture_y"], mapsteps, nslice,
+                element_name
+            ) );
         } else if (element_type == "fieldmap_3d")
         {
             auto a = detail::query_alignment<FieldMap3D>(pp_element);
@@ -466,7 +498,11 @@ namespace detail
             pp_element.queryAddWithParser("int_order", int_order);
             pp_element.queryAddWithParser("mapsteps", mapsteps);
 
-            m_lattice.emplace_back( FieldMap3D(ds, std::make_shared<FieldMap const>(std::move(file.map)), bscale, escale, freq, phase, follow_orbit, x_in, phi_in, a["dx"], a["dy"], a["rotation_degree"], b["aperture_x"], b["aperture_y"], int_order, mapsteps, nslice, element_name) );
+            m_lattice.emplace_back( FieldMap3D(
+                ds, std::make_shared<FieldMap const>(std::move(file.map)), bscale, escale, freq,
+                phase, follow_orbit, x_in, phi_in, a["dx"], a["dy"], a["rotation_degree"],
+                b["aperture_x"], b["aperture_y"], int_order, mapsteps, nslice, element_name
+            ) );
         } else if (element_type == "foil")
         {
             auto a = detail::query_alignment<Foil>(pp_element);
@@ -480,7 +516,10 @@ namespace detail
             pp_element.queryAddWithParser("half_size_x", half_size_x);
             pp_element.queryAddWithParser("half_size_y", half_size_y);
 
-            m_lattice.emplace_back( Foil(areal_density, amrex::getEnum<Foil::Material>(material), half_size_x, half_size_y, a["dx"], a["dy"], a["rotation_degree"], element_name) );
+            m_lattice.emplace_back( Foil(
+                areal_density, amrex::getEnum<Foil::Material>(material), half_size_x, half_size_y,
+                a["dx"], a["dy"], a["rotation_degree"], element_name
+            ) );
         } else if (element_type == "laser_stripping")
         {
             auto a = detail::query_alignment<LaserStripping>(pp_element);
@@ -513,7 +552,10 @@ namespace detail
             detail::queryAddResize(pp_element, "laser_curvature_x", lasers.curvature_x);
             detail::queryAddResize(pp_element, "laser_curvature_y", lasers.curvature_y);
 
-            m_lattice.emplace_back( LaserStripping(ds, std::make_shared<FieldMap const>(std::move(file.map)), lasers, bscale, a["dx"], a["dy"], a["rotation_degree"], mapsteps, element_name) );
+            m_lattice.emplace_back( LaserStripping(
+                ds, std::make_shared<FieldMap const>(std::move(file.map)), lasers, bscale, a["dx"],
+                a["dy"], a["rotation_degree"], mapsteps, element_name
+            ) );
         } else if (element_type == "collimator")
         {
             auto const [ds, nslice] = detail::query_ds(pp_element, nslice_default);
@@ -532,7 +574,12 @@ namespace detail
             pp_element.queryAdd("action", action);
             pp_element.queryAddWithParser("density", density);
 
-            m_lattice.emplace_back( Collimator(ds, amrex::getEnum<Collimator::Material>(material), aperture_x, aperture_y, amrex::getEnum<Collimator::Shape>(shape), amrex::getEnum<Collimator::Action>(action), density, a["dx"], a["dy"], a["rotation_degree"], nslice, element_name) );
+            m_lattice.emplace_back( Collimator(
+                ds, amrex::getEnum<Collimator::Material>(material), aperture_x, aperture_y,
+                amrex::getEnum<Collimator::Shape>(shape),
+                amrex::getEnum<Collimator::Action>(action), density, a["dx"], a["dy"],
+                a["rotation_degree"], nslice, element_name
+            ) );
         } else if (element_type == "longitudinal_aperture")
         {
             amrex::ParticleReal aperture_t = LongitudinalAperture::DEFAULT_aperture;
@@ -544,7 +591,9 @@ namespace detail
             pp_element.queryAddWithParser("offset_t", offset_t);
             pp_element.queryAddWithParser("offset_pt", offset_pt);
 
-            m_lattice.emplace_back( LongitudinalAperture(aperture_t, aperture_pt, offset_t, offset_pt, element_name) );
+            m_lattice.emplace_back( LongitudinalAperture(
+                aperture_t, aperture_pt, offset_t, offset_pt, element_name
+            ) );
         } else if (element_type == "multipole")
         {
             auto a = detail::query_alignment<Multipole>(pp_element);

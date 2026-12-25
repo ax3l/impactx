@@ -20,13 +20,13 @@
 #include <pybind11/numpy.h>
 
 #include <complex>
+#include <cstddef>
 #include <map>
 #include <memory>
 #include <optional>
 #include <stdexcept>
 #include <array>
 #include <algorithm>
-#include <cstddef>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -978,7 +978,12 @@ void init_elements(py::module& m)
     register_reverse(py_Aperture);
     register_copy(py_Aperture);
 
-    py::class_<LongitudinalAperture, elements::mixin::Named, elements::mixin::Thin, py::smart_holder> py_LongitudinalAperture(me, "LongitudinalAperture");
+    py::class_<
+        LongitudinalAperture,
+        elements::mixin::Named,
+        elements::mixin::Thin,
+        py::smart_holder
+    > py_LongitudinalAperture(me, "LongitudinalAperture");
     py_LongitudinalAperture
         .def("__repr__",
              [](LongitudinalAperture const & ap) {
@@ -1019,22 +1024,30 @@ void init_elements(py::module& m)
         )
         .def_property("aperture_t",
             [](LongitudinalAperture & ap) { return ap.m_aperture_t; },
-            [](LongitudinalAperture & ap, amrex::ParticleReal aperture_t) { ap.m_aperture_t = aperture_t; },
+            [](LongitudinalAperture & ap, amrex::ParticleReal aperture_t) {
+                ap.m_aperture_t = aperture_t;
+            },
             "half-width of the accepted range in t in m; zero or less removes this boundary"
         )
         .def_property("aperture_pt",
             [](LongitudinalAperture & ap) { return ap.m_aperture_pt; },
-            [](LongitudinalAperture & ap, amrex::ParticleReal aperture_pt) { ap.m_aperture_pt = aperture_pt; },
+            [](LongitudinalAperture & ap, amrex::ParticleReal aperture_pt) {
+                ap.m_aperture_pt = aperture_pt;
+            },
             "half-width of the accepted range in pt; zero or less removes this boundary"
         )
         .def_property("offset_t",
             [](LongitudinalAperture & ap) { return ap.m_offset_t; },
-            [](LongitudinalAperture & ap, amrex::ParticleReal offset_t) { ap.m_offset_t = offset_t; },
+            [](LongitudinalAperture & ap, amrex::ParticleReal offset_t) {
+                ap.m_offset_t = offset_t;
+            },
             "center of the accepted range in t in m"
         )
         .def_property("offset_pt",
             [](LongitudinalAperture & ap) { return ap.m_offset_pt; },
-            [](LongitudinalAperture & ap, amrex::ParticleReal offset_pt) { ap.m_offset_pt = offset_pt; },
+            [](LongitudinalAperture & ap, amrex::ParticleReal offset_pt) {
+                ap.m_offset_pt = offset_pt;
+            },
             "center of the accepted range in pt"
         )
     ;
@@ -1042,7 +1055,12 @@ void init_elements(py::module& m)
     register_reverse(py_LongitudinalAperture);
     register_copy(py_LongitudinalAperture);
 
-    py::class_<LongitudinalImpedance, elements::mixin::Named, elements::mixin::Thin, py::smart_holder> py_LongitudinalImpedance(me, "LongitudinalImpedance");
+    py::class_<
+        LongitudinalImpedance,
+        elements::mixin::Named,
+        elements::mixin::Thin,
+        py::smart_holder
+    > py_LongitudinalImpedance(me, "LongitudinalImpedance");
     py_LongitudinalImpedance
         .def("__repr__",
              [](LongitudinalImpedance const & el) {
@@ -1095,7 +1113,9 @@ void init_elements(py::module& m)
         )
         .def_property("circumference",
             [](LongitudinalImpedance & el) { return el.m_circumference; },
-            [](LongitudinalImpedance & el, amrex::ParticleReal circumference) { el.set_circumference(circumference); },
+            [](LongitudinalImpedance & el, amrex::ParticleReal circumference) {
+                el.set_circumference(circumference);
+            },
             "circumference of the ring in m"
         )
         .def_property_readonly("frequency",
@@ -1124,7 +1144,9 @@ void init_elements(py::module& m)
         )
         .def_property("num_harmonics",
             [](LongitudinalImpedance & el) { return el.m_num_harmonics; },
-            [](LongitudinalImpedance & el, int num_harmonics) { el.set_num_harmonics(num_harmonics); },
+            [](LongitudinalImpedance & el, int num_harmonics) {
+                el.set_num_harmonics(num_harmonics);
+            },
             "number of harmonics of the revolution frequency"
         )
         .def_property("geometry_factor",
@@ -1138,7 +1160,12 @@ void init_elements(py::module& m)
     register_reverse(py_LongitudinalImpedance);
     register_copy(py_LongitudinalImpedance);
 
-    py::class_<LongitudinalResonator, elements::mixin::Named, elements::mixin::Thin, py::smart_holder> py_LongitudinalResonator(me, "LongitudinalResonator");
+    py::class_<
+        LongitudinalResonator,
+        elements::mixin::Named,
+        elements::mixin::Thin,
+        py::smart_holder
+    > py_LongitudinalResonator(me, "LongitudinalResonator");
     py_LongitudinalResonator
         .def("__repr__",
              [](LongitudinalResonator const & el) {
@@ -1185,12 +1212,16 @@ void init_elements(py::module& m)
         )
         .def_property("circumference",
             [](LongitudinalResonator & el) { return el.m_circumference; },
-            [](LongitudinalResonator & el, amrex::ParticleReal circumference) { el.set_circumference(circumference); },
+            [](LongitudinalResonator & el, amrex::ParticleReal circumference) {
+                el.set_circumference(circumference);
+            },
             "circumference of the ring in m"
         )
         .def_property("shunt_impedance",
             [](LongitudinalResonator & el) { return el.m_resonator.m_shunt_impedance; },
-            [](LongitudinalResonator & el, amrex::ParticleReal R) { el.m_resonator.m_shunt_impedance = R; },
+            [](LongitudinalResonator & el, amrex::ParticleReal R) {
+                el.m_resonator.m_shunt_impedance = R;
+            },
             "shunt impedance in Ohm"
         )
         .def_property("quality_factor",
@@ -1200,7 +1231,9 @@ void init_elements(py::module& m)
         )
         .def_property("resonance",
             [](LongitudinalResonator & el) { return el.m_resonator.m_resonance; },
-            [](LongitudinalResonator & el, amrex::ParticleReal resonance) { el.set_resonance(resonance); },
+            [](LongitudinalResonator & el, amrex::ParticleReal resonance) {
+                el.set_resonance(resonance);
+            },
             "resonance frequency in Hz"
         )
         .def_property("steady_state",
@@ -1210,13 +1243,18 @@ void init_elements(py::module& m)
         )
         .def_property("num_harmonics",
             [](LongitudinalResonator & el) { return el.m_num_harmonics; },
-            [](LongitudinalResonator & el, int num_harmonics) { el.set_num_harmonics(num_harmonics); },
+            [](LongitudinalResonator & el, int num_harmonics) {
+                el.set_num_harmonics(num_harmonics);
+            },
             "number of harmonics of the revolution frequency"
         )
         .def_property("voltage",
             [](LongitudinalResonator & el) { return el.m_voltage; },
-            [](LongitudinalResonator & el, std::optional<std::complex<double>> voltage) { el.m_voltage = voltage; },
-            "Complex voltage in V that the beam induced in all previous turns, at the next passage\n"
+            [](LongitudinalResonator & el, std::optional<std::complex<double>> voltage) {
+                el.m_voltage = voltage;
+            },
+            "Complex voltage in V that the beam induced in all previous turns, at the next "
+            "passage\n"
             "of the reference particle, or None before the first passage. The real part changes\n"
             "the energy of the particles. Set it to None to start again."
         )
@@ -1441,7 +1479,13 @@ void init_elements(py::module& m)
     register_reverse(py_ChrAcc);
     register_copy(py_ChrAcc);
 
-    py::class_<Collimator, elements::mixin::Named, elements::mixin::Thick, elements::mixin::Alignment, py::smart_holder> py_Collimator(me, "Collimator");
+    py::class_<
+        Collimator,
+        elements::mixin::Named,
+        elements::mixin::Thick,
+        elements::mixin::Alignment,
+        py::smart_holder
+    > py_Collimator(me, "Collimator");
     py_Collimator
         .def("__repr__",
              [](Collimator const & col) {
@@ -1622,7 +1666,12 @@ void init_elements(py::module& m)
     register_reverse(py_ConstF);
     register_copy(py_ConstF);
 
-    py::class_<DetuningImpedance, elements::mixin::Named, elements::mixin::Thin, py::smart_holder> py_DetuningImpedance(me, "DetuningImpedance");
+    py::class_<
+        DetuningImpedance,
+        elements::mixin::Named,
+        elements::mixin::Thin,
+        py::smart_holder
+    > py_DetuningImpedance(me, "DetuningImpedance");
     py_DetuningImpedance
         .def("__repr__",
              [](DetuningImpedance const & el) {
@@ -1672,7 +1721,8 @@ void init_elements(py::module& m)
              py::arg("imag"),
              py::arg("num_harmonics") = DetuningImpedance::DEFAULT_num_harmonics,
              py::arg("name") = py::none(),
-             "The detuning (quadrupolar) impedance of a ring in one plane, concentrated at one position."
+             "The detuning (quadrupolar) impedance of a ring in one plane, concentrated at one "
+             "position."
         )
         .def_property("plane",
             [](DetuningImpedance & el) { return amrex::getEnumNameString(el.m_plane); },
@@ -1683,7 +1733,9 @@ void init_elements(py::module& m)
         )
         .def_property("circumference",
             [](DetuningImpedance & el) { return el.m_circumference; },
-            [](DetuningImpedance & el, amrex::ParticleReal circumference) { el.set_circumference(circumference); },
+            [](DetuningImpedance & el, amrex::ParticleReal circumference) {
+                el.set_circumference(circumference);
+            },
             "circumference of the ring in m"
         )
         .def_property_readonly("frequency",
@@ -2001,7 +2053,12 @@ void init_elements(py::module& m)
     register_reverse(py_Drift);
     register_copy(py_Drift);
 
-    py::class_<ElectronCloud, elements::mixin::Named, elements::mixin::Thin, py::smart_holder> py_ElectronCloud(me, "ElectronCloud");
+    py::class_<
+        ElectronCloud,
+        elements::mixin::Named,
+        elements::mixin::Thin,
+        py::smart_holder
+    > py_ElectronCloud(me, "ElectronCloud");
     py_ElectronCloud
         .def("__repr__",
              [](ElectronCloud const & el) {
@@ -2009,7 +2066,8 @@ void init_elements(py::module& m)
                      el,
                      std::make_pair("length", el.m_model.m_length),
                      std::make_pair("density", el.m_model.m_density),
-                     std::make_pair("pipe_shape", amrex::getEnumNameString(el.m_model.m_pipe.m_shape)),
+                     std::make_pair(
+                         "pipe_shape", amrex::getEnumNameString(el.m_model.m_pipe.m_shape)),
                      std::make_pair("pipe_aperture_x", el.m_model.m_pipe.m_aperture_x),
                      std::make_pair("pipe_aperture_y", el.m_model.m_pipe.m_aperture_y)
                  );
@@ -2024,7 +2082,8 @@ void init_elements(py::module& m)
                      el,
                      std::make_pair("length", el.m_model.m_length),
                      std::make_pair("density", el.m_model.m_density),
-                     std::make_pair("pipe_shape", amrex::getEnumNameString(el.m_model.m_pipe.m_shape)),
+                     std::make_pair(
+                         "pipe_shape", amrex::getEnumNameString(el.m_model.m_pipe.m_shape)),
                      std::make_pair("pipe_aperture_x", el.m_model.m_pipe.m_aperture_x),
                      std::make_pair("pipe_aperture_y", el.m_model.m_pipe.m_aperture_y),
                      std::make_pair("cloud_size_x", optional(el.m_model.m_cloud_size_x)),
@@ -2590,7 +2649,14 @@ void init_elements(py::module& m)
     register_reverse(py_ExactSbend);
     register_copy(py_ExactSbend);
 
-    py::class_<FieldMap3D, elements::mixin::Named, elements::mixin::Thick, elements::mixin::Alignment, elements::mixin::PipeAperture, py::smart_holder> py_FieldMap3D(me, "FieldMap3D");
+    py::class_<
+        FieldMap3D,
+        elements::mixin::Named,
+        elements::mixin::Thick,
+        elements::mixin::Alignment,
+        elements::mixin::PipeAperture,
+        py::smart_holder
+    > py_FieldMap3D(me, "FieldMap3D");
     py_FieldMap3D
         .def("__repr__",
              [](FieldMap3D const & map) {
@@ -2698,7 +2764,8 @@ void init_elements(py::module& m)
              py::arg("mapsteps") = FieldMap3D::DEFAULT_mapsteps,
              py::arg("nslice") = FieldMap3D::DEFAULT_nslice,
              py::arg("name") = py::none(),
-             "Symplectic tracking in a static magnetic field and a static electric or RF field on a 3D grid."
+             "Symplectic tracking in a static magnetic field and a static electric or RF field on "
+             "a 3D grid."
         )
         .def_property_readonly("xmin",
             [](FieldMap3D const & map) { return map.field().extent()[0]; },
@@ -2760,7 +2827,8 @@ void init_elements(py::module& m)
         .def_property("escale",
             [](FieldMap3D & map) { return map.m_escale; },
             [](FieldMap3D & map, amrex::ParticleReal escale) { map.m_escale = escale; },
-            "scaling factor for the electric or RF field: the scaled electric field is E*q/(m*c^2) in 1/m"
+            "scaling factor for the electric or RF field: the scaled electric field is E*q/(m*c^2) "
+            "in 1/m"
         )
         .def_property("freq",
             [](FieldMap3D & map) { return map.m_freq; },
@@ -2780,12 +2848,14 @@ void init_elements(py::module& m)
         .def_property("x_in",
             [](FieldMap3D & map) { return map.m_x_in; },
             [](FieldMap3D & map, amrex::ParticleReal x_in) { map.m_x_in = x_in; },
-            "horizontal position of the reference particle in the map at the entrance in m, with follow_orbit"
+            "horizontal position of the reference particle in the map at the entrance in m, with "
+            "follow_orbit"
         )
         .def_property("phi_in",
             [](FieldMap3D & map) { return map.m_phi_in; },
             [](FieldMap3D & map, amrex::ParticleReal phi_in) { map.m_phi_in = phi_in; },
-            "horizontal angle of the reference particle to the axis of the map at the entrance in degrees, with follow_orbit"
+            "horizontal angle of the reference particle to the axis of the map at the entrance in "
+            "degrees, with follow_orbit"
         )
         .def_property("int_order",
             [](FieldMap3D & map) { return map.m_int_order; },
@@ -2831,7 +2901,13 @@ void init_elements(py::module& m)
         "ex, ey, ez, cbx, cby, and cbz of a FieldMap3D from an openPMD file."
     );
 
-    py::class_<Foil, elements::mixin::Named, elements::mixin::Thin, elements::mixin::Alignment, py::smart_holder> py_Foil(me, "Foil");
+    py::class_<
+        Foil,
+        elements::mixin::Named,
+        elements::mixin::Thin,
+        elements::mixin::Alignment,
+        py::smart_holder
+    > py_Foil(me, "Foil");
     py_Foil
         .def("__repr__",
              [](Foil const & foil) {
@@ -2882,7 +2958,9 @@ void init_elements(py::module& m)
         )
         .def_property("areal_density",
             [](Foil & foil) { return foil.m_areal_density; },
-            [](Foil & foil, amrex::ParticleReal areal_density) { foil.set_areal_density(areal_density); },
+            [](Foil & foil, amrex::ParticleReal areal_density) {
+                foil.set_areal_density(areal_density);
+            },
             "mass per area in kg/m^2 (1 ug/cm^2 = 1e-5 kg/m^2)"
         )
         .def_property("material",
@@ -2983,7 +3061,13 @@ void init_elements(py::module& m)
     register_reverse(py_Kicker);
     register_copy(py_Kicker);
 
-    py::class_<LaserStripping, elements::mixin::Named, elements::mixin::Thick, elements::mixin::Alignment, py::smart_holder> py_LaserStripping(me, "LaserStripping");
+    py::class_<
+        LaserStripping,
+        elements::mixin::Named,
+        elements::mixin::Thick,
+        elements::mixin::Alignment,
+        py::smart_holder
+    > py_LaserStripping(me, "LaserStripping");
     py_LaserStripping
         .def("__repr__",
              [](LaserStripping const & strip) {
@@ -4062,7 +4146,14 @@ void init_elements(py::module& m)
     register_reverse(py_ShortRF);
     register_copy(py_ShortRF);
 
-    py::class_<RFGap, elements::mixin::Named, elements::mixin::Thin, elements::mixin::Alignment, elements::mixin::PipeAperture, py::smart_holder> py_RFGap(me, "RFGap");
+    py::class_<
+        RFGap,
+        elements::mixin::Named,
+        elements::mixin::Thin,
+        elements::mixin::Alignment,
+        elements::mixin::PipeAperture,
+        py::smart_holder
+    > py_RFGap(me, "RFGap");
     py_RFGap
         .def("__repr__",
              [](RFGap const & rf_gap) {
@@ -4129,21 +4220,24 @@ void init_elements(py::module& m)
         .def_property("phase",
             [](RFGap & rf_gap) { return rf_gap.m_phase; },
             [](RFGap & rf_gap, amrex::ParticleReal phase) { rf_gap.m_phase = phase; },
-            "RF phase in the center of the gap in degrees, of the reference particle (driven=False) or at t=0 (driven=True)"
+            "RF phase in the center of the gap in degrees, of the reference particle "
+            "(driven=False) or at t=0 (driven=True)"
         )
         .def_property("ttf_T",
             [](RFGap & rf_gap) { return rf_gap.m_ttf_T.coefficients(); },
             [](RFGap & rf_gap, std::vector<amrex::ParticleReal> const & ttf_T) {
                 rf_gap.m_ttf_T = elements::TransitTimePolynomial(ttf_T, "ttf_T");
             },
-            "coefficients of the polynomial T(kappa) for the even transit time factor, ascending, kappa in 1/m"
+            "coefficients of the polynomial T(kappa) for the even transit time factor, ascending, "
+            "kappa in 1/m"
         )
         .def_property("ttf_S",
             [](RFGap & rf_gap) { return rf_gap.m_ttf_S.coefficients(); },
             [](RFGap & rf_gap, std::vector<amrex::ParticleReal> const & ttf_S) {
                 rf_gap.m_ttf_S = elements::TransitTimePolynomial(ttf_S, "ttf_S");
             },
-            "coefficients of the polynomial S(kappa) for the odd transit time factor, ascending, kappa in 1/m"
+            "coefficients of the polynomial S(kappa) for the odd transit time factor, ascending, "
+            "kappa in 1/m"
         )
         .def_property("driven",
             [](RFGap & rf_gap) { return rf_gap.m_driven; },
@@ -4155,7 +4249,14 @@ void init_elements(py::module& m)
     register_reverse(py_RFGap);
     register_copy(py_RFGap);
 
-    py::class_<RFWaveform, elements::mixin::Named, elements::mixin::Thin, elements::mixin::Alignment, elements::mixin::PipeAperture, py::smart_holder> py_RFWaveform(me, "RFWaveform");
+    py::class_<
+        RFWaveform,
+        elements::mixin::Named,
+        elements::mixin::Thin,
+        elements::mixin::Alignment,
+        elements::mixin::PipeAperture,
+        py::smart_holder
+    > py_RFWaveform(me, "RFWaveform");
     py_RFWaveform
         .def("__repr__",
              [](RFWaveform const & rf) {
@@ -4206,13 +4307,17 @@ void init_elements(py::module& m)
         )
         .def_property("waveform",
             [](RFWaveform const & rf) { return rf.waveform(); },
-            [](RFWaveform & rf, std::vector<amrex::ParticleReal> v) { rf.set_waveform(std::move(v)); },
+            [](RFWaveform & rf, std::vector<amrex::ParticleReal> v) {
+                rf.set_waveform(std::move(v));
+            },
             "values at equidistant times over one revolution period; the first value is half a "
             "period before the reference particle"
         )
         .def_property("circumference",
             [](RFWaveform & rf) { return rf.m_circumference; },
-            [](RFWaveform & rf, amrex::ParticleReal circumference) { rf.set_circumference(circumference); },
+            [](RFWaveform & rf, amrex::ParticleReal circumference) {
+                rf.set_circumference(circumference);
+            },
             "circumference of the ring in m"
         )
     ;
@@ -4220,7 +4325,14 @@ void init_elements(py::module& m)
     register_reverse(py_RFWaveform);
     register_copy(py_RFWaveform);
 
-    py::class_<OnAxisFieldMap, elements::mixin::Named, elements::mixin::Thick, elements::mixin::Alignment, elements::mixin::PipeAperture, py::smart_holder> py_OnAxisFieldMap(me, "OnAxisFieldMap");
+    py::class_<
+        OnAxisFieldMap,
+        elements::mixin::Named,
+        elements::mixin::Thick,
+        elements::mixin::Alignment,
+        elements::mixin::PipeAperture,
+        py::smart_holder
+    > py_OnAxisFieldMap(me, "OnAxisFieldMap");
     py_OnAxisFieldMap
         .def("__repr__",
              [](OnAxisFieldMap const & field_map) {
@@ -4294,25 +4406,30 @@ void init_elements(py::module& m)
             [](OnAxisFieldMap & field_map, std::vector<amrex::ParticleReal> profile) {
                 field_map.set_ez(std::move(profile));
             },
-            "profile of the on-axis RF electric field, sampled on a uniform grid from the entrance to the exit"
+            "profile of the on-axis RF electric field, sampled on a uniform grid from the entrance "
+            "to the exit"
         )
         .def_property("bz",
             [](OnAxisFieldMap & field_map) { return field_map.bz(); },
             [](OnAxisFieldMap & field_map, std::vector<amrex::ParticleReal> profile) {
                 field_map.set_bz(std::move(profile));
             },
-            "profile of the on-axis solenoid field, sampled on a uniform grid from the entrance to the exit"
+            "profile of the on-axis solenoid field, sampled on a uniform grid from the entrance to "
+            "the exit"
         )
         .def_property("gradient",
             [](OnAxisFieldMap & field_map) { return field_map.gradient(); },
             [](OnAxisFieldMap & field_map, std::vector<amrex::ParticleReal> profile) {
                 field_map.set_gradient(std::move(profile));
             },
-            "profile of the quadrupole gradient dBy/dx, sampled on a uniform grid from the entrance to the exit"
+            "profile of the quadrupole gradient dBy/dx, sampled on a uniform grid from the "
+            "entrance to the exit"
         )
         .def_property("escale",
             [](OnAxisFieldMap & field_map) { return field_map.m_escale; },
-            [](OnAxisFieldMap & field_map, amrex::ParticleReal escale) { field_map.m_escale = escale; },
+            [](OnAxisFieldMap & field_map, amrex::ParticleReal escale) {
+                field_map.m_escale = escale;
+            },
             "scaling factor for ez in 1/m: peak electric field * q/(m*c^2)"
         )
         .def_property("freq",
@@ -4322,17 +4439,23 @@ void init_elements(py::module& m)
         )
         .def_property("phase",
             [](OnAxisFieldMap & field_map) { return field_map.m_phase; },
-            [](OnAxisFieldMap & field_map, amrex::ParticleReal phase) { field_map.m_phase = phase; },
+            [](OnAxisFieldMap & field_map, amrex::ParticleReal phase) {
+                field_map.m_phase = phase;
+            },
             "RF driven phase in degrees"
         )
         .def_property("bscale",
             [](OnAxisFieldMap & field_map) { return field_map.m_bscale; },
-            [](OnAxisFieldMap & field_map, amrex::ParticleReal bscale) { field_map.m_bscale = bscale; },
+            [](OnAxisFieldMap & field_map, amrex::ParticleReal bscale) {
+                field_map.m_bscale = bscale;
+            },
             "scaling factor for bz in T"
         )
         .def_property("gscale",
             [](OnAxisFieldMap & field_map) { return field_map.m_gscale; },
-            [](OnAxisFieldMap & field_map, amrex::ParticleReal gscale) { field_map.m_gscale = gscale; },
+            [](OnAxisFieldMap & field_map, amrex::ParticleReal gscale) {
+                field_map.m_gscale = gscale;
+            },
             "scaling factor for gradient in T/m"
         )
         .def_property("mapsteps",
@@ -4989,7 +5112,12 @@ void init_elements(py::module& m)
     register_reverse(py_ThinDipole);
     register_copy(py_ThinDipole);
 
-    py::class_<TransverseImpedance, elements::mixin::Named, elements::mixin::Thin, py::smart_holder> py_TransverseImpedance(me, "TransverseImpedance");
+    py::class_<
+        TransverseImpedance,
+        elements::mixin::Named,
+        elements::mixin::Thin,
+        py::smart_holder
+    > py_TransverseImpedance(me, "TransverseImpedance");
     py_TransverseImpedance
         .def("__repr__",
              [](TransverseImpedance const & el) {
@@ -5051,7 +5179,8 @@ void init_elements(py::module& m)
              py::arg("alpha") = TransverseImpedance::DEFAULT_alpha,
              py::arg("num_harmonics") = TransverseImpedance::DEFAULT_num_harmonics,
              py::arg("name") = py::none(),
-             "The transverse (dipole) impedance of a ring in one plane, concentrated at one position."
+             "The transverse (dipole) impedance of a ring in one plane, concentrated at one "
+             "position."
         )
         .def_property("plane",
             [](TransverseImpedance & el) { return amrex::getEnumNameString(el.m_plane); },
@@ -5062,7 +5191,9 @@ void init_elements(py::module& m)
         )
         .def_property("circumference",
             [](TransverseImpedance & el) { return el.m_circumference; },
-            [](TransverseImpedance & el, amrex::ParticleReal circumference) { el.set_circumference(circumference); },
+            [](TransverseImpedance & el, amrex::ParticleReal circumference) {
+                el.set_circumference(circumference);
+            },
             "circumference of the ring in m"
         )
         .def_property("tune",
@@ -5106,7 +5237,9 @@ void init_elements(py::module& m)
         )
         .def_property("num_harmonics",
             [](TransverseImpedance & el) { return el.m_num_harmonics; },
-            [](TransverseImpedance & el, int num_harmonics) { el.set_num_harmonics(num_harmonics); },
+            [](TransverseImpedance & el, int num_harmonics) {
+                el.set_num_harmonics(num_harmonics);
+            },
             "number of harmonics of the revolution frequency"
         )
     ;
@@ -5114,7 +5247,12 @@ void init_elements(py::module& m)
     register_reverse(py_TransverseImpedance);
     register_copy(py_TransverseImpedance);
 
-    py::class_<TransverseResonator, elements::mixin::Named, elements::mixin::Thin, py::smart_holder> py_TransverseResonator(me, "TransverseResonator");
+    py::class_<
+        TransverseResonator,
+        elements::mixin::Named,
+        elements::mixin::Thin,
+        py::smart_holder
+    > py_TransverseResonator(me, "TransverseResonator");
     py_TransverseResonator
         .def("__repr__",
              [](TransverseResonator const & el) {
@@ -5164,7 +5302,8 @@ void init_elements(py::module& m)
              py::arg("resonance"),
              py::arg("num_harmonics") = TransverseResonator::DEFAULT_num_harmonics,
              py::arg("name") = py::none(),
-             "A transverse (dipole) resonator in a ring that remembers its voltage from turn to turn."
+             "A transverse (dipole) resonator in a ring that remembers its voltage from turn to "
+             "turn."
         )
         .def_property("plane",
             [](TransverseResonator & el) { return amrex::getEnumNameString(el.m_plane); },
@@ -5175,12 +5314,16 @@ void init_elements(py::module& m)
         )
         .def_property("circumference",
             [](TransverseResonator & el) { return el.m_circumference; },
-            [](TransverseResonator & el, amrex::ParticleReal circumference) { el.set_circumference(circumference); },
+            [](TransverseResonator & el, amrex::ParticleReal circumference) {
+                el.set_circumference(circumference);
+            },
             "circumference of the ring in m"
         )
         .def_property("shunt_impedance",
             [](TransverseResonator & el) { return el.m_resonator.m_shunt_impedance; },
-            [](TransverseResonator & el, amrex::ParticleReal R) { el.m_resonator.m_shunt_impedance = R; },
+            [](TransverseResonator & el, amrex::ParticleReal R) {
+                el.m_resonator.m_shunt_impedance = R;
+            },
             "shunt impedance in Ohm/m"
         )
         .def_property("quality_factor",
@@ -5190,17 +5333,23 @@ void init_elements(py::module& m)
         )
         .def_property("resonance",
             [](TransverseResonator & el) { return el.m_resonator.m_resonance; },
-            [](TransverseResonator & el, amrex::ParticleReal resonance) { el.set_resonance(resonance); },
+            [](TransverseResonator & el, amrex::ParticleReal resonance) {
+                el.set_resonance(resonance);
+            },
             "resonance frequency in Hz"
         )
         .def_property("num_harmonics",
             [](TransverseResonator & el) { return el.m_num_harmonics; },
-            [](TransverseResonator & el, int num_harmonics) { el.set_num_harmonics(num_harmonics); },
+            [](TransverseResonator & el, int num_harmonics) {
+                el.set_num_harmonics(num_harmonics);
+            },
             "number of harmonics of the revolution frequency"
         )
         .def_property("voltage",
             [](TransverseResonator & el) { return el.m_voltage; },
-            [](TransverseResonator & el, std::optional<std::complex<double>> voltage) { el.m_voltage = voltage; },
+            [](TransverseResonator & el, std::optional<std::complex<double>> voltage) {
+                el.m_voltage = voltage;
+            },
             "Complex deflecting voltage in V that the beam induced in all previous turns, at the\n"
             "next passage of the reference particle, or None before the first passage. The real\n"
             "part deflects the particles. Set it to None to start again."

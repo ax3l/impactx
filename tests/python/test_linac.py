@@ -165,6 +165,30 @@ def test_read(linac):
         linac["unknown"]
 
 
+def test_read_multipoles(sim, tmp_path):
+    """Multipoles are normal if the file does not list an orientation"""
+
+    def read(attributes):
+        quad = '<parameters field="-10.0" aperture="0.04" aprt_type="1"/>'
+        assert quad in LATTICE
+        file = tmp_path / "multipoles.xml"
+        file.write_text(LATTICE.replace(quad, quad[:-2] + f" {attributes}/>"))
+        return LinacLattice.from_xml(file)
+
+    linac = read('poles="2, 5" kls="0.3, 4.0" skews="1, 0"')
+    assert linac["Q1"].settings["multipoles"] == [(2, 0.3, True), (5, 4.0, False)]
+    linac = read('poles="2, 5" kls="0.3, 4.0"')
+    assert linac["Q1"].settings["multipoles"] == [(2, 0.3, False), (5, 4.0, False)]
+    assert "Q1" in names_of(linac.build(sim.beam.ref), elements.Multipole)
+    for attributes in (
+        'poles="2, 5" kls="0.3"',
+        'poles="2, 5" kls="0.3, 4.0" skews="1"',
+        'kls="0.3"',
+    ):
+        with pytest.raises(ValueError, match="Q1.*same number"):
+            read(attributes)
+
+
 def test_read_part_of_file(lattice_file):
     linac = LinacLattice.from_xml(lattice_file, ["LINE2"])
     assert linac.length == pytest.approx(1.0)
@@ -297,9 +321,9 @@ def test_rectangular_apertures(sim):
 def test_window(sim, tmp_path):
     """Vacuum windows are slabs of material"""
 
-    def build(index, length):
+    def build(index, length, density_factor=0.5):
         window = f'''<accElement name="WIN" type="VACWIN" pos="0.7" length="{length}">
-   <parameters material_index="{index}" density_factor="0.5"/></accElement>'''
+   <parameters material_index="{index}" density_factor="{density_factor}"/></accElement>'''
         marker = """<accElement name="BPM1" type="MARKER" pos="0.7" length="0.0"><parameters/></accElement>"""
         assert marker in LATTICE
         file = tmp_path / f"window_{index}.xml"
@@ -317,6 +341,12 @@ def test_window(sim, tmp_path):
         assert window.density == pytest.approx(
             0.5 * elements.Collimator.default_density(material)
         )
+        assert sum(e.ds for e in lattice) == pytest.approx(2.0)
+
+    # without a density, there is no material, but a black absorber has no density
+    for index, num_windows in [(1, 0), (8, 1)]:
+        lattice = build(index, 0.002, density_factor=0.0)
+        assert len(names_of(lattice, elements.Collimator)) == num_windows
         assert sum(e.ds for e in lattice) == pytest.approx(2.0)
 
     with pytest.raises(ValueError, match="needs a length"):
@@ -345,6 +375,12 @@ def test_invalid_options(sim, linac):
     linac["Q2"].settings["angle"] = 0.0
     with pytest.raises(ValueError, match="Q2.*angle"):
         linac.build(ref)
+    length, linac["Q2"].length = linac["Q2"].length, 0.0
+    assert "Q2" not in names_of(linac.build(ref), elements.ExactCFbend)
+    linac["Q2"].settings["angle"] = 0.1
+    with pytest.raises(ValueError, match="Q2.*length"):
+        linac.build(ref)
+    linac["Q2"].length = length
     linac["Q2"].s = linac["Q1"].s + 0.05
     with pytest.raises(ValueError, match="overlaps"):
         linac.build(ref)
@@ -644,6 +680,53 @@ def test_model_lost_particles(sim, linac):
     model.reset_optics()
     model.track()
     assert lost() == design
+
+
+def test_model_without_beam(sim, linac):
+    """The model can track again if no particles arrived at the checkpoints"""
+    add_beam(sim)
+    linac.add_marker("S1", 0.5)
+    slit = elements.Aperture(name="S1", aperture_x=1.0e-9, aperture_y=1.0e-9)
+    model = LinacModel(
+        sim,
+        linac,
+        BUNCH_FREQUENCY,
+        [CurrentMonitor("BPM1"), CurrentMonitor("END")],
+        checkpoint_distance=0.4,
+        margin=0.0,
+        options={"insert": {"S1": slit}},
+    )
+
+    def current():
+        measurements = model.get_measurements()
+        return [measurements[name]["current"] for name in ("BPM1", "END")]
+
+    assert current() == [0.0, 0.0]
+    # there is a checkpoint in front of the slit, and others between the slit and the cavity
+    assert [point.state is not None for point in model._checkpoints] == [
+        point.s < 0.5 for point in model._checkpoints
+    ]
+    model.update_optics({"CAV2": {"amp": 2.0}})
+    model.track()
+    assert current() == [0.0, 0.0]
+
+    # open the slit
+    slit.aperture_x = slit.aperture_y = 0.02
+    model.force_track()
+    assert min(current()) > 0.0
+
+
+def test_model_settings_without_change(sim, linac):
+    """Settings that are written back are not a change, also after a change of their unit"""
+    add_beam(sim, npart=10)
+    model = LinacModel(sim, linac, BUNCH_FREQUENCY)
+    for phase in np.linspace(-180.0, 180.0, 1001):
+        linac["CAV2"].phase = float(phase)
+        model.update_optics(model.get_settings())
+        model.update_optics({"CAV2": {"phase": math.radians(phase)}})
+        assert model._first_change == math.inf
+    model.update_optics({"CAV2": {"phase": 1.0}})
+    assert model._first_change == linac["G2"].s
 
 
 def test_model_after_error(sim, linac):

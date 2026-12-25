@@ -2929,6 +2929,7 @@ The aperture is disabled entirely only if both planes are zero or less, which is
       S(\kappa) = \frac{\int E_z \sin(\kappa z) \, dz}{\int E_z \, dz}.
 
    The map is symplectic. It includes the RF defocusing, and the changes of position and arrival time in the gap that follow from the dependence of the transit time factors on the energy.
+   Particles that are decelerated to rest are lost.
 
    :param V: Normalized gap voltage :math:`V = q \int E_z \, dz / (m c^2)`
    :param freq: RF frequency in Hz
@@ -2970,6 +2971,7 @@ The aperture is disabled entirely only if both planes are zero or less, which is
    The fields can overlap, e.g., for a solenoid around an RF cavity, or for the fringe fields of quadrupoles that extend into RF gaps or other quadrupoles.
    Off-axis fields follow from Maxwell's equations.
    Particles are tracked with symplectic steps of second order in the step size ``ds/nslice/mapsteps``.
+   Particles that are decelerated to rest are lost.
 
    Every profile is a list of at least two values on a uniform grid from the entrance to the exit of the element.
    An empty list is a vanishing field.
@@ -3358,6 +3360,13 @@ The aperture is disabled entirely only if both planes are zero or less, which is
    A number applies to all pulses.
 
    To feed the protons into a ring, use :py:class:`impactx.injection.ParticleBeam`.
+
+   .. note::
+
+      This element cannot be sliced, so a collective effect kick (space charge,
+      CSR, ISR) is applied as ``K(ds/2) M(ds) K(ds/2)``: half a kick, the element,
+      then the other half, at two collective solves per element
+      (see :py:attr:`~impactx.ImpactX.strang_split`).
 
    :param ds: length of the element and of the field map in m
    :param xmin: position of the first samples in x in m
@@ -4027,7 +4036,7 @@ See the :ref:`SNS example <examples-sns-ring-injection>`.
    :param beam: distribution of (x, px, y, py, t, pt) instead of the ones in the planes: a function that returns all six arrays, e.g., :py:class:`~impactx.injection.ParticleBeam`
    :param npart: number of simulation particles per turn, on all MPI ranks together
    :param charge_C: charge that arrives at the injection point per turn in C
-   :param turns: number of turns with injection
+   :param turns: number of turns with injection, from the start of :py:meth:`~impactx.ImpactX.track_particles`: every call of it starts with turn 0, and with the same random numbers
    :param foil: stripping foil of carbon, an :py:class:`impactx.elements.Foil`; ions that miss the foil and ions that are not stripped to protons do not enter the ring; without a foil, all particles do
    :param seed: seed of the random numbers
 
@@ -4072,7 +4081,7 @@ See the :ref:`SNS example <examples-sns-ring-injection>`.
    Draws particles from a given beam, with all correlations between the planes.
    Use this for a beam that was tracked before, e.g., through an :py:class:`impactx.elements.LaserStripping`.
 
-   :param x, px, y, py, t, pt: arrays of the phase space of the particles, relative to the reference particle; every MPI rank draws from its own arrays
+   :param x, px, y, py, t, pt: arrays of the phase space of the particles, relative to the reference particle; with MPI, the beam is the sum of the arrays of all ranks, which can have different numbers of particles: create the instance on all ranks
    :param w: weights of the particles, all equal by default
 
 .. py:class:: impactx.injection.OrbitBump(lattice, ref, xkickers=(), ykickers=())

@@ -134,13 +134,13 @@ def _aperture(p):
     }
 
 
-def _multipoles(p):
-    return [
-        (int(order), strength, bool(skew))
-        for order, strength, skew in zip(
-            _floats(p.get("poles")), _floats(p.get("kls")), _floats(p.get("skews"))
-        )
-    ]
+def _multipoles(p, name):
+    """Order, strength and orientation of the multipoles of an element of a lattice file"""
+    orders, strengths = _floats(p.get("poles")), _floats(p.get("kls"))
+    skews = _floats(p.get("skews")) or [0.0] * len(orders)
+    if not len(orders) == len(strengths) == len(skews):
+        raise ValueError(f"{name}: poles, kls and skews need the same number of values")
+    return [(int(n), kl, bool(skew)) for n, kl, skew in zip(orders, strengths, skews)]
 
 
 def _ttf(node, name):
@@ -258,14 +258,17 @@ class LinacLattice:
         settings = {"type": xml_type}
         if xml_type == "QUAD":
             kind = "quad"
-            settings = {"gradient": number("field"), "multipoles": _multipoles(p)}
+            settings = {
+                "gradient": number("field"),
+                "multipoles": _multipoles(p, node.get("name")),
+            }
         elif xml_type == "BEND":
             kind = "bend"
             settings = {
                 "angle": number("theta"),
                 "e1": number("ea1"),
                 "e2": number("ea2"),
-                "multipoles": _multipoles(p),
+                "multipoles": _multipoles(p, node.get("name")),
             }
         elif xml_type == "SOLENOID":
             kind = "solenoid"
@@ -703,13 +706,17 @@ class _Builder:
 
     def append_window(self, e, ds, first, last):
         material = e.settings["material"]
-        density = elements.Collimator.default_density(material)
+        factor = e.settings.get("density_factor", 1.0)
+        if factor == 0.0 and material != "black":
+            # no material: a Collimator with a density of zero has the default density
+            self.append_drift(ds, name=e.name)
+            return
         self.append(
             elements.Collimator(
                 ds=ds,
                 material=material,
                 action="absorb",
-                density=e.settings.get("density_factor", 1.0) * density,
+                density=factor * elements.Collimator.default_density(material),
                 nslice=self.nslice(ds),
                 name=e.name,
             )
@@ -738,8 +745,8 @@ class _Builder:
             )
         elif e.kind == "marker":
             self.append(elements.Marker(e.name))
-        elif e.kind == "window":
-            raise ValueError(f"{e.name}: a vacuum window needs a length")
+        elif e.kind == "window" or (e.kind == "bend" and e.settings["angle"] != 0.0):
+            raise ValueError(f"{e.name}: a {e.kind} needs a length")
 
     def append_kick(self, e, field_x, field_y, length):
         self.append(

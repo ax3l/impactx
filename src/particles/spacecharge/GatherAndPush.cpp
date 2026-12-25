@@ -9,11 +9,11 @@
  */
 #include "GatherAndPush.H"
 
+#include "diagnostics/ReducedBeamCharacteristics.H"
 #include "initialization/Algorithms.H"
-#include "particles/wakefields/InterpolateLinear1D.H"
 #include "particles/spacecharge/BeamPipe.H"
 #include "particles/spacecharge/Deposit1D.H"
-#include "diagnostics/ReducedBeamCharacteristics.H"
+#include "particles/wakefields/InterpolateLinear1D.H"
 
 #include <ablastr/particles/NodalFieldGather.H>
 

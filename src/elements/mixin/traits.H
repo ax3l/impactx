@@ -14,6 +14,7 @@
 #include "includescollectiveeffects.H"
 #include "named.H"
 #include "noparticleloss.H"
+#include "notsliceable.H"
 #include "pipeaperture.H"
 #include "repeatedmask.H"
 #include "shortrangewake.H"
@@ -158,9 +159,9 @@ namespace impactx::elements::mixin
     /** Can this element be subdivided by overriding its slice count?
      *
      * True exactly for the elements that derive their per-push transport length from their
-     * own ``nslice()`` at push time, i.e. everything deriving from @see Thick. Only for those
-     * does temporarily raising the slice count actually shorten the transport of one push,
-     * @see ScopedNslice in helper/Accessors.H.
+     * own ``nslice()`` at push time, i.e. everything deriving from @see Thick, but not from
+     * @see NotSliceable. Only for those does temporarily raising the slice count actually
+     * shorten the transport of one push, @see ScopedNslice in helper/Accessors.H.
      *
      * This is deliberately narrower than @see has_settable_nslice_v:
      * - Programmable *stores* a slice count, but its push is an opaque user callback. The
@@ -169,9 +170,12 @@ namespace impactx::elements::mixin
      *   would transport a full slice on each of the two half-maps.
      * - LinearMap and SpinMap have a finite ``ds`` but no slice count to raise: their
      *   ``nslice()`` returns a literal 1.
+     * - LaserStripping changes the reference particle from an ion to a proton and applies all
+     *   of its laser pulses in one push.
      */
     template<typename T_Element>
-    inline constexpr bool can_slice_v = is_thick_v<T_Element>;
+    inline constexpr bool can_slice_v =
+        is_thick_v<T_Element> && !std::is_base_of_v<NotSliceable, std::decay_t<T_Element>>;
 
 } // namespace impactx::elements::mixin
 

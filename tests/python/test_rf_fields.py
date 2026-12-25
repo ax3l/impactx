@@ -247,6 +247,38 @@ def test_RFGap_without_ttf_is_ShortRF_on_axis(sim):
     np.testing.assert_allclose(gap[:, 4:], short[:, 4:], rtol=0, atol=1.0e-14)
 
 
+@pytest.mark.parametrize("name", ["RFGap", "OnAxisFieldMap"])
+@pytest.mark.parametrize("space_charge", [False, "Gauss3D"])
+def test_decelerated_to_rest(sim, name, space_charge):
+    """Particles that are decelerated to rest are lost, and do not change the others"""
+    loss = 0.4 * (gamma0 - 1.0)  # of the kinetic energy
+    if name == "RFGap":
+        el = elements.RFGap(V=-loss, freq=freq, phase=0.0)
+    else:
+        # the frequency is low enough for the same phase in the whole field
+        z = np.linspace(-1.0, 1.0, 41)
+        ez = np.cos(0.5 * np.pi * z) ** 2
+        el = elements.OnAxisFieldMap(
+            ds=0.1, ez=ez, escale=-loss / 0.05, freq=1.0e3, mapsteps=20, nslice=2
+        )
+    sim.space_charge = space_charge
+    sim.lattice.extend([el, elements.ExactDrift(ds=0.1)])
+
+    ref = sim.beam.ref
+    ref.set_species("proton").set_kin_energy_MeV(kin_energy_MeV)
+    x, y, t = np.random.default_rng(1).normal(scale=1.0e-3, size=(3, 100))
+    zeros = np.zeros_like(x)
+    pt = zeros.copy()
+    pt[:3] = 0.7 * (gamma0 - 1.0) / bg0
+    sim.beam.add_n_particles(x, y, t, zeros, zeros, pt, ref.qm_ratio_SI, 1.0e-14)
+    sim.track_particles()
+
+    assert ref.kin_energy_MeV == pytest.approx(0.6 * kin_energy_MeV, rel=1.0e-3)
+    df = sim.beam.to_df(local=True)
+    assert len(df) == 97
+    assert np.all(np.isfinite(df.to_numpy(dtype=float)))
+
+
 def test_RFGap_driven(sim):
     """The phase of a driven gap follows the arrival time of the reference particle"""
     t_ref = 12.3456  # m

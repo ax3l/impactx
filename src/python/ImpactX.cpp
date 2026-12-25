@@ -12,8 +12,8 @@
 #include <initialization/InitDistribution.H>
 #include <particles/ChargeDeposition.H>
 #include <particles/CovarianceMatrix.H>
-#include <particles/transformation/CoordinateTransformation.H>
-#include <particles/ParticleBoundary.H>
+#include "particles/ParticleBoundary.H"
+#include "particles/transformation/CoordinateTransformation.H"
 
 #include <AMReX.H>
 #include <AMReX_ParmParse.H>
@@ -448,14 +448,21 @@ void init_ImpactX (py::module& m)
                 else
                 {
                     std::string const space_charge = std::get<std::string>(space_charge_v);
-                    if (space_charge != "false" && space_charge != "off" && space_charge != "2D" && space_charge != "3D" && space_charge != "Gauss3D" && space_charge != "Ellipsoid3D" && space_charge != "Gauss2p5D"  && space_charge != "2p5D" && space_charge != "Sliced2D") {
-                        throw std::runtime_error("Space charge model must be 2D, 3D, Gauss3D, Ellipsoid3D, Gauss2p5D, 2p5D, or Sliced2D but is: " + space_charge);
+                    if (space_charge != "false" && space_charge != "off" &&
+                        space_charge != "2D" && space_charge != "3D" &&
+                        space_charge != "Gauss3D" && space_charge != "Ellipsoid3D" &&
+                        space_charge != "Gauss2p5D" && space_charge != "2p5D" &&
+                        space_charge != "Sliced2D") {
+                        throw std::runtime_error(
+                            "Space charge model must be 2D, 3D, Gauss3D, Ellipsoid3D, Gauss2p5D, "
+                            "2p5D, or Sliced2D but is: " + space_charge);
                     }
                     amrex::ParmParse pp_algo("algo");
                     pp_algo.add("space_charge", space_charge);
                 }
             },
-            "The model to be used when calculating space charge effects. Either off, 2D, 3D, Gauss3D, Ellipsoid3D, Gauss2p5D, 2p5D, or Sliced2D."
+            "The model to be used when calculating space charge effects. Either off, 2D, 3D, "
+            "Gauss3D, Ellipsoid3D, Gauss2p5D, 2p5D, or Sliced2D."
         )
         .def_property("space_charge_gauss_nint",
             [](ImpactX & /* ix */) {
@@ -512,8 +519,8 @@ void init_ImpactX (py::module& m)
                 amrex::ParmParse pp_algo("algo.space_charge");
                 pp_algo.add("gauss_long_scale", gauss_long_scale);
             },
-            "Longitudinal space charge scale for the Gauss2p5D, 2p5D and Sliced2D space charge models. "
-            "Approximation affecting only the longitudinal momentum (``pt``) kick. "
+            "Longitudinal space charge scale for the Gauss2p5D, 2p5D and Sliced2D space charge "
+            "models. Approximation affecting only the longitudinal momentum (``pt``) kick. "
             "If not set, it defaults to ``1.103 * gamma * sigma_z``, estimated in-situ from the current "
             "reduced beam characteristics, which is a typical value when comparing to a 3D model."
         )
@@ -584,7 +591,8 @@ void init_ImpactX (py::module& m)
                  amrex::ParmParse pp_algo("algo.space_charge");
                  pp_algo.add("apply_longitudinal_kick", enable);
              },
-             "Enable or disable the longitudinal space charge kick of the 2p5D, Gauss2p5D and Sliced2D space charge models (default: enabled).\n"
+             "Enable or disable the longitudinal space charge kick of the 2p5D, Gauss2p5D and "
+             "Sliced2D space charge models (default: enabled).\n"
          )
         .def_property("poisson_solver",
             [](ImpactX & /* ix */) {

@@ -1395,6 +1395,10 @@ The reference particle must be a negative hydrogen ion in front of the element a
 Particles that are not stripped to protons are lost.
 All parameters of the lasers are lists with one value for each of up to three pulses.
 
+.. note::
+
+   This element cannot be sliced, so a collective effect kick (space charge, CSR, ISR) is applied as ``K(ds/2) M(ds) K(ds/2)``: half a kick, the element, then the other half, at two collective solves per element (see :pp:param:`algo.strang_split`).
+
 This requires these additional parameters:
 
 .. pp:param:: <stripping_name>.openpmd_path
@@ -3407,7 +3411,7 @@ Collective Effects
     Per slice, this applies ``M(ds/2) K(ds) M(ds/2)``: half of the slice transport ``M``, the collective kick ``K`` at the slice midpoint, then the other half.
     The collective solve still runs once per slice, so the second order comes at the cost of the first-order composition and far fewer slices are needed for the same accuracy.
 
-    Elements that cannot be subdivided (``Programmable``, ``LinearMap`` and ``SpinMap``) halve the kick instead, ``K(ds/2) M(ds) K(ds/2)``, which needs two collective solves per slice.
+    Elements that cannot be subdivided (``Programmable``, ``LinearMap``, ``SpinMap`` and ``LaserStripping``) halve the kick instead, ``K(ds/2) M(ds) K(ds/2)``, which needs two collective solves per slice.
 
     Setting this to ``false`` composes kick and transport to first order, ``K(ds) M(ds)``, as most other beam dynamics codes do.
     This is useful to compare against those codes and to study the convergence with ``nslice``.

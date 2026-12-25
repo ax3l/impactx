@@ -12,6 +12,7 @@
 
 import numpy as np
 import pytest
+from scipy.integrate import trapezoid
 
 from impactx import Config, ImpactX, elements
 
@@ -379,7 +380,7 @@ def test_particles_outside(sim):
 
     history = el.history
     step = history["t"][1] - history["t"][0]
-    particles = np.trapezoid(history["beam_line_density"], dx=step * sim.beam.ref.beta)
+    particles = trapezoid(history["beam_line_density"], dx=step * sim.beam.ref.beta)
     np.testing.assert_allclose(particles, 1.0e13 * (1.0 - 2.0 / x.size), rtol=1e-5)
 
 

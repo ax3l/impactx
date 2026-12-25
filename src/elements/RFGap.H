@@ -11,6 +11,7 @@
 #define IMPACTX_RFGAP_H
 
 #include "particles/ImpactXParticleContainer.H"
+#include "helper/Kinematics.H"
 #include "mixin/alignment.H"
 #include "mixin/beamoptic.H"
 #include "mixin/gpuelement.H"
@@ -23,6 +24,7 @@
 
 #include <AMReX_Extension.H>
 #include <AMReX_Math.H>
+#include <AMReX_Particle.H>
 #include <AMReX_REAL.H>
 #include <AMReX_SIMD.H>
 
@@ -217,7 +219,7 @@ namespace impactx::elements
          * @param px particle momentum in x
          * @param py particle momentum in y
          * @param pt particle momentum in t
-         * @param idcpu particle global index (unused)
+         * @param idcpu particle global index: particles that are decelerated to rest are lost
          * @param refpart reference particle (unused)
          */
         template<typename T_Real=amrex::ParticleReal, typename T_IdCpu=uint64_t>
@@ -229,7 +231,7 @@ namespace impactx::elements
             T_Real & AMREX_RESTRICT px,
             T_Real & AMREX_RESTRICT py,
             T_Real & AMREX_RESTRICT pt,
-            [[maybe_unused]] T_IdCpu const & AMREX_RESTRICT idcpu,
+            T_IdCpu & AMREX_RESTRICT idcpu,
             [[maybe_unused]] RefPart const & AMREX_RESTRICT refpart
         ) const
         {
@@ -294,6 +296,10 @@ namespace impactx::elements
             px = pxd / m_bgf;
             py = pyd / m_bgf;
             pt = ptd / m_bgf;
+
+            // particles that are decelerated to rest are lost
+            auto const stopped = !moves_forward(px, py, pt, m_ibetaf);
+            amrex::ParticleIDWrapper<T_IdCpu>{idcpu}.make_invalid(stopped);
         }
 
         /** This pushes the reference particle.
@@ -371,6 +377,7 @@ namespace impactx::elements
             refpart.pt = refpart.pt - m_dgamma;
             refpart.t = refpart.t + 2_prt * m_h_ref;
             m_bgf = refpart.beta_gamma();
+            m_ibetaf = 1_prt / refpart.beta();
 
             // advance momentum (px,py,pz)
             refpart.px = refpart.px * m_bgf / m_bgi;
@@ -445,6 +452,7 @@ namespace impactx::elements
         mutable amrex::ParticleReal m_phi = 0; //! phase of the reference particle in rad
         mutable amrex::ParticleReal m_bgi = 1; //! reference beta*gamma before the gap
         mutable amrex::ParticleReal m_bgf = 1; //! reference beta*gamma after the gap
+        mutable amrex::ParticleReal m_ibetaf = 1; //! reference 1/beta after the gap
         mutable amrex::ParticleReal m_dgamma = 0; //! energy gain of the reference particle
         mutable amrex::ParticleReal m_h_ref = 0; //! half the time jump of the reference particle
         mutable amrex::ParticleReal m_quarter_K2 = 0; //! K^2/4 in 1/m^2

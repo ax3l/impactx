@@ -16,6 +16,7 @@
 #include "mixin/gpuelement.H"
 #include "mixin/hostonly.H"
 #include "mixin/lineartransport.H"
+#include "mixin/notsliceable.H"
 #include "mixin/thick.H"
 #include "particles/ImpactXParticleContainer.H"
 
@@ -68,6 +69,7 @@ namespace impactx::elements
     : public mixin::LinearTransport<LaserStrippingGPU>,
       public mixin::Thick,
       public mixin::Alignment,
+      public mixin::NotSliceable,
       public mixin::HostOnly
     {
         static constexpr auto type = "LaserStripping";

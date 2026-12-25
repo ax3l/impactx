@@ -36,13 +36,15 @@ class _Checkpoint:
 
     def __init__(self, s):
         self.s = s
-        self.state = None
+        self.state = None  # None if no particles arrived
         self.element = elements.Programmable(name="checkpoint")
         self.element.push = self._save
         self.element.ref_particle = lambda ref: None
 
     def _save(self, beam, step, period):
-        self.state = _save_beam(beam)
+        # tracking cannot continue from here without particles
+        lost = beam.total_number_of_particles(only_valid=True) == 0
+        self.state = None if lost else _save_beam(beam)
 
 
 def _save_beam(beam):
@@ -200,7 +202,9 @@ class LinacModel:
                 if key not in _SETTINGS[kind]:
                     raise KeyError(f"LinacModel: '{name}' has no setting '{key}'")
                 attribute, factor = _SETTINGS[kind][key]
-                if value * factor == self._get(kind, item, attribute):
+                # the conversion of the unit has a rounding error
+                current = self._get(kind, item, attribute)
+                if math.isclose(value * factor, current, rel_tol=1.0e-14):
                     continue
                 if kind == "cavity":
                     setattr(item, attribute, value * factor)

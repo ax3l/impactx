@@ -54,10 +54,11 @@ namespace impactx
 
         // count particles - if no particles are found in our particle container, then a lot of
         // AMReX routines over ParIter won't work, and we have nothing to do here anyway
+        auto const & pc = *amr_data->track_particles.m_particle_container;
         int const nLevelPC = amr_data->finestLevel();
         amrex::Long nParticles = 0;
         for (int lev = 0; lev <= nLevelPC; ++lev) {
-            nParticles += amr_data->track_particles.m_particle_container->NumberOfParticlesAtLevel(lev);
+            nParticles += pc.NumberOfParticlesAtLevel(lev);
         }
         if (nParticles == 0)
         {

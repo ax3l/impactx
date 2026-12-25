@@ -14,7 +14,7 @@ import math
 import numpy as np
 import pytest
 
-from impactx import Config, ImpactX, elements
+from impactx import Config, ImpactX, elements, injection
 from impactx.injection import (
     Injector,
     Joho,
@@ -277,6 +277,29 @@ def test_injector(sim):
         Injector(npart=1, charge_C=1.0, turns=1, foil=copper)
 
 
+def test_particle_beam_of_ranks(monkeypatch):
+    """MPI ranks can have different parts of the beam, or no particles"""
+    positions = [np.array([1.0, 2.0]), np.zeros(0), -np.ones(6)]
+    weights = [None, None, np.full(6, 2.0)]
+    # this process is one of the ranks, and the arrays of the others are given
+    all_particles = np.tile(np.concatenate(positions), (6, 1))
+    all_weights = np.concatenate([np.ones(2), weights[2]])
+    monkeypatch.setattr(
+        injection,
+        "_all_ranks",
+        lambda array: all_particles if array.ndim == 2 else all_weights,
+    )
+    n = 100_000
+    for x, w in zip(positions, weights):
+        beam = ParticleBeam(*np.tile(x, (6, 1)), w=w)
+        particles = beam(n, 0, np.random.default_rng(1))
+        assert particles.shape == (6, n)
+        # sums of the weights: 2 in the first part and 12 in the last one
+        for value, weight in [(1.0, 1.0), (2.0, 1.0), (-1.0, 12.0)]:
+            fraction = np.mean(particles == value)
+            assert fraction == pytest.approx(weight / 14.0, abs=0.006)
+
+
 def test_particle_beam(sim):
     """Injection of particles from another beam, with correlations between the planes"""
     npart = 10_000
@@ -308,6 +331,8 @@ def test_particle_beam(sim):
 
     with pytest.raises(ValueError, match="weight"):
         ParticleBeam(*given, w=-w)
+    with pytest.raises(ValueError, match="weight"):
+        ParticleBeam(*given, w=w[1:])
     with pytest.raises(ValueError, match="arrays"):
         ParticleBeam(*np.zeros((6, 0)))
     plane = Joho(1.0, 1.0e-7, beta=10.0)

@@ -24,6 +24,7 @@
 
 #include <AMReX_Extension.H>
 #include <AMReX_Math.H>
+#include <AMReX_Particle.H>
 #include <AMReX_REAL.H>
 #include <AMReX_SIMD.H>
 #include <AMReX_SmallMatrix.H>
@@ -142,7 +143,7 @@ namespace impactx::elements
          * @param px particle momentum in x
          * @param py particle momentum in y
          * @param pt particle momentum in t
-         * @param idcpu particle global index (unused)
+         * @param idcpu particle global index: particles that are decelerated to rest are lost
          * @param refpart reference particle (unused)
          */
         template<typename T_Real=amrex::ParticleReal, typename T_IdCpu=uint64_t>
@@ -154,31 +155,48 @@ namespace impactx::elements
             T_Real & AMREX_RESTRICT px,
             T_Real & AMREX_RESTRICT py,
             T_Real & AMREX_RESTRICT pt,
-            [[maybe_unused]] T_IdCpu const & AMREX_RESTRICT idcpu,
+            T_IdCpu & AMREX_RESTRICT idcpu,
             [[maybe_unused]] RefPart const & AMREX_RESTRICT refpart
         ) const
         {
+            namespace stdx = amrex::simd::stdx;
+
+            T_Real const xi = x, yi = y, ti = t;
+            T_Real const pxi = px, pyi = py, pti = pt;
+
             // initial conversion from static to dynamic units
             px = px * m_bgi;
             py = py * m_bgi;
             pt = pt * m_bgi;
 
+            auto valid = drift(m_steps[0], x, y, t, px, py, pt);
             for (int j = 0; j < m_mapsteps; ++j) {
-                drift(m_steps[j], x, y, t, px, py, pt);
                 kick(m_steps[j], x, y, t, px, py, pt);
+                valid = drift(m_steps[j + 1], x, y, t, px, py, pt) && valid;
             }
-            drift(m_steps[m_mapsteps], x, y, t, px, py, pt);
 
             // final conversion from dynamic to static units
             px = px / m_bgf;
             py = py / m_bgf;
             pt = pt / m_bgf;
+
+            // particles that are decelerated to rest are lost, with their initial coordinates
+            x = stdx::select(valid, x, xi);
+            y = stdx::select(valid, y, yi);
+            t = stdx::select(valid, t, ti);
+            px = stdx::select(valid, px, pxi);
+            py = stdx::select(valid, py, pyi);
+            pt = stdx::select(valid, pt, pti);
+            amrex::ParticleIDWrapper<T_IdCpu>{idcpu}.make_invalid(!valid);
         }
 
-        /** Exact drift in a uniform solenoid field, with canonical momenta (dynamic units) */
+        /** Exact drift in a uniform solenoid field, with canonical momenta (dynamic units)
+         *
+         * @return false if the particle is decelerated to rest: its coordinates are not finite
+         */
         template<typename T_Real>
         AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
-        void drift (
+        auto drift (
             OnAxisFieldMapStep const & step,
             T_Real & AMREX_RESTRICT x,
             T_Real & AMREX_RESTRICT y,
@@ -218,6 +236,8 @@ namespace impactx::elements
                 px = c * ux + s * uy - step.half_b * y;
                 py = c * uy - s * ux + step.half_b * x;
             }
+
+            return moves_forward(nx, ny, nt, step.inv_beta);
         }
 
         /** Kick by the RF field and the quadrupole field of a step (dynamic units)

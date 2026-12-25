@@ -157,6 +157,16 @@ class UniformBunch:
         return t, pt
 
 
+def _all_ranks(array):
+    """Concatenate the arrays of all MPI ranks along the last axis"""
+    if Config.have_mpi:
+        from mpi4py import MPI
+
+        if MPI.COMM_WORLD.size > 1:
+            return np.concatenate(MPI.COMM_WORLD.allgather(array), axis=-1)
+    return array
+
+
 class ParticleBeam:
     """Draws particles from a given beam, with all correlations between the planes
 
@@ -166,22 +176,30 @@ class ParticleBeam:
     Parameters
     ----------
     x, px, y, py, t, pt : array_like
-        Phase space of the particles, relative to the reference particle. Every MPI rank draws
-        from its own arrays.
+        Phase space of the particles, relative to the reference particle. With MPI, the beam is
+        the sum of the arrays of all ranks, which can have different numbers of particles: create
+        the instance on all ranks.
     w : array_like, optional
         weights of the particles, all equal by default
     """
 
     def __init__(self, x, px, y, py, t, pt, w=None):
-        self.particles = np.array([x, px, y, py, t, pt], dtype=np.float64)
-        if self.particles.ndim != 2 or self.particles.shape[1] == 0:
+        particles = np.array([x, px, y, py, t, pt], dtype=np.float64)
+        if particles.ndim != 2:
             raise ValueError("ParticleBeam: needs one-dimensional arrays of particles")
-        self.probability = None
-        if w is not None:
-            w = np.asarray(w, dtype=np.float64)
-            if w.shape != self.particles.shape[1:] or np.any(w < 0.0) or w.sum() == 0.0:
-                raise ValueError("ParticleBeam: needs a positive weight per particle")
-            self.probability = w / w.sum()
+        n = particles.shape[1]
+        w = np.ones(n) if w is None else np.asarray(w, dtype=np.float64)
+        if w.shape != (n,):
+            raise ValueError("ParticleBeam: needs a positive weight per particle")
+
+        # The ranks can have different parts of the beam, and thus different sums of the weights
+        particles, w = _all_ranks(particles), _all_ranks(w)
+        if particles.shape[1] == 0:
+            raise ValueError("ParticleBeam: needs arrays with at least one particle")
+        if np.any(w < 0.0) or w.sum() == 0.0:
+            raise ValueError("ParticleBeam: needs a positive weight per particle")
+        self.particles = particles
+        self.probability = w / w.sum()
 
     def __call__(self, npart, turn, rng):
         """Draw positions and momenta"""
@@ -230,7 +248,8 @@ class Injector:
     charge_C : float
         charge that arrives at the injection point per turn [C]
     turns : int
-        number of turns with injection
+        number of turns with injection, from the start of ``track_particles()``: every call of it
+        starts with turn 0, and with the same random numbers
     foil : impactx.elements.Foil, optional
         Stripping foil. Ions that miss the foil and ions that are not stripped to protons do not
         enter the ring. Without a foil, all particles do.

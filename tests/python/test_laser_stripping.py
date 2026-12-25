@@ -610,6 +610,50 @@ def test_counts():
         sim.track_particles()
 
 
+@pytest.mark.parametrize("strang_split", [True, False])
+def test_space_charge(strang_split):
+    """The element is not sliced, and receives the space charge kick of its length once"""
+    npart = 5000
+    charge = 1.0e-10
+
+    def track(element, space_charge="Ellipsoid3D"):
+        """Slope of the horizontal momentum in the position, and number of particles"""
+        sim = ImpactX()
+        sim.particle_shape = 2
+        sim.space_charge = space_charge
+        sim.strang_split = strang_split
+        sim.diagnostics = False
+        sim.verbose = 0
+        sim.init_grids()
+        ref = sim.beam.ref
+        ref.set_species("Hminus").set_kin_energy_MeV(kin_energy)
+        x, y, t = np.random.default_rng(1).normal(scale=1.0e-3, size=(3, npart))
+        zeros = np.zeros(npart)
+        sim.beam.add_n_particles(
+            x, y, t, zeros, zeros, zeros, ref.qm_ratio_SI, bunch_charge=charge
+        )
+        sim.lattice.append(element)
+        sim.track_particles()
+        assert ref.s == pytest.approx(ds)
+        df = sim.beam.to_df(local=True)
+        slope = np.polyfit(df["position_x"], df["momentum_x"], 1)[0]
+        sim.finalize()
+        return slope, len(df)
+
+    strip = stripping(laser_power=1.0e6)
+    defocusing, num_protons = track(strip)
+    # all particles passed the element once
+    assert sum(strip.counts().values()) == pytest.approx(charge / q_e, rel=1.0e-5)
+    assert 0.5 * npart < num_protons < 0.95 * npart
+    # without the focusing in the fringe fields of the magnets
+    defocusing -= track(stripping(laser_power=1.0e6), space_charge=False)[0]
+
+    # half of the kick is behind the magnets, which increase the size of the beam
+    drift, num_ions = track(elements.ExactDrift(ds=ds))
+    assert num_ions == npart
+    assert defocusing / drift == pytest.approx(1.0, rel=0.1)
+
+
 def test_reference():
     """The reference particle and the linear map"""
     strip = stripping()
