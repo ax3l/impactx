@@ -467,3 +467,65 @@ We run the following script to analyze correctness:
 Reference:
 
 * H. Hahn, M. Blaskiewicz, D. Davino, *Coupling Impedance Measurements of the SNS RF Cavity and Extraction Kicker Magnet*, Proc. PAC 2003, p. 3035, `RPPB010 <https://proceedings.jacow.org/p03/PAPERS/RPPB010.PDF>`__
+
+
+.. _examples-sns-ring-electron-cloud:
+
+SNS Accumulator Ring: Electron Cloud
+====================================
+
+Electrons in the beam pipe oscillate in the field of the bunch and can drive a transverse instability.
+See :py:class:`impactx.elements.ElectronCloud` and the :ref:`theory of electron clouds <theory-electron-cloud>`.
+
+This example follows simulations with the code ORBIT for :math:`1.5 \times 10^{14}` protons at 1 GeV in a beam pipe with a radius of 11 cm:
+
+* A. Shishlo, S. Cousineau, V. Danilov, S. Henderson, J. Holmes, M. Plum, *Electron Cloud Self-Consistent Simulations for the SNS Ring*, Proc. EPAC 2006, p. 2832, `THPCH025 <https://proceedings.jacow.org/e06/PAPERS/THPCH025.PDF>`__
+
+One cloud with a uniform density and a line charge density of 5 nC/m acts for the whole ring.
+The publication cites this value from an earlier prediction, in which the design voltage of the RF cavities stabilizes a bunch with :math:`2 \times 10^{14}` protons.
+The electrons are new in every turn, and their density does not depend on the losses of the beam.
+In the publication, the electron density is the result of a simulation of the build-up of the cloud.
+
+The model has further assumptions, which are not from the publication:
+the bunch has a parabolic line density with a full length of 700 ns, and a uniform density in a circle with a radius of 3 cm.
+The ring is a linear map with the tunes and the slip factor of the lattice, and with its average beta functions.
+Space charge, chromaticity, and the RF cavities are not included.
+
+The energy spread of the bunch damps the oscillation:
+
+* Without an energy spread, the bunch is unstable.
+  It oscillates at about 125 MHz, close to the frequency of the electrons in the center of the bunch, and the amplitude grows by more than a factor of 10 in 20 turns.
+  The publication shows the growth at 116 to 120 MHz for this case.
+* With an rms energy spread of 2.1 MeV, for 30% of the nominal RF voltage, the amplitude grows more slowly.
+  In the publication, this spread suppresses the instability.
+* With an rms energy spread of 3.8 MeV, the amplitude does not grow.
+  This is the spread for the nominal RF voltage, if it is proportional to the square root of the voltage.
+
+The threshold depends on the density of the electrons, which is not well known, and on the assumptions above.
+To find the threshold for an energy spread, change ``electron_line_charge``.
+Close to the threshold, the growth is slow and needs more turns and macro-particles.
+For a spread of 2.1 MeV, the threshold is between 1 and 2 nC/m in 40 turns with 400000 beam particles and 40000 electrons.
+With these numbers of particles, a bunch with a spread of 3.8 MeV is also stable for 60 turns at 5 nC/m.
+
+In this test, the growth factors and the frequency of the oscillation must be in the ranges of this description.
+
+Run
+---
+
+This example can be run as a **Python** script: ``python3 run_sns_electron_cloud.py``.
+
+.. literalinclude:: run_sns_electron_cloud.py
+   :language: python3
+   :caption: You can copy this file from ``examples/sns_ring/run_sns_electron_cloud.py``.
+
+
+Analyze
+-------
+
+We run the following script to analyze correctness:
+
+.. dropdown:: Script ``analysis_sns_electron_cloud.py``
+
+   .. literalinclude:: analysis_sns_electron_cloud.py
+      :language: python3
+      :caption: You can copy this file from ``examples/sns_ring/analysis_sns_electron_cloud.py``.
