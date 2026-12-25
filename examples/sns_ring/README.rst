@@ -529,3 +529,55 @@ We run the following script to analyze correctness:
    .. literalinclude:: analysis_sns_electron_cloud.py
       :language: python3
       :caption: You can copy this file from ``examples/sns_ring/analysis_sns_electron_cloud.py``.
+
+
+.. _examples-sns-ring-electron-cloud-build-up:
+
+SNS Accumulator Ring: Build-Up of an Electron Cloud
+===================================================
+
+Protons that hit the beam pipe create electrons.
+At the end of a long bunch, electrons cross the beam pipe, gain energy in the decreasing potential of the bunch, and create secondary electrons at the wall.
+A few of them survive until the next passage of the bunch.
+See :py:class:`impactx.elements.ElectronCloud` and the :ref:`theory of electron clouds <theory-electron-cloud>`.
+
+This example has the parameters of simulations for the ring of the Spallation Neutron Source with a coating of titanium nitride:
+
+* M. T. F. Pivi and M. A. Furman, *Electron cloud development in the Proton Storage Ring and in the Spallation Neutron Source*, Phys. Rev. ST Accel. Beams **6**, 034201 (2003), `DOI:10.1103/PhysRevSTAB.6.034201 <https://doi.org/10.1103/PhysRevSTAB.6.034201>`__
+
+The bunch has a parabolic line density, which is an assumption of this example, and does not change.
+Each case has three turns:
+
+* In a section without a magnetic field and with a maximum secondary yield of 2, there are about 140 nC/m of electrons at the end of the bunch, and 12 nC/m of them are in the beam.
+  The number is the same in the next turns.
+  The publication has about 100 nC/m and more than 10 nC/m.
+* With a maximum yield of 1.5, there are less than 5 nC/m.
+* A solenoid field of 3 mT keeps the electrons at the wall, and there is no multiplication.
+  Earlier simulations for this ring also found that a weak solenoid suppresses the multiplication: L. F. Wang, D. Raparia, J. Wei, S. Y. Zhang, *Mechanism of electron cloud clearing in the accumulator ring of the Spallation Neutron Source*, Phys. Rev. ST Accel. Beams **7**, 034401 (2004), `DOI:10.1103/PhysRevSTAB.7.034401 <https://doi.org/10.1103/PhysRevSTAB.7.034401>`__
+* In a dipole field of 0.76 T, the electrons move only along the field lines, and there are about 35 nC/m.
+
+The result without a magnetic field depends on the time steps.
+An independent program, which calculates the radial field from the sorted electrons without a mesh, has 141 nC/m for the 4000 steps per turn of this example, and 107 nC/m for 20000 steps.
+
+In this test, the numbers of electrons must be close to the independent program, and the other cases must have less electrons.
+
+Run
+---
+
+This example can be run as a **Python** script: ``python3 run_sns_electron_cloud_build_up.py``.
+
+.. literalinclude:: run_sns_electron_cloud_build_up.py
+   :language: python3
+   :caption: You can copy this file from ``examples/sns_ring/run_sns_electron_cloud_build_up.py``.
+
+
+Analyze
+-------
+
+We run the following script to analyze correctness:
+
+.. dropdown:: Script ``analysis_sns_electron_cloud_build_up.py``
+
+   .. literalinclude:: analysis_sns_electron_cloud_build_up.py
+      :language: python3
+      :caption: You can copy this file from ``examples/sns_ring/analysis_sns_electron_cloud_build_up.py``.

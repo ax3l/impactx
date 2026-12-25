@@ -11,7 +11,9 @@
 #define IMPACTX_ELECTRON_CLOUD_H
 
 #include "particles/ImpactXParticleContainer.H"
+#include "particles/electroncloud/CloudElectrons.H"
 #include "particles/electroncloud/ElectronCloudPush.H"
+#include "particles/electroncloud/SecondaryEmission.H"
 #include "particles/spacecharge/BeamPipe.H"
 #include "mixin/gpuelement.H"
 #include "mixin/hostonly.H"
@@ -25,6 +27,8 @@
 #include <AMReX_REAL.H>
 #include <AMReX_SmallMatrix.H>
 
+#include <array>
+#include <cmath>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -49,16 +53,21 @@ namespace impactx::elements
 
         using Pipe = particles::spacecharge::BeamPipe;
         using Shape = particles::spacecharge::BeamPipeShape;
+        using Wall = particles::electroncloud::WallMaterial;
 
         static constexpr auto DEFAULT_pipe_shape = "elliptical";
+        static constexpr auto DEFAULT_wall = "absorbing";
         static constexpr int DEFAULT_num_cells = 64;
         static constexpr int DEFAULT_num_steps = 1000;
         static constexpr int DEFAULT_num_electrons = 20000;
 
         /** An electron cloud in a beam pipe, which acts on the beam at one position
          *
+         * Every passage of the beam starts with a new cloud, and the electrons are lost at the
+         * wall. The other models are set with the functions below.
+         *
          * @param length length of the cloud along the beam pipe in m
-         * @param density density of the electrons in 1/m^3 before each passage of the beam
+         * @param density density of the electrons in 1/m^3 in a new cloud
          * @param pipe beam pipe with conducting walls
          * @param cloud_size_x horizontal half size of the cloud in m, or the one of the pipe
          * @param cloud_size_y vertical half size of the cloud in m, or the one of the pipe
@@ -89,9 +98,18 @@ namespace impactx::elements
         /** Reverse the element (negate the length)
          *
          * The deflection depends only on the position and the time coordinate of the particles,
-         * which this element does not change.
+         * which this element does not change. This throws if it also depends on random numbers, or
+         * on the last passages.
          */
-        void reverse () { m_model.m_length = -m_model.m_length; }
+        void reverse ()
+        {
+            if (!m_model.is_reproducible()) {
+                throw std::runtime_error(
+                    "ElectronCloud: cannot be reversed with a circumference, a wall that emits "
+                    "electrons, a wall_source or a gas_source.");
+            }
+            m_model.m_length = -m_model.m_length;
+        }
 
         /** Push all particles
          *
@@ -125,7 +143,7 @@ namespace impactx::elements
             return Map6x6::Identity();
         }
 
-        /** Set the density of the electrons before each passage of the beam
+        /** Set the density of the electrons in a new cloud
          *
          * @param density density in 1/m^3
          */
@@ -154,7 +172,7 @@ namespace impactx::elements
             m_model.m_pipe = pipe;
         }
 
-        /** Set the half size of the cloud before each passage of the beam
+        /** Set the half size of a new cloud
          *
          * @param size_x horizontal half size in m, or the one of the pipe
          * @param size_y vertical half size in m, or the one of the pipe
@@ -174,6 +192,96 @@ namespace impactx::elements
             m_model.m_cloud_size_y = size_y;
         }
 
+        /** Keep the electrons from one passage of the beam to the next one
+         *
+         * @param circumference distance of two passages in m, or no value for a new cloud in every
+         *                      passage
+         */
+        void set_circumference (std::optional<amrex::ParticleReal> circumference)
+        {
+            if (circumference && !(*circumference > amrex::ParticleReal(0))) {
+                throw std::invalid_argument("ElectronCloud: circumference must be positive.");
+            }
+            m_model.m_circumference = circumference;
+        }
+
+        /** Set the surface of the wall
+         *
+         * @param material surface of the wall
+         * @param peak_yield maximum number of emitted electrons per electron that hits the wall
+         *                   for normal incidence, or no value for the one of the material
+         */
+        void set_wall (Wall material, std::optional<amrex::ParticleReal> peak_yield)
+        {
+            // this throws for an invalid yield
+            particles::electroncloud::get_secondary_emission(material, peak_yield);
+            m_model.m_wall = material;
+            m_model.m_peak_yield = peak_yield;
+        }
+
+        /** Mean number of emitted electrons per electron that hits the wall
+         *
+         * @param energy kinetic energy of the electron in eV
+         * @param angle angle between its direction and the normal of the wall in rad
+         */
+        [[nodiscard]] amrex::ParticleReal
+        secondary_yield (amrex::ParticleReal energy, amrex::ParticleReal angle) const
+        {
+            auto const cos_angle = std::cos(angle);
+            if (!(energy >= amrex::ParticleReal(0)) || !(cos_angle >= amrex::ParticleReal(0))) {
+                throw std::invalid_argument(
+                    "ElectronCloud: the energy must not be negative, and the angle must be between "
+                    "-pi/2 and pi/2.");
+            }
+            auto const wall = particles::electroncloud::get_secondary_emission(
+                m_model.m_wall, m_model.m_peak_yield);
+            return static_cast<amrex::ParticleReal>(wall.yields(
+                static_cast<amrex::Real>(energy), static_cast<amrex::Real>(cos_angle)).total());
+        }
+
+        /** Set the sources of electrons
+         *
+         * @param wall_source electrons from the wall per beam particle and m of the pipe
+         * @param gas_source electrons from the residual gas per beam particle and m of the pipe
+         */
+        void set_sources (amrex::ParticleReal wall_source, amrex::ParticleReal gas_source)
+        {
+            if (!(wall_source >= amrex::ParticleReal(0)) ||
+                !(gas_source >= amrex::ParticleReal(0)))
+            {
+                throw std::invalid_argument(
+                    "ElectronCloud: wall_source and gas_source must not be negative.");
+            }
+            m_model.m_wall_source = wall_source;
+            m_model.m_gas_source = gas_source;
+        }
+
+        /** Set a uniform magnetic field, which acts on the electrons
+         *
+         * @param magnetic_field components x, y, z in T
+         */
+        void set_magnetic_field (std::array<amrex::ParticleReal, 3> const & magnetic_field)
+        {
+            for (auto const component : magnetic_field) {
+                if (!std::isfinite(component)) {
+                    throw std::invalid_argument("ElectronCloud: magnetic_field must be finite.");
+                }
+            }
+            m_model.m_magnetic_field = magnetic_field;
+        }
+
+        /** Reduce the noise in the field of the beam that acts on the electrons
+         *
+         * @param rms_length rms length of an average over the coordinate t in m, zero for none
+         */
+        void set_beam_smoothing (amrex::ParticleReal rms_length)
+        {
+            if (!(rms_length >= amrex::ParticleReal(0))) {
+                throw std::invalid_argument("ElectronCloud: beam_smoothing must not be negative.");
+            }
+            m_model.m_beam_smoothing = rms_length;
+        }
+
         /** Set the number of cells
          *
          * @param num_cells number of cells over the beam pipe in x, and in y: an even number
@@ -189,7 +297,8 @@ namespace impactx::elements
 
         /** Set the number of time steps
          *
-         * @param num_steps number of time steps over the length of the beam
+         * @param num_steps number of time steps over the length of the beam, or over the
+         *                  circumference if the electrons are kept
          */
         void set_num_steps (int num_steps)
         {
@@ -216,6 +325,9 @@ namespace impactx::elements
 
         //! line densities and centers of the beam and of the cloud during the last passage
         particles::electroncloud::ElectronCloudHistory m_history;
+
+        //! electrons at the end of the last passage
+        std::optional<particles::electroncloud::ElectronState> m_electrons;
 
         //! Poisson solver of the last passage
         std::shared_ptr<particles::electroncloud::PipePoisson const> m_solver;

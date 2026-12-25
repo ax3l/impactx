@@ -1135,7 +1135,8 @@ This requires these additional parameters:
     :type: ``float``
     :unit: 1/m^3
 
-    Density of the electrons before each passage of the beam.
+    Density of the electrons in a new cloud.
+    This can be zero for a build-up from the sources below.
 
 .. pp:param:: <electron_cloud_name>.pipe_aperture_x
     :type: ``float``
@@ -1160,7 +1161,7 @@ This requires these additional parameters:
     :unit: m
     :optional:
 
-    Horizontal half size of the cloud before each passage, which has the shape of the pipe.
+    Horizontal half size of a new cloud, which has the shape of the pipe.
     By default, the cloud fills the pipe.
 
 .. pp:param:: <electron_cloud_name>.cloud_size_y
@@ -1168,7 +1169,7 @@ This requires these additional parameters:
     :unit: m
     :optional:
 
-    Vertical half size of the cloud before each passage.
+    Vertical half size of a new cloud.
     By default, the cloud fills the pipe.
 
 .. pp:param:: <electron_cloud_name>.num_cells
@@ -1181,14 +1182,65 @@ This requires these additional parameters:
     :type: ``integer``
     :default: ``1000``
 
-    Number of time steps from the first to the last particle of the beam.
+    Number of time steps from the first to the last particle of the beam, or over the ``circumference``.
 
 .. pp:param:: <electron_cloud_name>.num_electrons
     :type: ``integer``
     :default: ``20000``
 
     Number of macro-electrons, an even number.
+    With new electrons from the wall or from the gas, there can be up to twice as many.
 
+.. pp:param:: <electron_cloud_name>.circumference
+    :type: ``float``
+    :unit: m
+    :optional:
+
+    Distance of two passages of the beam.
+    The electrons stay in the beam pipe from one passage to the next one.
+    By default, every passage starts with a new cloud.
+
+.. pp:param:: <electron_cloud_name>.wall
+    :type: ``string``
+    :default: ``absorbing``
+
+    Surface of the wall for the emission of secondary electrons: ``absorbing`` (no secondary electrons), ``copper``, ``stainless_steel``, or ``titanium_nitride``.
+
+.. pp:param:: <electron_cloud_name>.peak_yield
+    :type: ``float``
+    :optional:
+
+    Maximum number of secondary electrons per electron that hits the wall, for normal incidence.
+    By default, this is the value of the surface, about 2.
+
+.. pp:param:: <electron_cloud_name>.wall_source
+    :type: ``float``
+    :unit: 1/m
+    :default: ``0``
+
+    Number of electrons from the wall for each beam particle and meter of the beam pipe, e.g., from lost beam particles.
+
+.. pp:param:: <electron_cloud_name>.gas_source
+    :type: ``float``
+    :unit: 1/m
+    :default: ``0``
+
+    Number of electrons from the residual gas for each beam particle and meter of the beam pipe.
+
+.. pp:param:: <electron_cloud_name>.magnetic_field
+    :type: ``3 floats``
+    :unit: T
+    :default: ``0 0 0``
+
+    Uniform magnetic field in x, y, and z, which acts on the electrons.
+
+.. pp:param:: <electron_cloud_name>.beam_smoothing
+    :type: ``float``
+    :unit: m
+    :default: ``0``
+
+    The electrons get the field of the beam as an average over this rms length in the coordinate :math:`t`.
+    This reduces the noise from the number of macro-particles in the beam, which would increase the number of secondary electrons.
 
 
 ``fieldmap_3d``

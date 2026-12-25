@@ -29,7 +29,8 @@ namespace impactx::elements
             throw std::runtime_error("ElectronCloud: the cloud must be inside of the beam pipe.");
         }
 
-        m_history = particles::electroncloud::ElectronCloudPush(pc, m_model, m_solver);
+        m_history = particles::electroncloud::ElectronCloudPush(
+            pc, m_model, m_solver, m_electrons);
     }
 
 } // namespace impactx::elements

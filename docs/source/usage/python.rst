@@ -2246,14 +2246,15 @@ The aperture is disabled entirely only if both planes are zero or less, which is
    :param nslice: number of slices used for the application of space charge
    :param name: an optional name for the element
 
-.. py:class:: impactx.elements.ElectronCloud(*, length, density, pipe_aperture_x, pipe_aperture_y, pipe_shape="elliptical", cloud_size_x=None, cloud_size_y=None, num_cells=64, num_steps=1000, num_electrons=20000, name=None)
+.. py:class:: impactx.elements.ElectronCloud(*, length, density, pipe_aperture_x, pipe_aperture_y, pipe_shape="elliptical", cloud_size_x=None, cloud_size_y=None, num_cells=64, num_steps=1000, num_electrons=20000, circumference=None, wall="absorbing", peak_yield=None, wall_source=0, gas_source=0, magnetic_field=[0, 0, 0], beam_smoothing=0, name=None)
 
    An electron cloud in a beam pipe, which acts on the beam at one position.
    See :ref:`Electron Clouds <theory-electron-cloud>` for the model and its limitations.
 
    The beam passes the electrons one slice after another, and the electrons move in the transverse fields of the beam and of the electrons.
    Then the electrons deflect the beam.
-   Every passage starts with a new cloud of electrons at rest.
+   By default, every passage starts with a new cloud of electrons at rest.
+   With a ``circumference``, the electrons stay in the beam pipe, and the element simulates the build-up of the cloud over many turns.
 
    Particles outside of the beam pipe do not interact with the electrons, but are not lost.
    To remove them, use an element with an aperture.
@@ -2266,18 +2267,43 @@ The aperture is disabled entirely only if both planes are zero or less, which is
           length=248.0, density=8.0e11, pipe_aperture_x=0.11, pipe_aperture_y=0.11
       )
 
+      # build-up from electrons of lost beam particles in a solenoid
+      build_up = elements.ElectronCloud(
+          length=1.0,
+          density=0.0,
+          pipe_aperture_x=0.11,
+          pipe_aperture_y=0.11,
+          circumference=248.0,
+          wall="titanium_nitride",
+          wall_source=4.4e-7,
+          magnetic_field=[0.0, 0.0, 3.0e-3],
+          beam_smoothing=1.5,
+          num_steps=4000,
+      )
+
    :param length: length of the cloud along the beam pipe in m.
       The electrons act at the position of this element: for a cloud over a long part of the lattice, use several elements with a part of the length, or one with an effective length.
-   :param density: density of the electrons in :math:`1/\mathrm{m}^3` before each passage of the beam
+   :param density: density of the electrons in :math:`1/\mathrm{m}^3` in a new cloud
    :param pipe_aperture_x: horizontal half aperture of the beam pipe in m
    :param pipe_aperture_y: vertical half aperture of the beam pipe in m
    :param pipe_shape: cross section of the beam pipe: ``"elliptical"`` or ``"rectangular"``
-   :param cloud_size_x: horizontal half size in m of the cloud before each passage, which has the shape of the pipe.
+   :param cloud_size_x: horizontal half size in m of a new cloud, which has the shape of the pipe.
       By default, the cloud fills the pipe.
-   :param cloud_size_y: vertical half size in m of the cloud before each passage
+   :param cloud_size_y: vertical half size in m of a new cloud
    :param num_cells: number of cells over the beam pipe in x, and in y: an even number
-   :param num_steps: number of time steps from the first to the last particle of the beam
-   :param num_electrons: number of macro-electrons, an even number
+   :param num_steps: number of time steps from the first to the last particle of the beam, or over the ``circumference``
+   :param num_electrons: number of macro-electrons, an even number.
+      With new electrons from the wall or from the gas, there can be up to twice as many.
+   :param circumference: distance of two passages of the beam in m, between which the electrons stay in the beam pipe.
+      By default, every passage starts with a new cloud.
+   :param wall: surface of the wall for the emission of secondary electrons: ``"absorbing"`` (no secondary electrons), ``"copper"``, ``"stainless_steel"``, or ``"titanium_nitride"``
+   :param peak_yield: maximum number of secondary electrons per electron that hits the wall, for normal incidence.
+      By default, this is the value of the surface, about 2.
+   :param wall_source: number of electrons from the wall for each beam particle and meter of the beam pipe, e.g., from lost beam particles
+   :param gas_source: number of electrons from the residual gas for each beam particle and meter of the beam pipe
+   :param magnetic_field: uniform magnetic field (x, y, z) in T, which acts on the electrons
+   :param beam_smoothing: rms length in m of an average of the beam over the coordinate :math:`t`, for the field that acts on the electrons.
+      This reduces the noise from the number of macro-particles in the beam, which would increase the number of secondary electrons.
    :param name: an optional name for the element
 
    .. py:property:: history
@@ -2289,8 +2315,29 @@ The aperture is disabled entirely only if both planes are zero or less, which is
       * ``beam_mean_x``, ``beam_mean_y``: center of the beam in m
       * ``line_density``: electrons per m that have not hit the wall
       * ``mean_x``, ``mean_y``: center of the electrons in m
+      * ``center_density``: density of the electrons in the beam in :math:`1/\mathrm{m}^3`, i.e., in an ellipse with the half sizes :math:`2 \sigma_x` and :math:`2 \sigma_y`
+      * ``wall_electrons``: electrons per m that hit the wall in the last time step
+      * ``wall_energy``: energy in J/m that stays in the wall from these electrons
 
       The arrays are empty before the first passage.
+
+   .. py:property:: electrons
+
+      Dictionary of arrays with the macro-electrons on this MPI rank at the end of the last passage, or ``None`` before the first passage:
+
+      * ``x``, ``y``: position in m
+      * ``ux``, ``uy``, ``uz``: velocity in units of the speed of light
+      * ``w``: number of electrons per m of the beam pipe
+
+      With a ``circumference``, the next passage starts with these electrons.
+      Set this to ``None`` to start with a new cloud, or to other electrons, e.g., from an earlier simulation.
+
+   .. py:method:: secondary_yield(energy, angle=0)
+
+      Mean number of secondary electrons per electron that hits the wall.
+
+      :param energy: kinetic energy of the electron in eV, or an array
+      :param angle: angle between its direction and the normal of the wall in rad, or an array
 
 .. py:class:: impactx.elements.Kicker(*, xkick, ykick, unit="dimensionless", dx=0, dy=0, rotation=0, aperture_x=0, aperture_y=0, name=None)
 

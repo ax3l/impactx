@@ -408,6 +408,9 @@ namespace
                ">";
     }
 
+    // Names of the components of the electrons in an ElectronCloud
+    constexpr std::array<char const *, 6> electron_components = {"x", "y", "ux", "uy", "uz", "w"};
+
     // List of property types we store in elements
     using ElementPropertyTypes = std::variant<
         amrex::ParticleReal,
@@ -2090,7 +2093,15 @@ void init_elements(py::module& m)
                      std::make_pair("cloud_size_y", optional(el.m_model.m_cloud_size_y)),
                      std::make_pair("num_cells", el.m_model.m_num_cells),
                      std::make_pair("num_steps", el.m_model.m_num_steps),
-                     std::make_pair("num_electrons", el.m_model.m_num_electrons)
+                     std::make_pair("num_electrons", el.m_model.m_num_electrons),
+                     std::make_pair("circumference", optional(el.m_model.m_circumference)),
+                     std::make_pair("wall", amrex::getEnumNameString(el.m_model.m_wall)),
+                     std::make_pair("peak_yield", optional(el.m_model.m_peak_yield)),
+                     std::make_pair("wall_source", el.m_model.m_wall_source),
+                     std::make_pair("gas_source", el.m_model.m_gas_source),
+                     std::make_pair("magnetic_field", std::vector<amrex::ParticleReal>(
+                         el.m_model.m_magnetic_field.begin(), el.m_model.m_magnetic_field.end())),
+                     std::make_pair("beam_smoothing", el.m_model.m_beam_smoothing)
                  );
              }
         )
@@ -2105,6 +2116,13 @@ void init_elements(py::module& m)
                  int num_cells,
                  int num_steps,
                  int num_electrons,
+                 std::optional<amrex::ParticleReal> circumference,
+                 std::string const & wall,
+                 std::optional<amrex::ParticleReal> peak_yield,
+                 amrex::ParticleReal wall_source,
+                 amrex::ParticleReal gas_source,
+                 std::array<amrex::ParticleReal, 3> const & magnetic_field,
+                 amrex::ParticleReal beam_smoothing,
                  std::optional<std::string> name
              )
              {
@@ -2112,9 +2130,15 @@ void init_elements(py::module& m)
                      amrex::getEnum<ElectronCloud::Shape>(pipe_shape),
                      pipe_aperture_x, pipe_aperture_y
                  };
-                 return new ElectronCloud(
+                 auto cloud = std::make_unique<ElectronCloud>(
                      length, density, pipe, cloud_size_x, cloud_size_y,
                      num_cells, num_steps, num_electrons, name);
+                 cloud->set_circumference(circumference);
+                 cloud->set_wall(amrex::getEnum<ElectronCloud::Wall>(wall), peak_yield);
+                 cloud->set_sources(wall_source, gas_source);
+                 cloud->set_magnetic_field(magnetic_field);
+                 cloud->set_beam_smoothing(beam_smoothing);
+                 return cloud;
              }),
              py::kw_only(),
              py::arg("length"),
@@ -2127,6 +2151,13 @@ void init_elements(py::module& m)
              py::arg("num_cells") = ElectronCloud::DEFAULT_num_cells,
              py::arg("num_steps") = ElectronCloud::DEFAULT_num_steps,
              py::arg("num_electrons") = ElectronCloud::DEFAULT_num_electrons,
+             py::arg("circumference") = py::none(),
+             py::arg("wall") = ElectronCloud::DEFAULT_wall,
+             py::arg("peak_yield") = py::none(),
+             py::arg("wall_source") = 0,
+             py::arg("gas_source") = 0,
+             py::arg("magnetic_field") = std::array<amrex::ParticleReal, 3>{},
+             py::arg("beam_smoothing") = 0,
              py::arg("name") = py::none(),
              "An electron cloud in a beam pipe, which acts on the beam at one position."
         )
@@ -2138,7 +2169,7 @@ void init_elements(py::module& m)
         .def_property("density",
             [](ElectronCloud & el) { return el.m_model.m_density; },
             [](ElectronCloud & el, amrex::ParticleReal density) { el.set_density(density); },
-            "density of the electrons in 1/m^3 before each passage of the beam"
+            "density of the electrons in 1/m^3 in a new cloud"
         )
         .def_property("pipe_shape",
             [](ElectronCloud & el) { return amrex::getEnumNameString(el.m_model.m_pipe.m_shape); },
@@ -2172,14 +2203,14 @@ void init_elements(py::module& m)
             [](ElectronCloud & el, std::optional<amrex::ParticleReal> size_x) {
                 el.set_cloud_size(size_x, el.m_model.m_cloud_size_y);
             },
-            "horizontal half size of the cloud in m before each passage, or None for the beam pipe"
+            "horizontal half size of a new cloud in m, or None for the beam pipe"
         )
         .def_property("cloud_size_y",
             [](ElectronCloud & el) { return el.m_model.m_cloud_size_y; },
             [](ElectronCloud & el, std::optional<amrex::ParticleReal> size_y) {
                 el.set_cloud_size(el.m_model.m_cloud_size_x, size_y);
             },
-            "vertical half size of the cloud in m before each passage, or None for the beam pipe"
+            "vertical half size of a new cloud in m, or None for the beam pipe"
         )
         .def_property("num_cells",
             [](ElectronCloud & el) { return el.m_model.m_num_cells; },
@@ -2189,12 +2220,113 @@ void init_elements(py::module& m)
         .def_property("num_steps",
             [](ElectronCloud & el) { return el.m_model.m_num_steps; },
             [](ElectronCloud & el, int num_steps) { el.set_num_steps(num_steps); },
-            "number of time steps over the length of the beam"
+            "number of time steps over the length of the beam, or over the circumference"
         )
         .def_property("num_electrons",
             [](ElectronCloud & el) { return el.m_model.m_num_electrons; },
             [](ElectronCloud & el, int num_electrons) { el.set_num_electrons(num_electrons); },
             "number of macro-electrons, an even number"
+        )
+        .def_property("circumference",
+            [](ElectronCloud & el) { return el.m_model.m_circumference; },
+            [](ElectronCloud & el, std::optional<amrex::ParticleReal> circumference) {
+                el.set_circumference(circumference);
+            },
+            "distance of two passages of the beam in m, between which the electrons stay in the\n"
+            "pipe, or None for a new cloud in every passage"
+        )
+        .def_property("wall",
+            [](ElectronCloud & el) { return amrex::getEnumNameString(el.m_model.m_wall); },
+            [](ElectronCloud & el, std::string const & wall) {
+                el.set_wall(amrex::getEnum<ElectronCloud::Wall>(wall), el.m_model.m_peak_yield);
+            },
+            "surface of the wall (absorbing, copper, stainless_steel, titanium_nitride)"
+        )
+        .def_property("peak_yield",
+            [](ElectronCloud & el) { return el.m_model.m_peak_yield; },
+            [](ElectronCloud & el, std::optional<amrex::ParticleReal> peak_yield) {
+                el.set_wall(el.m_model.m_wall, peak_yield);
+            },
+            "maximum number of emitted electrons per electron that hits the wall, for normal\n"
+            "incidence, or None for the one of the wall"
+        )
+        .def_property("wall_source",
+            [](ElectronCloud & el) { return el.m_model.m_wall_source; },
+            [](ElectronCloud & el, amrex::ParticleReal source) {
+                el.set_sources(source, el.m_model.m_gas_source);
+            },
+            "electrons from the wall per beam particle and m of the pipe"
+        )
+        .def_property("gas_source",
+            [](ElectronCloud & el) { return el.m_model.m_gas_source; },
+            [](ElectronCloud & el, amrex::ParticleReal source) {
+                el.set_sources(el.m_model.m_wall_source, source);
+            },
+            "electrons from the residual gas per beam particle and m of the pipe"
+        )
+        .def_property("magnetic_field",
+            [](ElectronCloud & el) { return el.m_model.m_magnetic_field; },
+            [](ElectronCloud & el, std::array<amrex::ParticleReal, 3> const & magnetic_field) {
+                el.set_magnetic_field(magnetic_field);
+            },
+            "uniform magnetic field (x, y, z) in T, which acts on the electrons"
+        )
+        .def_property("beam_smoothing",
+            [](ElectronCloud & el) { return el.m_model.m_beam_smoothing; },
+            [](ElectronCloud & el, amrex::ParticleReal rms_length) {
+                el.set_beam_smoothing(rms_length);
+            },
+            "rms length in t in m of an average of the beam, which reduces the noise in the field\n"
+            "that acts on the electrons"
+        )
+        .def("secondary_yield",
+            py::vectorize([](
+                ElectronCloud const * el, amrex::ParticleReal energy, amrex::ParticleReal angle
+            ) {
+                return el->secondary_yield(energy, angle);
+            }),
+            py::arg("energy"),
+            py::arg("angle") = 0,
+            "Mean number of emitted electrons per electron that hits the wall, for its energy in eV\n"
+            "and the angle between its direction and the normal of the wall in rad."
+        )
+        .def_property("electrons",
+            [](ElectronCloud & el) -> std::optional<py::dict> {
+                if (!el.m_electrons) { return std::nullopt; }
+                py::dict electrons;
+                for (std::size_t l = 0; l < electron_components.size(); ++l) {
+                    auto const & values = el.m_electrons->m_data[l];
+                    electrons[electron_components[l]] = py::array_t<double>(
+                        static_cast<py::ssize_t>(values.size()), values.data());
+                }
+                return electrons;
+            },
+            [](ElectronCloud & el, std::optional<std::map<std::string, std::vector<double>>>
+                const & electrons)
+            {
+                if (!electrons) {
+                    el.m_electrons.reset();
+                    return;
+                }
+                decltype(el.m_electrons)::value_type state;
+                for (std::size_t l = 0; l < electron_components.size(); ++l) {
+                    auto const values = electrons->find(electron_components[l]);
+                    if (values == electrons->end() || electrons->size() != state.m_data.size()) {
+                        throw py::key_error(
+                            "ElectronCloud: electrons need the keys x, y, ux, uy, uz and w.");
+                    }
+                    state.m_data[l] = values->second;
+                    if (state.m_data[l].size() != state.m_data[0].size()) {
+                        throw py::value_error(
+                            "ElectronCloud: the arrays of the electrons need the same length.");
+                    }
+                }
+                el.m_electrons = std::move(state);
+            },
+            "Electrons on this MPI rank at the end of the last passage, or None. The next passage\n"
+            "starts with them if there is a circumference, and with a new cloud for None. The arrays\n"
+            "are the position x, y in m, the velocity ux, uy, uz in units of c, and the number of\n"
+            "electrons per m, w."
         )
         .def_property_readonly("history",
             [](ElectronCloud & el) {
@@ -2209,11 +2341,16 @@ void init_elements(py::module& m)
                 history["line_density"] = array(el.m_history.m_line_density);
                 history["mean_x"] = array(el.m_history.m_mean_x);
                 history["mean_y"] = array(el.m_history.m_mean_y);
+                history["center_density"] = array(el.m_history.m_center_density);
+                history["wall_electrons"] = array(el.m_history.m_wall_electrons);
+                history["wall_energy"] = array(el.m_history.m_wall_energy);
                 return history;
             },
             "Arrays with the line densities in 1/m and the centers in m of the beam and of the\n"
-            "electrons for each time step t in m of the last passage of a beam. The arrays are\n"
-            "empty before the first passage."
+            "electrons for each time step t in m of the last passage of a beam, the density of the\n"
+            "electrons in the beam in 1/m^3, and for the last time step the electrons that hit the\n"
+            "wall in 1/m and the energy that stays there in J/m. The arrays are empty before the\n"
+            "first passage."
         )
     ;
     register_push(py_ElectronCloud);

@@ -20,15 +20,11 @@
 #include <AMReX_GpuContainers.H>
 #include <AMReX_GpuDevice.H>
 #include <AMReX_GpuLaunch.H>
-#include <AMReX_Math.H>
-#include <AMReX_OpenMP.H>
 #include <AMReX_ParallelContext.H>
-#include <AMReX_ParallelReduce.H>
 
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
-#include <limits>
 #include <string>
 
 
@@ -40,42 +36,55 @@ namespace
     using spacecharge::BeamPipeShape;
     using wakefields::LinearWeights1D;
 
-    /** Grid in time from the first to the last particle of the beam */
+    /** Grid in time from the first to the last particle of the beam, or over a whole turn */
     struct TimeGrid
     {
         int m_num_points; //! number of points
         amrex::Real m_first; //! coordinate t of the first point in m
         amrex::Real m_step; //! distance of the points in m, zero for a beam without a length
         amrex::Real m_inv_step; //! inverse distance of the points, zero for a beam without a length
+        amrex::Real m_period; //! c times the revolution period in m, zero for a single passage
+
+        /** Linear weights for a particle
+         *
+         * @param[in] part_t coordinate t of the particle in m
+         * @param[out] k point in time before the particle
+         * @param[out] wt weight of the point k + 1
+         */
+        AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
+        void weights (amrex::ParticleReal part_t, int & k, amrex::Real & wt) const
+        {
+            auto t = static_cast<amrex::Real>(part_t);
+            if (m_period > amrex::Real(0)) {
+                // particles in another turn act at the same time in this one
+                t -= m_period * std::floor((t - m_first) / m_period);
+            }
+            LinearWeights1D(t, m_num_points, m_first, m_inv_step, k, wt);
+        }
     };
 
     TimeGrid
-    get_time_grid (ImpactXParticleContainer & pc, int num_steps)
+    get_time_grid (ImpactXParticleContainer & pc, ElectronCloudModel const & model)
     {
-        auto const [x_min, y_min, t_min, x_max, y_max, t_max] = pc.MinAndMaxPositions();
-        amrex::ignore_unused(x_min, y_min, x_max, y_max);
-
+        double first = 0.0, length = 0.0;
         TimeGrid grid{};
-        grid.m_num_points = num_steps + 1;
-        grid.m_first = static_cast<amrex::Real>(t_min);
-        grid.m_step = static_cast<amrex::Real>(t_max - t_min) / static_cast<amrex::Real>(num_steps);
+        if (model.m_circumference) {
+            length = static_cast<double>(*model.m_circumference) /
+                static_cast<double>(pc.GetRefParticle().beta());
+            first = -0.5 * length;
+            grid.m_period = static_cast<amrex::Real>(length);
+        } else {
+            auto const [x_min, y_min, t_min, x_max, y_max, t_max] = pc.MinAndMaxPositions();
+            amrex::ignore_unused(x_min, y_min, x_max, y_max);
+            first = static_cast<double>(t_min);
+            length = static_cast<double>(t_max - t_min);
+        }
+        grid.m_num_points = model.m_num_steps + 1;
+        grid.m_first = static_cast<amrex::Real>(first);
+        grid.m_step = static_cast<amrex::Real>(length / model.m_num_steps);
         grid.m_inv_step = grid.m_step > amrex::Real(0) ? amrex::Real(1) / grid.m_step
                                                        : amrex::Real(0);
         return grid;
-    }
-
-    /** Sum the values of an array on the device over all MPI ranks */
-    void
-    sum_over_ranks (amrex::Gpu::DeviceVector<amrex::Real> & values)
-    {
-        if (amrex::ParallelContext::NProcsSub() == 1) { return; }
-
-        amrex::Gpu::HostVector<amrex::Real> buffer(values.size());
-        amrex::Gpu::copy(amrex::Gpu::deviceToHost, values.begin(), values.end(), buffer.begin());
-        amrex::ParallelAllReduce::Sum(
-            buffer.data(), static_cast<int>(buffer.size()),
-            amrex::ParallelContext::CommunicatorSub());
-        amrex::Gpu::copy(amrex::Gpu::hostToDevice, buffer.begin(), buffer.end(), values.begin());
     }
 
     /** Deposit the charge of the beam on the 2D mesh at each point in time
@@ -130,8 +139,7 @@ namespace
                     int i = 0, j = 0, k = 0;
                     amrex::Real wx = 0, wy = 0, wt = 0;
                     mesh.weights(x, y, i, j, wx, wy);
-                    LinearWeights1D(static_cast<amrex::Real>(part_t[ip]), grid.m_num_points,
-                                    grid.m_first, grid.m_inv_step, k, wt);
+                    grid.weights(part_t[ip], k, wt);
                     for (int dk = 0; dk <= 1; ++dk) {
                         amrex::Real * const node = &sum_ptr[(k + dk) * size + mesh.index(i, j)];
                         amrex::Real const w_k = w * (dk == 0 ? 1.0_rt - wt : wt);
@@ -214,199 +222,94 @@ namespace
         return moments;
     }
 
-    /** The macro-electrons on this MPI rank */
-    struct Electrons
+    /** Average the beam over the time
+     *
+     * This solves (1 - tau^2 d^2/dt^2) n = n_0, which is an average with the weight
+     * exp(-|t| / tau) and the rms length sqrt(2) tau. The number of particles at each node is
+     * constant, and there is no average over the first and the last point in time.
+     *
+     * @param[in,out] field number of particles at all nodes: point in time, y, and x
+     * @param[in] size number of nodes for a point in time
+     * @param[in] grid grid in time
+     * @param[in] rms_length rms length of the average in m
+     */
+    void
+    smooth_beam (
+        amrex::Gpu::DeviceVector<amrex::Real> & field, long size, TimeGrid const & grid,
+        double rms_length
+    )
     {
-        /** Data for the kernels on the device */
-        struct View
+        if (!(rms_length > 0.0) || !(grid.m_step > amrex::Real(0))) { return; }
+
+        BL_PROFILE("impactx::electroncloud::smooth_beam");
+
+        // The density is the number of particles per weight, which is 1/2 for the first and the
+        // last point. The equations are symmetric and the same for all nodes: elimination without
+        // pivoting from the first to the last point, then the solution in the other direction.
+        double const step = grid.m_step;
+        double const k_t = 0.5 * rms_length * rms_length / (step * step);
+        int const last = grid.m_num_points - 1;
+        std::vector<double> upper(last + 1);
+        amrex::Real * const field_ptr = field.data();
+        for (int k = 0; k <= last; ++k)
         {
-            amrex::Real * AMREX_RESTRICT m_x; //! horizontal position in m
-            amrex::Real * AMREX_RESTRICT m_y; //! vertical position in m
-            amrex::Real * AMREX_RESTRICT m_ux; //! horizontal velocity in units of c
-            amrex::Real * AMREX_RESTRICT m_uy; //! vertical velocity in units of c
-            int * AMREX_RESTRICT m_is_lost; //! did the electron hit the wall?
-
-            PipeMesh m_mesh;
-            BeamPipe m_pipe;
-
-            /** Change the velocity and move the electron
-             *
-             * @param[in] i index of the electron
-             * @param[in] phi change of the velocity at the nodes, as a potential
-             * @param[in] step duration in m
-             */
-            AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
-            void push (long i, amrex::Real const * AMREX_RESTRICT phi, amrex::Real step) const
+            bool const is_end = k == 0 || k == last;
+            double const diagonal = is_end ? 0.5 + k_t : 1.0 + 2.0 * k_t;
+            double const pivot = diagonal - (k > 0 ? k_t * upper[k - 1] : 0.0);
+            upper[k] = k_t / pivot;
+            auto const inv_pivot = static_cast<amrex::Real>(1.0 / pivot);
+            auto const lower = static_cast<amrex::Real>(k > 0 ? k_t : 0.0);
+            amrex::Real * const now = &field_ptr[k * size];
+            amrex::Real const * const before = k > 0 ? now - size : now;
+            amrex::ParallelFor(size, [=] AMREX_GPU_DEVICE (long i)
             {
-                if (m_is_lost[i]) { return; }
-
-                amrex::Real dux = 0, duy = 0;
-                m_mesh.electric_field(phi, m_x[i], m_y[i], dux, duy);
-                m_ux[i] += dux;
-                m_uy[i] += duy;
-                m_x[i] += m_ux[i] * step;
-                m_y[i] += m_uy[i] * step;
-                if (!m_pipe.is_inside(m_x[i], m_y[i])) { m_is_lost[i] = 1; }
-            }
-
-            /** Add the electron to the nodes
-             *
-             * @tparam is_shared are there other threads that add to the same nodes?
-             * @param[in] i index of the electron
-             * @param[in,out] number number of macro-electrons at the nodes
-             */
-            template <bool is_shared>
-            AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
-            void deposit (long i, amrex::Real * AMREX_RESTRICT number) const
-            {
-                using namespace amrex::literals;
-
-                if (m_is_lost[i]) { return; }
-
-                int ii = 0, jj = 0;
-                amrex::Real wx = 0, wy = 0;
-                m_mesh.weights(m_x[i], m_y[i], ii, jj, wx, wy);
-                amrex::Real * const node = &number[m_mesh.index(ii, jj)];
-                int const n = m_mesh.num_nodes();
-                amrex::Real const w[4] = {
-                    (1.0_rt - wx) * (1.0_rt - wy), wx * (1.0_rt - wy),
-                    (1.0_rt - wx) * wy, wx * wy
-                };
-                int const offset[4] = {0, 1, n, n + 1};
-                for (int l = 0; l < 4; ++l) {
-                    if constexpr (is_shared) {
-                        amrex::Gpu::Atomic::AddNoRet(&node[offset[l]], w[l]);
-                    } else {
-                        node[offset[l]] += w[l];
-                    }
-                }
-            }
-        };
-
-        /** Electrons at rest with a uniform density
-         *
-         * This is a sequence with a low discrepancy (R2, a generalization of the golden ratio),
-         * which has less noise than random numbers. The electrons are pairs at (x, y) and
-         * (-x, -y): the cloud has no dipole moment. The positions do not depend on the number of
-         * MPI ranks.
-         *
-         * @param mesh 2D mesh
-         * @param pipe beam pipe
-         * @param size_x,size_y half size of the cloud in m
-         * @param num_pairs number of pairs of electrons on all ranks
-         */
-        Electrons (
-            PipeMesh const & mesh,
-            BeamPipe const & pipe,
-            amrex::Real size_x,
-            amrex::Real size_y,
-            int num_pairs
-        )
-        {
-            using ablastr::constant::math::pi;
-
-            constexpr double g = 1.32471795724474602596; // solution of g^3 = g + 1
-            // rounding errors must not move electrons next to the wall out of the beam pipe
-            constexpr double inside = 1.0 - 4.0 * std::numeric_limits<amrex::Real>::epsilon();
-            int const num_ranks = amrex::ParallelContext::NProcsSub();
-            int const rank = amrex::ParallelContext::MyProcSub();
-            amrex::Gpu::HostVector<amrex::Real> x, y;
-            for (int pair = rank; pair < num_pairs; pair += num_ranks)
-            {
-                double u = 0.5 + (pair + 1.0) / g;
-                double v = 0.5 + (pair + 1.0) / (g * g);
-                u -= std::floor(u);
-                v -= std::floor(v);
-                double px = 2.0 * u - 1.0;
-                double py = 2.0 * v - 1.0;
-                if (pipe.m_shape == BeamPipeShape::elliptical) {
-                    double const r = std::sqrt(u);
-                    px = r * std::cos(2.0 * pi * v);
-                    py = r * std::sin(2.0 * pi * v);
-                }
-                for (int sign : {1, -1}) {
-                    x.push_back(static_cast<amrex::Real>(sign * inside * px * size_x));
-                    y.push_back(static_cast<amrex::Real>(sign * inside * py * size_y));
-                }
-            }
-
-            m_x.resize(x.size());
-            m_y.resize(x.size());
-            m_ux.resize(x.size(), amrex::Real(0));
-            m_uy.resize(x.size(), amrex::Real(0));
-            m_is_lost.resize(x.size(), 0);
-            amrex::Gpu::copy(amrex::Gpu::hostToDevice, x.begin(), x.end(), m_x.begin());
-            amrex::Gpu::copy(amrex::Gpu::hostToDevice, y.begin(), y.end(), m_y.begin());
-            m_view = View{
-                m_x.data(), m_y.data(), m_ux.data(), m_uy.data(), m_is_lost.data(), mesh, pipe
-            };
-
-            m_number.resize(mesh.size());
-#ifndef AMREX_USE_GPU
-            m_number_threads.resize(amrex::OpenMP::get_max_threads());
-            for (auto & number : m_number_threads) { number.resize(mesh.size()); }
-#endif
-        }
-
-        /** Push the electrons, then deposit them on the mesh
-         *
-         * @param phi change of the velocity at the nodes, as a potential. Without it, the
-         *            electrons are only deposited.
-         * @param step duration in m
-         */
-        void push_and_deposit (amrex::Real const * phi = nullptr, amrex::Real step = 0)
-        {
-            using namespace amrex::literals;
-
-            auto const num_electrons = static_cast<long>(m_x.size());
-            auto const num_nodes = static_cast<long>(m_number.size());
-            amrex::Real * const number = m_number.data();
-            View const view = m_view;
-#ifdef AMREX_USE_GPU
-            amrex::ParallelFor(num_nodes, [=] AMREX_GPU_DEVICE (long i) { number[i] = 0.0_rt; });
-            amrex::ParallelFor(num_electrons, [=] AMREX_GPU_DEVICE (long i)
-            {
-                if (phi) { view.push(i, phi, step); }
-                view.deposit<true>(i, number);
+                now[i] = (now[i] + lower * before[i]) * inv_pivot;
             });
-            amrex::Gpu::streamSynchronize();
-#else
-            // each thread has its own copy of the nodes: atomic operations are slow on CPUs
-#ifdef AMREX_USE_OMP
-#pragma omp parallel num_threads(static_cast<int>(m_number_threads.size()))
-#endif
-            {
-                auto & own_vector = m_number_threads[amrex::OpenMP::get_thread_num()];
-                amrex::Real * const own = own_vector.data();
-                std::fill(own_vector.begin(), own_vector.end(), 0.0_rt);
-#ifdef AMREX_USE_OMP
-#pragma omp for schedule(static)
-#endif
-                for (long i = 0; i < num_electrons; ++i) {
-                    if (phi) { view.push(i, phi, step); }
-                    view.deposit<false>(i, own);
-                }
-#ifdef AMREX_USE_OMP
-#pragma omp for schedule(static)
-#endif
-                for (long i = 0; i < num_nodes; ++i) {
-                    number[i] = 0.0_rt;
-                    for (auto const & part : m_number_threads) { number[i] += part[i]; }
-                }
-            }
-#endif
-            sum_over_ranks(m_number);
         }
+        for (int k = last - 1; k >= 0; --k)
+        {
+            auto const factor = static_cast<amrex::Real>(upper[k]);
+            amrex::Real * const now = &field_ptr[k * size];
+            amrex::Real const * const after = now + size;
+            amrex::ParallelFor(size, [=] AMREX_GPU_DEVICE (long i)
+            {
+                now[i] += factor * after[i];
+            });
+        }
+        // from the density to the number of particles
+        for (int k : {0, last}) {
+            amrex::Real * const now = &field_ptr[k * size];
+            amrex::ParallelFor(size, [=] AMREX_GPU_DEVICE (long i)
+            {
+                now[i] *= amrex::Real(0.5);
+            });
+        }
+        amrex::Gpu::streamSynchronize();
+    }
 
-        amrex::Gpu::DeviceVector<amrex::Real> m_x, m_y, m_ux, m_uy;
-        amrex::Gpu::DeviceVector<int> m_is_lost;
-        View m_view{};
+    /** Use the same beam at the first and at the last point in time, which are the same in a ring
+     *
+     * @param[in,out] field number of particles at all nodes: point in time, y, and x
+     * @param[in] size number of nodes for a point in time
+     * @param[in] grid grid in time
+     */
+    void
+    close_turn (
+        amrex::Gpu::DeviceVector<amrex::Real> & field, long size, TimeGrid const & grid
+    )
+    {
+        if (!(grid.m_period > amrex::Real(0))) { return; }
 
-        //! number of macro-electrons at the nodes, summed over all MPI ranks
-        amrex::Gpu::DeviceVector<amrex::Real> m_number;
-        //! the same for the electrons of each thread
-        std::vector<std::vector<amrex::Real>> m_number_threads;
-    };
+        amrex::Real * const first = field.data();
+        amrex::Real * const last = &first[(grid.m_num_points - 1) * size];
+        amrex::ParallelFor(size, [=] AMREX_GPU_DEVICE (long i)
+        {
+            amrex::Real const mean = amrex::Real(0.5) * (first[i] + last[i]);
+            first[i] = mean;
+            last[i] = mean;
+        });
+        amrex::Gpu::streamSynchronize();
+    }
 
     /** Change the momenta of the beam in the field of the cloud
      *
@@ -453,8 +356,7 @@ namespace
 
                     int k = 0;
                     amrex::Real wt = 0;
-                    LinearWeights1D(static_cast<amrex::Real>(part_t[ip]), grid.m_num_points,
-                                    grid.m_first, grid.m_inv_step, k, wt);
+                    grid.weights(part_t[ip], k, wt);
                     amrex::Real dpx_0 = 0, dpy_0 = 0, dpx_1 = 0, dpy_1 = 0;
                     mesh.electric_field(&phi_ptr[k * size], x, y, dpx_0, dpy_0);
                     mesh.electric_field(&phi_ptr[(k + 1) * size], x, y, dpx_1, dpy_1);
@@ -469,9 +371,54 @@ namespace
         amrex::Gpu::streamSynchronize();
     }
 
+    /** Center and rms size of the whole beam in m */
+    struct BeamSize
+    {
+        double m_x = 0.0, m_y = 0.0, m_sigma_x = 0.0, m_sigma_y = 0.0;
+    };
+
+    BeamSize
+    get_size (BeamMoments const & moments, int num_points)
+    {
+        double total = 0.0, sums[4] = {};
+        for (int k = 0; k < num_points; ++k) {
+            total += moments.number(k);
+            for (int l = 0; l < 4; ++l) { sums[l] += moments.number(k) * moments.mean(k, l + 1); }
+        }
+        if (total <= 0.0) { return {}; }
+
+        for (auto & sum : sums) { sum /= total; }
+        return {
+            sums[0], sums[1],
+            std::sqrt(std::max(sums[2] - sums[0] * sums[0], 0.0)),
+            std::sqrt(std::max(sums[3] - sums[1] * sums[1], 0.0))
+        };
+    }
+
+    /** Nodes in the beam: in the ellipse with the half sizes 2 sigma_x and 2 sigma_y, which is the
+     *  whole beam for a uniform density. The result has at least one node for all beams. */
+    std::vector<long>
+    get_nodes_in_beam (BeamSize const & beam, PipeMesh const & mesh)
+    {
+        double const hx = 1.0 / static_cast<double>(mesh.m_inv_hx);
+        double const hy = 1.0 / static_cast<double>(mesh.m_inv_hy);
+        double const half_x = std::max(2.0 * beam.m_sigma_x, hx);
+        double const half_y = std::max(2.0 * beam.m_sigma_y, hy);
+        std::vector<long> nodes;
+        for (int j = 0; j < mesh.num_nodes(); ++j) {
+            for (int i = 0; i < mesh.num_nodes(); ++i) {
+                double const u = (static_cast<double>(mesh.m_x_lo) + i * hx - beam.m_x) / half_x;
+                double const v = (static_cast<double>(mesh.m_y_lo) + j * hy - beam.m_y) / half_y;
+                if (u * u + v * v <= 1.0) { nodes.push_back(mesh.index(i, j)); }
+            }
+        }
+        return nodes;
+    }
+
     /** Warn if the time step or the cells are too large
      *
      * @param moments sums over the particles of the beam
+     * @param size size of the beam
      * @param mesh 2D mesh
      * @param num_points number of points in time
      * @param number_to_kick deflection of an electron per m from the field gradient of the beam,
@@ -481,27 +428,23 @@ namespace
     void
     check_resolution (
         BeamMoments const & moments,
+        BeamSize const & size,
         PipeMesh const & mesh,
         int num_points,
         double number_to_kick,
         double step
     )
     {
+        double const min_sigma = std::min(size.m_sigma_x, size.m_sigma_y);
+        if (min_sigma * static_cast<double>(std::min(mesh.m_inv_hx, mesh.m_inv_hy)) <= 0.0) {
+            return;
+        }
+
         // Phase advance of the electrons per step in a round or elliptical beam with a uniform
         // density, which has the half sizes 2 sigma_x and 2 sigma_y.
-        double max_phase_advance = 0.0;
-        double total = 0.0, total_xx = 0.0, total_yy = 0.0;
-        for (int k = 0; k < num_points; ++k) {
-            total += moments.number(k);
-            total_xx += moments.number(k) * moments.mean(k, 3);
-            total_yy += moments.number(k) * moments.mean(k, 4);
-        }
-        if (total <= 0.0) { return; }
-        double const sigma_x = std::sqrt(total_xx / total);
-        double const sigma_y = std::sqrt(total_yy / total);
         double const pi = ablastr::constant::math::pi_v<double>;
-        double const min_sigma = std::min(sigma_x, sigma_y);
-        double const area = 4.0 * pi * min_sigma * 0.5 * (sigma_x + sigma_y);
+        double const area = 4.0 * pi * min_sigma * 0.5 * (size.m_sigma_x + size.m_sigma_y);
+        double max_phase_advance = 0.0;
         for (int k = 0; k < num_points; ++k) {
             max_phase_advance = std::max(
                 max_phase_advance, moments.number(k) * std::abs(number_to_kick) / area * step);
@@ -517,7 +460,9 @@ namespace
                 ablastr::warn_manager::WarnPriority::high
             );
         }
-        if (sigma_x * mesh.m_inv_hx < 1.0 || sigma_y * mesh.m_inv_hy < 1.0) {
+        if (size.m_sigma_x * static_cast<double>(mesh.m_inv_hx) < 1.0 ||
+            size.m_sigma_y * static_cast<double>(mesh.m_inv_hy) < 1.0)
+        {
             ablastr::warn_manager::WMRecordWarning(
                 "ElectronCloud",
                 "The rms size of the beam is smaller than a cell of the mesh, which covers the "
@@ -532,7 +477,8 @@ namespace
     ElectronCloudPush (
         ImpactXParticleContainer & pc,
         ElectronCloudModel const & model,
-        std::shared_ptr<PipePoisson const> & solver
+        std::shared_ptr<PipePoisson const> & solver,
+        std::optional<ElectronState> & electrons
     )
     {
         using namespace amrex::literals;
@@ -546,13 +492,17 @@ namespace
         }
         PipeMesh const mesh = solver->mesh();
         long const size = mesh.size();
-        TimeGrid const grid = get_time_grid(pc, model.m_num_steps);
+        TimeGrid const grid = get_time_grid(pc, model);
         int const num_points = grid.m_num_points;
         double const step = grid.m_step;
 
         // number of particles at all nodes: number of the point in time, y, and x
         auto field = deposit_beam(pc, mesh, model.m_pipe, grid);
+        smooth_beam(field, size, grid, static_cast<double>(model.m_beam_smoothing));
+        close_turn(field, size, grid);
         BeamMoments const beam = get_moments(field, mesh, num_points);
+        BeamSize const beam_size = get_size(beam, num_points);
+        std::vector<long> const nodes_in_beam = get_nodes_in_beam(beam_size, mesh);
 
         // physical constants
         RefPart const & ref = pc.GetRefParticle();
@@ -562,17 +512,6 @@ namespace
         double const mc2_eV = 1.0e6 * static_cast<double>(ref.mass_MeV());
         double const electron_mc2_eV = static_cast<double>(SI::m_e) *
             static_cast<double>(SI::c) * static_cast<double>(SI::c) / q_e;
-
-        // Number of electrons per m for a macro-electron
-        auto const size_x = static_cast<double>(
-            model.m_cloud_size_x.value_or(model.m_pipe.m_aperture_x));
-        auto const size_y = static_cast<double>(
-            model.m_cloud_size_y.value_or(model.m_pipe.m_aperture_y));
-        double const area = size_x * size_y *
-            (model.m_pipe.m_shape == BeamPipeShape::elliptical ?
-                ablastr::constant::math::pi_v<double> : 4.0);
-        int const num_pairs = (model.m_num_electrons + 1) / 2;
-        double const weight = static_cast<double>(model.m_density) * area / (2.0 * num_pairs);
 
         // Potential times these factors: change of the velocity of the electrons (dx/dt / c) for
         // each m of the time step, and of the momentum of the beam. The electrons have the
@@ -585,7 +524,8 @@ namespace
         // A beam particle passes with the line charge density q / (beta step) in a time step: this
         // is the integral over the time step, which does not depend on it.
         double const beam_to_electrons = beam_charge / beta * electron_factor;
-        check_resolution(beam, mesh, num_points, beam_to_electrons / SI::epsilon_0, step);
+        check_resolution(
+            beam, beam_size, mesh, num_points, beam_to_electrons / SI::epsilon_0, step);
 
         {
             double number_inside = 0.0;
@@ -608,26 +548,52 @@ namespace
         amrex::Gpu::DeviceVector<amrex::Real> charge(2 * size);
         amrex::Gpu::DeviceVector<amrex::Real> phi(2 * size);
         amrex::Gpu::DeviceVector<amrex::Real> kick(size);
-        amrex::Gpu::HostVector<amrex::Real> number(size);
         amrex::Real * const field_ptr = field.data();
         amrex::Real * const charge_ptr = charge.data();
         amrex::Real * const phi_ptr = phi.data();
         amrex::Real * const kick_ptr = kick.data();
 
-        Electrons electrons(
-            mesh, model.m_pipe,
-            static_cast<amrex::Real>(size_x), static_cast<amrex::Real>(size_y), num_pairs);
-        electrons.push_and_deposit();
+        // New electrons from the wall and from the residual gas. The number of new macro-electrons
+        // over all time steps is at least the one of the whole cloud.
+        int const num_pairs = (model.m_num_electrons + 1) / 2;
+        int const num_ranks = amrex::ParallelContext::NProcsSub();
+        auto const num_new = static_cast<int>(std::ceil(
+            2.0 * num_pairs / (static_cast<double>(num_ranks) * model.m_num_steps)));
+        CloudElectrons::Sources sources;
+        if (model.m_wall_source > amrex::ParticleReal(0)) { sources.m_num_wall = num_new; }
+        if (model.m_gas_source > amrex::ParticleReal(0)) { sources.m_num_gas = num_new; }
+        int const max_new = sources.m_num_wall + sources.m_num_gas;
+
+        SecondaryEmission const wall = get_secondary_emission(model.m_wall, model.m_peak_yield);
+        CloudElectrons cloud(
+            mesh, model.m_pipe, wall, Gyration(model.m_magnetic_field, step), num_pairs, max_new);
+        if (model.m_circumference && electrons)
+        {
+            cloud.load(*electrons);
+        }
+        else
+        {
+            auto const size_x = static_cast<double>(
+                model.m_cloud_size_x.value_or(model.m_pipe.m_aperture_x));
+            auto const size_y = static_cast<double>(
+                model.m_cloud_size_y.value_or(model.m_pipe.m_aperture_y));
+            double const area = size_x * size_y *
+                (model.m_pipe.m_shape == BeamPipeShape::elliptical ?
+                    ablastr::constant::math::pi_v<double> : 4.0);
+            cloud.fill(size_x, size_y, static_cast<double>(model.m_density) * area);
+        }
+        cloud.deposit();
 
         {
         BL_PROFILE("impactx::electroncloud::track_electrons");
+        amrex::Gpu::HostVector<amrex::Real> number(cloud.number().size());
         for (int k = 0; k < num_points; ++k)
         {
             // record line densities and centers
             amrex::Gpu::copy(
                 amrex::Gpu::deviceToHost,
-                electrons.m_number.begin(), electrons.m_number.end(), number.begin());
-            double sum = 0.0, sum_x = 0.0, sum_y = 0.0;
+                cloud.number().begin(), cloud.number().end(), number.begin());
+            double sum = 0.0, sum_x = 0.0, sum_y = 0.0, sum_in_beam = 0.0;
             for (int j = 0; j < mesh.num_nodes(); ++j) {
                 for (int i = 0; i < mesh.num_nodes(); ++i) {
                     double const v = number[mesh.index(i, j)];
@@ -636,20 +602,26 @@ namespace
                     sum_y += v * (mesh.m_y_lo + j / static_cast<double>(mesh.m_inv_hy));
                 }
             }
+            for (long const node : nodes_in_beam) { sum_in_beam += number[node]; }
             bool const is_end = k == 0 || k == num_points - 1;
             history.m_t.push_back(grid.m_first + k * step);
             history.m_beam_line_density.push_back(
                 step > 0.0 ? beam.number(k) / (beta * step * (is_end ? 0.5 : 1.0)) : 0.0);
             history.m_beam_mean_x.push_back(beam.mean(k, 1));
             history.m_beam_mean_y.push_back(beam.mean(k, 2));
-            history.m_line_density.push_back(weight * sum);
+            history.m_line_density.push_back(sum);
             history.m_mean_x.push_back(sum > 0.0 ? sum_x / sum : 0.0);
             history.m_mean_y.push_back(sum > 0.0 ? sum_y / sum : 0.0);
+            history.m_center_density.push_back(
+                sum_in_beam * static_cast<double>(mesh.m_inv_hx) *
+                static_cast<double>(mesh.m_inv_hy) / static_cast<double>(nodes_in_beam.size()));
+            history.m_wall_electrons.push_back(number[size]);
+            history.m_wall_energy.push_back(q_e * number[size + 1]);
 
             // the potential of the electrons in V, and the change of their velocity by the beam
-            auto const from_electrons = static_cast<amrex::Real>(-q_e * weight);
+            auto const from_electrons = static_cast<amrex::Real>(-q_e);
             auto const from_beam = static_cast<amrex::Real>(beam_to_electrons);
-            amrex::Real const * const number_ptr = electrons.m_number.data();
+            amrex::Real const * const number_ptr = cloud.number().data();
             amrex::Real * const field_k = &field_ptr[k * size];
             amrex::ParallelFor(size, [=] AMREX_GPU_DEVICE (long i)
             {
@@ -669,9 +641,33 @@ namespace
             });
             amrex::Gpu::streamSynchronize();
 
-            if (k + 1 < num_points) { electrons.push_and_deposit(kick_ptr, grid.m_step); }
+            if (k + 1 < num_points)
+            {
+                // The electrons are created while the beam passes. In a ring, the first point in
+                // time also has the half time step at the end of the last turn.
+                double const passing = beam.number(k) *
+                    (k == 0 && grid.m_period > 0.0_rt ? 2.0 : 1.0);
+                double const per_electron = passing / (static_cast<double>(num_ranks) * num_new);
+                auto now = sources;
+                now.m_wall_weight = static_cast<amrex::Real>(
+                    static_cast<double>(model.m_wall_source) * per_electron);
+                now.m_gas_weight = static_cast<amrex::Real>(
+                    static_cast<double>(model.m_gas_source) * per_electron);
+                now.m_gas_nodes = &charge_ptr[size];
+                now.m_gas_sum = static_cast<amrex::Real>(beam_to_electrons * beam.number(k));
+                if (passing <= 0.0) { now.m_num_wall = 0; now.m_num_gas = 0; }
+
+                if (model.has_new_electrons()) { cloud.control_population(); }
+                cloud.push_and_deposit(kick_ptr, grid.m_step, now);
+            }
+            else
+            {
+                // the second half of the kick at the end of the passage
+                cloud.push_and_deposit(kick_ptr, 0.0_rt, CloudElectrons::Sources{});
+            }
         }
         }
+        electrons = cloud.state();
 
         push_beam(pc, mesh, model.m_pipe, grid, field);
         return history;

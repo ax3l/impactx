@@ -397,15 +397,32 @@ namespace detail
             pp_element.queryAddWithParser("num_steps", num_steps);
             pp_element.queryAddWithParser("num_electrons", num_electrons);
 
+            std::optional<amrex::ParticleReal> circumference, peak_yield;
+            amrex::ParticleReal value = 0, wall_source = 0, gas_source = 0, beam_smoothing = 0;
+            std::string wall = ElectronCloud::DEFAULT_wall;
+            std::vector<amrex::ParticleReal> magnetic_field = {0, 0, 0};
+            if (pp_element.queryWithParser("circumference", value)) { circumference = value; }
+            pp_element.queryAdd("wall", wall);
+            if (pp_element.queryWithParser("peak_yield", value)) { peak_yield = value; }
+            pp_element.queryAddWithParser("wall_source", wall_source);
+            pp_element.queryAddWithParser("gas_source", gas_source);
+            pp_element.queryarrWithParser("magnetic_field", 3, magnetic_field);
+            pp_element.queryAddWithParser("beam_smoothing", beam_smoothing);
+
             ElectronCloud::Pipe const pipe{
                 amrex::getEnum<ElectronCloud::Shape>(pipe_shape),
                 static_cast<amrex::Real>(pipe_aperture_x),
                 static_cast<amrex::Real>(pipe_aperture_y)
             };
-            m_lattice.emplace_back( ElectronCloud(
+            ElectronCloud cloud(
                 length, density, pipe, cloud_size_x, cloud_size_y, num_cells, num_steps,
-                num_electrons, element_name
-            ) );
+                num_electrons, element_name);
+            cloud.set_circumference(circumference);
+            cloud.set_wall(amrex::getEnum<ElectronCloud::Wall>(wall), peak_yield);
+            cloud.set_sources(wall_source, gas_source);
+            cloud.set_magnetic_field({magnetic_field[0], magnetic_field[1], magnetic_field[2]});
+            cloud.set_beam_smoothing(beam_smoothing);
+            m_lattice.emplace_back(std::move(cloud));
         } else if (element_type == "transverse_resonator")
         {
             std::string plane;

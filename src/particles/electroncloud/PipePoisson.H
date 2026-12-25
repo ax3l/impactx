@@ -16,7 +16,6 @@
 #include <AMReX_Extension.H>
 #include <AMReX_GpuContainers.H>
 #include <AMReX_GpuQualifiers.H>
-#include <AMReX_Math.H>
 #include <AMReX_REAL.H>
 
 #include <vector>
@@ -64,7 +63,10 @@ namespace impactx::particles::electroncloud
             wy = v - static_cast<amrex::Real>(j);
         }
 
-        /** Electric field at a position: linear interpolation of central differences
+        /** Electric field at a position: linear interpolation of the field at the nodes
+         *
+         * The field at the nodes is from central differences, or from differences of the same
+         * order on the sides of the mesh.
          *
          * @param[in] phi potential at the nodes in V
          * @param[in] x,y position in m, inside of the pipe
@@ -78,31 +80,35 @@ namespace impactx::particles::electroncloud
         {
             using namespace amrex::literals;
 
+            // difference of the potential, in the direction with the distance of the nodes
+            auto const difference = [this](amrex::Real const * node, int k, long distance) {
+                if (k == 0) {
+                    return 1.5_rt * node[0] - 2.0_rt * node[distance] + 0.5_rt * node[2 * distance];
+                }
+                if (k == m_num_cells) {
+                    return 2.0_rt * node[-distance] - 1.5_rt * node[0]
+                        - 0.5_rt * node[-2 * distance];
+                }
+                return 0.5_rt * (node[-distance] - node[distance]);
+            };
+
             int i = 0, j = 0;
             amrex::Real wx = 0, wy = 0;
             weights(x, y, i, j, wx, wy);
 
             ex = 0;
             ey = 0;
-            for (int dj = 0; dj <= 1; ++dj)
-            {
-                int const jj = j + dj;
-                int const j_lo = amrex::max(jj - 1, 0);
-                int const j_hi = amrex::min(jj + 1, m_num_cells);
-                amrex::Real const inv_dy = m_inv_hy / static_cast<amrex::Real>(j_hi - j_lo);
-                for (int di = 0; di <= 1; ++di)
-                {
-                    int const ii = i + di;
-                    int const i_lo = amrex::max(ii - 1, 0);
-                    int const i_hi = amrex::min(ii + 1, m_num_cells);
-                    amrex::Real const inv_dx = m_inv_hx / static_cast<amrex::Real>(i_hi - i_lo);
-
+            for (int dj = 0; dj <= 1; ++dj) {
+                for (int di = 0; di <= 1; ++di) {
+                    amrex::Real const * const node = &phi[index(i + di, j + dj)];
                     amrex::Real const w =
                         (di == 0 ? 1.0_rt - wx : wx) * (dj == 0 ? 1.0_rt - wy : wy);
-                    ex += w * inv_dx * (phi[index(i_lo, jj)] - phi[index(i_hi, jj)]);
-                    ey += w * inv_dy * (phi[index(ii, j_lo)] - phi[index(ii, j_hi)]);
+                    ex += w * difference(node, i + di, 1);
+                    ey += w * difference(node, j + dj, num_nodes());
                 }
             }
+            ex *= m_inv_hx;
+            ey *= m_inv_hy;
         }
     };
 
@@ -113,7 +119,9 @@ namespace impactx::particles::electroncloud
      * small, and the transforms are products with matrices, which need no library for FFTs.
      *
      * A rectangular pipe is this rectangle. An elliptical pipe lies inside of it. Charges at points
-     * on the wall make the potential zero at these points (capacity matrix method).
+     * on the wall make the potential zero at these points (capacity matrix method). The potential
+     * at the nodes next to the wall, on both sides, is then extrapolated from the inside of the
+     * pipe: its differences are the electric field up to the wall.
      *
      * The pipe is symmetric in x and y. Charges are split into parts that are even or odd in x, and
      * even or odd in y. Each part needs only the nodes in the quadrant x, y >= 0, and the solution
@@ -149,6 +157,9 @@ namespace impactx::particles::electroncloud
 
             /** Calculate the potentials for several charge densities
              *
+             * Behind the wall of an elliptical pipe, the potential is only defined for the nodes
+             * that are needed for the electric field in the pipe.
+             *
              * @param[in] charge charge at the nodes in C/m for each density
              * @param[out] phi potential at the nodes in V for each density
              */
@@ -165,6 +176,10 @@ namespace impactx::particles::electroncloud
             amrex::Gpu::DeviceVector<int> m_wall_node;
             amrex::Gpu::DeviceVector<amrex::Real> m_wall_weight;
             amrex::Gpu::DeviceVector<amrex::Real> m_wall_solution;
+            amrex::Gpu::DeviceVector<int> m_outer_node;
+            amrex::Gpu::DeviceVector<int> m_outer_source;
+            amrex::Gpu::DeviceVector<amrex::Real> m_outer_weight;
+            amrex::Gpu::DeviceVector<amrex::Real> m_outer_phi;
             amrex::Gpu::DeviceVector<amrex::Real> m_part;
             amrex::Gpu::DeviceVector<amrex::Real> m_tmp;
         };
@@ -175,6 +190,12 @@ namespace impactx::particles::electroncloud
 
         /** Set up the points on the wall of an elliptical pipe and their charges */
         void init_wall ();
+
+        /** Set up the extrapolation of the potential to the nodes next to the wall */
+        void init_outer_nodes ();
+
+        static constexpr int num_outer_points = 2; //! positions with a potential to extrapolate
+        static constexpr int num_outer_sources = 9 * num_outer_points; //! nodes to extrapolate
 
         spacecharge::BeamPipe m_pipe; //! cross section of the beam pipe
         PipeMesh m_mesh; //! mesh
@@ -189,8 +210,12 @@ namespace impactx::particles::electroncloud
         int m_num_wall = 0; //! number of points on the wall in the quadrant
         //! charges at the points on the wall: part in y, part in x, point, and node of unit charge
         std::vector<double> m_wall_charge;
-        std::vector<int> m_wall_node; //! first of the four nodes next to the points on the wall
+        std::vector<int> m_wall_node; //! the four nodes next to each point on the wall
         std::vector<double> m_wall_weight; //! weights of these nodes
+
+        std::vector<int> m_outer_node; //! nodes next to the wall, on both sides
+        std::vector<int> m_outer_source; //! nodes from which the potential there is extrapolated
+        std::vector<double> m_outer_weight; //! weights of these nodes
     };
 
 } // namespace impactx::particles::electroncloud

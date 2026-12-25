@@ -184,7 +184,10 @@ namespace
             }
         }
 
-        if (pipe.m_shape == spacecharge::BeamPipeShape::elliptical) { init_wall(); }
+        if (pipe.m_shape == spacecharge::BeamPipeShape::elliptical) {
+            init_wall();
+            init_outer_nodes();
+        }
     }
 
     bool
@@ -203,14 +206,19 @@ namespace
 
         int const h = num_quadrant();
         auto const num_nodes = static_cast<std::size_t>(h) * h;
-        double const radius = 0.5 * m_mesh.m_num_cells - 1.0;  // in cells, in x and y
+        // The wall is a circle in units of cells. A charge on the wall is spread over the next
+        // nodes, and its field already ends there. For a potential that vanishes on the wall if it
+        // is extrapolated from the inside, the points are shifted to the outside. This distance
+        // does not depend on the number of cells and on the ratio of the apertures.
+        double const shift = 0.195;
+        double const radius = 0.5 * m_mesh.m_num_cells - 1.0 + shift;
 
-        // Points on the wall, which is a circle in units of cells. With less than one point per
-        // cell, the potential of the charges at different points is clearly different.
+        // With less than one point per cell, the potential of the charges at different points is
+        // clearly different.
         double const distance = 1.5;  // in cells
         m_num_wall = static_cast<int>(0.5 * pi * radius / distance);
         auto const num_wall = static_cast<std::size_t>(m_num_wall);
-        m_wall_node.resize(num_wall);
+        m_wall_node.resize(4 * num_wall);
         m_wall_weight.resize(4 * num_wall);
         for (std::size_t p = 0; p < num_wall; ++p)
         {
@@ -221,11 +229,15 @@ namespace
             int const j = static_cast<int>(v);
             double const wx = u - i;
             double const wy = v - j;
-            m_wall_node[p] = j * h + i;
-            m_wall_weight[4 * p + 0] = (1.0 - wx) * (1.0 - wy);
-            m_wall_weight[4 * p + 1] = wx * (1.0 - wy);
-            m_wall_weight[4 * p + 2] = (1.0 - wx) * wy;
-            m_wall_weight[4 * p + 3] = wx * wy;
+            for (int l = 0; l < 4; ++l) {
+                int const di = l % 2;
+                int const dj = l / 2;
+                // the potential is zero at the nodes on the sides of the mesh
+                bool const is_side = i + di == h || j + dj == h;
+                m_wall_node[4 * p + l] = is_side ? 0 : (j + dj) * h + i + di;
+                m_wall_weight[4 * p + l] = is_side ? 0.0 :
+                    (di == 0 ? 1.0 - wx : wx) * (dj == 0 ? 1.0 - wy : wy);
+            }
         }
 
         m_wall_charge.assign(4 * num_wall * num_nodes, 0.0);
@@ -243,14 +255,12 @@ namespace
             std::vector<double> phi_wall(num_wall * num_nodes, 0.0);
             for (std::size_t p = 0; p < num_wall; ++p)
             {
-                int const i = m_wall_node[p] % h;
-                int const j = m_wall_node[p] / h;
                 // sine transform, which is a product in x and y for each node
                 std::vector<double> hat(num_nodes, 0.0);
                 for (int node = 0; node < 4; ++node) {
                     double const w = m_wall_weight[4 * p + node];
-                    double const * const row_x = &sine_x[(i + node % 2) * h];
-                    double const * const row_y = &sine_y[(j + node / 2) * h];
+                    double const * const row_x = &sine_x[m_wall_node[4 * p + node] % h * h];
+                    double const * const row_y = &sine_y[m_wall_node[4 * p + node] / h * h];
                     for (int l = 0; l < h; ++l) {
                         for (int k = 0; k < h; ++k) { hat[l * h + k] += w * row_y[l] * row_x[k]; }
                     }
@@ -277,11 +287,11 @@ namespace
             for (std::size_t p = 0; p < num_wall; ++p) {
                 double const * const phi = &phi_wall[p * num_nodes];
                 for (std::size_t q = 0; q < num_wall; ++q) {
-                    double const * const w = &m_wall_weight[4 * q];
-                    int const node = m_wall_node[q];
-                    matrix[p * num_wall + q] =
-                        w[0] * phi[node] + w[1] * phi[node + 1] +
-                        w[2] * phi[node + h] + w[3] * phi[node + h + 1];
+                    double sum = 0.0;
+                    for (std::size_t l = 4 * q; l < 4 * q + 4; ++l) {
+                        sum += m_wall_weight[l] * phi[m_wall_node[l]];
+                    }
+                    matrix[p * num_wall + q] = sum;
                 }
             }
 
@@ -290,6 +300,56 @@ namespace
             solve_symmetric(std::move(matrix), phi_wall, num_wall);
             std::copy(phi_wall.begin(), phi_wall.end(),
                       m_wall_charge.begin() + static_cast<std::ptrdiff_t>(part * phi_wall.size()));
+        }
+    }
+
+    void
+    PipePoisson::init_outer_nodes ()
+    {
+        double const center = 0.5 * m_mesh.m_num_cells;
+        double const radius = center - 1.0;  // of the wall, in cells
+
+        // Along a radius, the potential is a parabola that vanishes on the wall and has the values
+        // at these distances from the wall, which are interpolated from 9 nodes each.
+        double const distances[num_outer_points] = {3.0, 5.0};
+        auto const quadratic = [](double u, double (&w)[3]) {
+            w[0] = 0.5 * u * (u - 1.0);
+            w[1] = 1.0 - u * u;
+            w[2] = 0.5 * u * (u + 1.0);
+        };
+
+        for (int j = 0; j < m_mesh.num_nodes(); ++j) {
+            for (int i = 0; i < m_mesh.num_nodes(); ++i)
+            {
+                // The charges on the wall change the potential in the next two cells. The
+                // differences for the cells in the pipe need nodes up to 1 + sqrt(2) behind the
+                // wall.
+                double const r = std::hypot(i - center, j - center);
+                if (r <= radius - 2.0 || r >= radius + 2.5) { continue; }
+
+                m_outer_node.push_back(static_cast<int>(m_mesh.index(i, j)));
+                double const distance = radius - r;
+                for (int p = 0; p < num_outer_points; ++p)
+                {
+                    double const d = distances[p];
+                    double const other = distances[1 - p];
+                    double const w = distance * (distance - other) / (d * (d - other));
+                    double const u = center + (i - center) * (radius - d) / r;
+                    double const v = center + (j - center) * (radius - d) / r;
+                    int const iu = static_cast<int>(std::lround(u));
+                    int const jv = static_cast<int>(std::lround(v));
+                    double wx[3], wy[3];
+                    quadratic(u - iu, wx);
+                    quadratic(v - jv, wy);
+                    for (int dj = 0; dj < 3; ++dj) {
+                        for (int di = 0; di < 3; ++di) {
+                            m_outer_source.push_back(
+                                static_cast<int>(m_mesh.index(iu + di - 1, jv + dj - 1)));
+                            m_outer_weight.push_back(w * wx[di] * wy[dj]);
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -303,6 +363,10 @@ namespace
       m_wall_node(to_device<int>(solver.m_wall_node)),
       m_wall_weight(to_device<amrex::Real>(solver.m_wall_weight)),
       m_wall_solution(4 * static_cast<std::size_t>(solver.m_num_wall) * num_rhs),
+      m_outer_node(to_device<int>(solver.m_outer_node)),
+      m_outer_source(to_device<int>(solver.m_outer_source)),
+      m_outer_weight(to_device<amrex::Real>(solver.m_outer_weight)),
+      m_outer_phi(solver.m_outer_node.size() * num_rhs),
       m_part(solver.m_inverse.size() * num_rhs),
       m_tmp(solver.m_inverse.size() * num_rhs)
     {
@@ -376,13 +440,12 @@ namespace
             // amrex::For: different points on the wall add to the same nodes
             amrex::For(num_wall * num_parts, [=] AMREX_GPU_DEVICE (int row) noexcept
             {
+                amrex::Real * const part = &parts[row / num_wall * num_nodes];
                 int const p = row % num_wall;
-                amrex::Real * const node = &parts[row / num_wall * num_nodes + wall_node[p]];
-                amrex::Real const * const w = &wall_weight[4 * p];
-                amrex::Gpu::Atomic::AddNoRet(&node[0], -w[0] * solution[row]);
-                amrex::Gpu::Atomic::AddNoRet(&node[1], -w[1] * solution[row]);
-                amrex::Gpu::Atomic::AddNoRet(&node[h], -w[2] * solution[row]);
-                amrex::Gpu::Atomic::AddNoRet(&node[h + 1], -w[3] * solution[row]);
+                for (int l = 4 * p; l < 4 * p + 4; ++l) {
+                    amrex::Gpu::Atomic::AddNoRet(
+                        &part[wall_node[l]], -wall_weight[l] * solution[row]);
+                }
             });
         }
 
@@ -465,6 +528,30 @@ namespace
                 result[i] = even + odd;
             }
         });
+
+        // extrapolation to the nodes next to the wall of an elliptical pipe
+        auto const num_outer = static_cast<int>(m_outer_node.size());
+        if (num_outer > 0)
+        {
+            int const * const outer_node = m_outer_node.data();
+            int const * const outer_source = m_outer_source.data();
+            amrex::Real const * const outer_weight = m_outer_weight.data();
+            amrex::Real * const outer_phi = m_outer_phi.data();
+            amrex::ParallelFor(num_outer * m_num_rhs, [=] AMREX_GPU_DEVICE (int k) noexcept
+            {
+                amrex::Real const * const values = &phi[k / num_outer * size];
+                long const first = static_cast<long>(k % num_outer) * num_outer_sources;
+                amrex::Real sum = 0;
+                for (int l = 0; l < num_outer_sources; ++l) {
+                    sum += outer_weight[first + l] * values[outer_source[first + l]];
+                }
+                outer_phi[k] = sum;
+            });
+            amrex::ParallelFor(num_outer * m_num_rhs, [=] AMREX_GPU_DEVICE (int k) noexcept
+            {
+                phi[k / num_outer * size + outer_node[k % num_outer]] = outer_phi[k];
+            });
+        }
         amrex::Gpu::streamSynchronize();
     }
 

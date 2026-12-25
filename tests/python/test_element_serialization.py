@@ -336,6 +336,13 @@ def all_elements():
             num_cells=32,
             num_steps=500,
             num_electrons=4000,
+            circumference=248.0,
+            wall="stainless_steel",
+            peak_yield=1.9,
+            wall_source=1.0e-6,
+            gas_source=2.0e-8,
+            magnetic_field=[0.01, 0.2, 0.003],
+            beam_smoothing=3.0,
             name="test_electroncloud",
         )
     )

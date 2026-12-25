@@ -2471,6 +2471,14 @@ add_impactx_test(sns-ring-electron-cloud.py
     OFF  # no plot script yet
 )
 
+# SNS Accumulator Ring: Build-Up of an Electron Cloud ###########
+add_impactx_test(sns-ring-electron-cloud-build-up.py
+    examples/sns_ring/run_sns_electron_cloud_build_up.py
+    OFF  # ImpactX MPI-parallel
+    examples/sns_ring/analysis_sns_electron_cloud_build_up.py
+    OFF  # no plot script yet
+)
+
 # SNS Accumulator Ring: Instability With Space Charge ###########
 if(ImpactX_FFT)
     file(COPY ${ImpactX_SOURCE_DIR}/examples/sns_ring/sns_ring.madx
