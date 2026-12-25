@@ -247,13 +247,13 @@ def test_RFGap_without_ttf_is_ShortRF_on_axis(sim):
     np.testing.assert_allclose(gap[:, 4:], short[:, 4:], rtol=0, atol=1.0e-14)
 
 
-@pytest.mark.parametrize("name", ["RFGap", "OnAxisFieldMap"])
+@pytest.mark.parametrize("name", ["RFGap", "ShortRF", "OnAxisFieldMap"])
 @pytest.mark.parametrize("space_charge", [False, "Gauss3D"])
 def test_decelerated_to_rest(sim, name, space_charge):
     """Particles that are decelerated to rest are lost, and do not change the others"""
     loss = 0.4 * (gamma0 - 1.0)  # of the kinetic energy
-    if name == "RFGap":
-        el = elements.RFGap(V=-loss, freq=freq, phase=0.0)
+    if name in ("RFGap", "ShortRF"):
+        el = getattr(elements, name)(V=-loss, freq=freq, phase=0.0)
     else:
         # the frequency is low enough for the same phase in the whole field
         z = np.linspace(-1.0, 1.0, 41)
@@ -277,6 +277,19 @@ def test_decelerated_to_rest(sim, name, space_charge):
     df = sim.beam.to_df(local=True)
     assert len(df) == 97
     assert np.all(np.isfinite(df.to_numpy(dtype=float)))
+
+
+@pytest.mark.parametrize("name", ["RFGap", "ShortRF"])
+def test_reference_decelerated_to_rest(sim, name):
+    """The reference particle cannot be lost"""
+    el = getattr(elements, name)(V=-1.1 * (gamma0 - 1.0), freq=freq, phase=0.0)
+    sim.lattice.append(el)
+    ref = sim.beam.ref
+    ref.set_species("proton").set_kin_energy_MeV(kin_energy_MeV)
+    zero = np.zeros(1)
+    sim.beam.add_n_particles(*(6 * [zero]), ref.qm_ratio_SI, 1.0e-14)
+    with pytest.raises(RuntimeError, match="reference particle is decelerated to rest"):
+        sim.track_particles()
 
 
 def test_RFGap_driven(sim):
