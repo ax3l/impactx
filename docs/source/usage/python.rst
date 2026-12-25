@@ -767,9 +767,25 @@ For step-by-step recipes on how to access particle data live during a simulation
    .. py:method:: clear(keep_mass=False, keep_charge=False)
 
       Empty the container and reset the reference particle.
+      Lost particles that were collected before are kept, see :py:meth:`clear_lost_particles`.
 
       :param keep_mass: do not reset the reference particle mass
       :param keep_charge: do not reset the reference particle charge
+
+   .. py:method:: clear_lost_particles(s_min=None)
+
+      Remove the lost particles that were collected in all previous calls of :py:meth:`impactx.ImpactX.track_particles`.
+
+      A simulation collects the particles that are lost, e.g., in apertures, over all tracking calls, and writes them to the output ``particles_lost`` at the end of each call.
+      Use this function between tracking calls that do not continue each other, e.g., in a scan:
+
+      .. code-block:: python
+
+         sim.beam.clear(keep_mass=True, keep_charge=True)
+         sim.beam.clear_lost_particles()
+
+      :param s_min: remove only particles that were lost behind this position :math:`s` of the reference particle in m, by default all.
+         For example, to track again from a position within the lattice.
 
    .. py:method:: add_n_particles(x, y, t, px, py, pt, qm, bunch_charge=None, w=None, sx=None, sy=None, sz=None)
 
@@ -3802,6 +3818,7 @@ See the :ref:`SNS <examples-sns-linac>` and :ref:`ESS <examples-ess-linac>` exam
 
    Online model of a linac that is updated and tracked repeatedly.
    Changes are tracked from the last checkpoint in front of the first changed element.
+   The lost particles of the simulation, e.g., in the output ``particles_lost``, are the ones for the current settings.
    Particle spin is not supported.
 
    This class has the interface of the models of the virtual accelerator `virtaccl <https://github.com/PyORBIT-Collaboration/virtual-accelerator>`__.

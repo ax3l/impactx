@@ -27,6 +27,10 @@ _SETTINGS = {
 }
 
 
+# smallest distance between a checkpoint and an element, in m
+_CHECKPOINT_GAP = 1.0e-3
+
+
 class _Checkpoint:
     """State of the beam at a position in the lattice"""
 
@@ -141,8 +145,14 @@ class LinacModel:
         self._checkpoints = []
         insert = dict(self.options.pop("insert", None) or {})
         insert.update({name: i.element for name, i in self.instruments.items()})
+        # No checkpoint is at the position of an element: it must be clear if particles that are
+        # lost in the element are lost in front of the checkpoint or behind it.
+        positions = np.array([s for e in linac.elements for s in (e.start, e.s, e.end)])
         for i in range(1, math.ceil(linac.length / checkpoint_distance)):
-            point = _Checkpoint(i * checkpoint_distance)
+            s = i * checkpoint_distance
+            while np.any(np.abs(positions - s) < _CHECKPOINT_GAP):
+                s -= _CHECKPOINT_GAP
+            point = _Checkpoint(s)
             name = f"checkpoint {i}"
             self._lattice.add_marker(name, point.s)
             self._checkpoints.append(point)
@@ -207,14 +217,16 @@ class LinacModel:
             return
         lattice = self._lattice.build(self._initial[0], **self.options)
 
-        start, state = 0, self._initial
+        start, state, s_min = 0, self._initial, None
         for point in reversed(self._checkpoints):
             if point.state is not None and point.s < self._first_change - self.margin:
                 index = next(i for i, e in enumerate(lattice) if e is point.element)
-                start, state = index + 1, point.state
+                start, state, s_min = index + 1, point.state, point.state[0].s
                 break
 
         _restore_beam(self.sim.beam, state)
+        # keep the particles that are lost in front of the checkpoint
+        self.sim.beam.clear_lost_particles(s_min)
         self.sim.lattice.clear()
         self.sim.lattice.extend(lattice[start:])
         self.sim.track_particles()

@@ -6,6 +6,7 @@
 #
 # -*- coding: utf-8 -*-
 
+import glob
 import math
 
 import numpy as np
@@ -561,3 +562,76 @@ def test_model(sim, linac):
         model.update_optics({"unknown": {"B": 0.0}})
     with pytest.raises(KeyError, match="setting"):
         model.update_optics({"Q1": {"B": 0.0}})
+
+
+def test_model_lost_particles(sim, linac):
+    """The lost particles are the ones for the current settings, not of all trackings"""
+    io = pytest.importorskip("openpmd_api")
+    npart = 2000
+    add_beam(sim, npart)
+    sim.diagnostics = True
+    sim.slice_step_diagnostics = False
+
+    # a slit in front of the first and behind the last checkpoint, and one at a multiple of the
+    # checkpoint distance
+    linac.add_marker("S1", 0.3)
+    linac.add_marker("S2", 0.8)
+    linac.add_marker("S3", 1.9)
+    slits = {
+        name: elements.Aperture(name=name, aperture_x=ax, aperture_y=1.0)
+        for name, ax in (("S1", 3.0e-3), ("S2", 4.0e-3), ("S3", 5.0e-3))
+    }
+    model = LinacModel(
+        sim,
+        linac,
+        BUNCH_FREQUENCY,
+        checkpoint_distance=0.4,
+        margin=0.0,
+        options={"apertures": False, "insert": slits},
+    )
+    # no checkpoint is at an element
+    assert all(
+        abs(point.s - s) > 0.9e-3
+        for point in model._checkpoints
+        for e in linac.elements
+        for s in (e.start, e.end)
+    )
+
+    def lost():
+        """Number of lost particles in each slit"""
+        (file,) = glob.glob("diags/openPMD/particles_lost.*")
+        series = io.Series(file, io.Access.read_only)
+        s_lost = series.iterations[0].particles["beam"].to_df()["s_lost"].to_numpy()
+        # all particles are either in the beam or lost
+        assert len(s_lost) + sim.beam.total_number_of_particles() == npart
+        counts = [np.count_nonzero(np.abs(s_lost - s) < 1e-4) for s in (0.3, 0.8, 1.9)]
+        assert sum(counts) == len(s_lost)
+        return counts
+
+    design = lost()
+    assert min(design) > 0
+
+    model.force_track()
+    assert lost() == design
+
+    # track again from the last checkpoint in front of the second cavity, behind the second slit
+    model.update_optics({"CAV2": {"amp": 3.0}})
+    model.track()
+    changed = lost()
+    assert changed[:2] == design[:2]
+    assert changed[2] != design[2]
+    model.force_track()
+    assert lost() == changed
+
+    # the second quadrupole ends behind the second slit, but starts in front of it
+    model.reset_optics()
+    model.update_optics({"Q2": {"dB/dr": 5.0}})
+    model.track()
+    changed = lost()
+    assert changed[0] == design[0]
+    model.force_track()
+    assert lost() == changed
+
+    model.reset_optics()
+    model.track()
+    assert lost() == design

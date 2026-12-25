@@ -79,6 +79,12 @@ void init_impactxparticlecontainer(py::module& m)
              py::arg("keep_mass")=false, py::arg("keep_charge")=false,
              "Empty the container and reset the reference particle"
         )
+        .def("clear_lost_particles", &ImpactXParticleContainer::clear_lost_particles,
+             py::arg("s_min")=py::none(),
+             "Remove the lost particles that were collected in all previous tracking calls.\n\n"
+             ":param s_min: remove only particles that were lost behind this position s of the\n"
+             "              reference particle in m, by default all"
+        )
         // internal: there is a high-level Python wrapper that accepts more types
         .def("_add_n_particles",
              &ImpactXParticleContainer::AddNParticles,

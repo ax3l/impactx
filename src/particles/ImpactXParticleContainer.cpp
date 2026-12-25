@@ -20,9 +20,13 @@
 #include <AMReX.H>
 #include <AMReX_AmrCore.H>
 #include <AMReX_AmrParGDB.H>
+#include <AMReX_Extension.H>
+#include <AMReX_GpuLaunch.H>
+#include <AMReX_GpuQualifiers.H>
 #include <AMReX_ParallelDescriptor.H>
 #include <AMReX_ParmParse.H>
 #include <AMReX_Particle.H>
+#include <AMReX_ParticleUtil.H>
 
 #include <algorithm>
 #include <cmath>
@@ -86,6 +90,39 @@ namespace impactx
                     "ImpactXParticleContainer::GetLostParticleContainer No lost particle container registered yet.");
         } else {
             return m_particles_lost;
+        }
+    }
+
+    void
+    ImpactXParticleContainer::clear_lost_particles (std::optional<amrex::ParticleReal> s_min)
+    {
+        BL_PROFILE("ImpactXParticleContainer::clear_lost_particles");
+
+        ImpactXParticleContainer & lost = *GetLostParticleContainer();
+        if (!s_min)
+        {
+            lost.clearParticles();
+            return;
+        }
+
+        // no particles were collected yet
+        if (!lost.HasRealComp("s_lost")) { return; }
+
+        int const s_index = lost.GetRealCompIndex("s_lost") - NArrayReal;
+        amrex::ParticleReal const s = *s_min;
+        for (int lev = 0; lev <= lost.finestLevel(); ++lev)
+        {
+            for (auto & [index, ptile] : lost.GetParticles(lev))
+            {
+                auto const ptd = ptile.getParticleTileData();
+                amrex::ParallelFor(ptile.numParticles(), [=] AMREX_GPU_DEVICE (int i)
+                {
+                    if (ptd.m_runtime_rdata[s_index][i] > s) {
+                        amrex::ParticleIDWrapper{ptd.m_idcpu[i]}.make_invalid();
+                    }
+                });
+                amrex::removeInvalidParticles(ptile);
+            }
         }
     }
 

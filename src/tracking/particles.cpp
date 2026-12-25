@@ -252,8 +252,12 @@ namespace impactx
                                           m_tracking_state.m_period);
 
             // output particles lost in apertures
-            if (amr_data->track_particles.m_particles_lost->TotalNumberOfParticles() > 0)
+            //   without lost particles, replace only the output of a previous tracking call
+            if (amr_data->track_particles.m_particles_lost->TotalNumberOfParticles() > 0 ||
+                amr_data->track_particles.m_has_lost_output)
             {
+                amr_data->track_particles.m_has_lost_output = true;
+
                 std::string openpmd_backend = "default";
                 pp_diag.queryAdd("backend", openpmd_backend);
 

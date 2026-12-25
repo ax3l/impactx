@@ -15,6 +15,8 @@ lost particles, so it is collected only if the operation records that particles 
 been marked lost. Lost particles that are not collected stay in the beam, marked invalid.
 """
 
+import glob
+
 import numpy as np
 import pytest
 
@@ -176,6 +178,93 @@ def test_lost_particle_collection(case):
     # the particles marked lost left the beam
     assert num_all == num_valid
     assert num_valid == np.count_nonzero(survive)
+
+
+def _lost_in_output():
+    """Positions s and x of the lost particles in the output of the last tracking"""
+    io = pytest.importorskip("openpmd_api")
+    (lost_file,) = glob.glob("diags/openPMD/particles_lost.*")
+    series = io.Series(lost_file, io.Access.read_only)
+    df = series.iterations[0].particles["beam"].to_df()
+    order = np.argsort(df["position_x"].to_numpy())
+    return df["s_lost"].to_numpy()[order], df["position_x"].to_numpy()[order]
+
+
+def test_clear_lost_particles():
+    """Lost particles are collected over all tracking calls, until they are removed"""
+    sim = ImpactX()
+    sim.space_charge = False
+    sim.slice_step_diagnostics = False
+    sim.init_grids()
+    ref = sim.beam.ref
+    ref.set_species("proton").set_kin_energy_MeV(KIN_ENERGY_MEV)
+
+    # before the first tracking: nothing to remove
+    sim.beam.clear_lost_particles()
+    sim.beam.clear_lost_particles(s_min=0.0)
+
+    def track(x):
+        """Track particles from s=0 through two apertures at s=1 and s=2"""
+        sim.beam.clear(keep_mass=True, keep_charge=True)
+        ref.set_kin_energy_MeV(KIN_ENERGY_MEV)
+        x = np.array(x if amr.ParallelDescriptor.IOProcessor() else [])
+        zero = np.zeros(x.size)
+        sim.beam.add_n_particles(
+            x, zero, zero, zero, zero, zero, QM_EEV, w=np.ones(x.size)
+        )
+        sim.lattice.clear()
+        for aperture_x in (3.0e-3, 1.0e-3):
+            sim.lattice.append(elements.Drift(ds=1.0, nslice=2))
+            sim.lattice.append(elements.Aperture(aperture_x=aperture_x, aperture_y=1.0))
+        sim.track_particles()
+
+    # two particles are lost in the first aperture and one in the second aperture
+    track([0.0, 2.0e-3, 4.0e-3, 5.0e-3])
+    s_lost, x_lost = _lost_in_output()
+    assert np.allclose(s_lost, [2.0, 1.0, 1.0])
+    assert np.allclose(x_lost, [2.0e-3, 4.0e-3, 5.0e-3])
+
+    # the lost particles of a second tracking are added, also after a clear() of the beam
+    track([0.0, 2.5e-3])
+    s_lost, x_lost = _lost_in_output()
+    assert np.allclose(s_lost, [2.0, 2.0, 1.0, 1.0])
+    assert np.allclose(x_lost, [2.0e-3, 2.5e-3, 4.0e-3, 5.0e-3])
+
+    # remove only the particles that were lost behind the first aperture
+    sim.beam.clear_lost_particles(s_min=1.0)
+    track([0.0, 1.5e-3])
+    s_lost, x_lost = _lost_in_output()
+    assert np.allclose(s_lost, [2.0, 1.0, 1.0])
+    assert np.allclose(x_lost, [1.5e-3, 4.0e-3, 5.0e-3])
+
+    # remove all
+    sim.beam.clear_lost_particles()
+    track([0.0, 6.0e-3])
+    s_lost, x_lost = _lost_in_output()
+    assert np.allclose(s_lost, [1.0])
+    assert np.allclose(x_lost, [6.0e-3])
+
+    # the output of a tracking without losses replaces the previous output
+    sim.beam.clear_lost_particles()
+    track([0.0])
+    s_lost, x_lost = _lost_in_output()
+    assert (s_lost.size, x_lost.size) == (0, 0)
+
+    sim.finalize()
+
+
+def test_no_output_without_losses():
+    """There is no output for lost particles if no particles are lost"""
+    sim = ImpactX()
+    sim.space_charge = False
+    sim.init_grids()
+    sim.beam.ref.set_species("proton").set_kin_energy_MeV(KIN_ENERGY_MEV)
+    if amr.ParallelDescriptor.IOProcessor():
+        sim.beam.add_n_particles(*_beam(), QM_EEV, bunch_charge=BUNCH_CHARGE_C)
+    sim.lattice.append(elements.Drift(ds=1.0))
+    sim.track_particles()
+    sim.finalize()
+    assert not glob.glob("diags/openPMD/particles_lost.*")
 
 
 if __name__ == "__main__":

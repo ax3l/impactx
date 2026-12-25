@@ -73,6 +73,9 @@ namespace impactx::initialization
             /** former beam particles that got lost in apertures, the wall, etc. */
             std::unique_ptr<impactx::ImpactXParticleContainer> m_particles_lost;
 
+            /** did a tracking call already write the lost particles to a file? */
+            bool m_has_lost_output = false;
+
             /** charge density per level */
             std::unordered_map<int, amrex::MultiFab> m_rho;
             /** charge density projected to 2D (x-y) per level, for the 2D

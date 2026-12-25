@@ -156,7 +156,8 @@ namespace impactx
 
         /** Empty the container and reset the reference particle
          *
-         * Also clears the history of the beam moments, see reset_beam_moments_history()
+         * Also clears the history of the beam moments, see reset_beam_moments_history().
+         * Keeps the storage for lost particles, see clear_lost_particles().
          *
          * @param keep_mass do not reset the reference particle mass
          * @param keep_charge do not reset the reference particle charge
@@ -215,6 +216,16 @@ namespace impactx
 
         ImpactXParticleContainer *
         GetLostParticleContainer ();
+
+        /** Remove particles from the storage for lost particles
+         *
+         * The storage collects the lost particles of all tracking calls.
+         *
+         * @param s_min remove only particles that were lost behind this position s of the reference
+         *              particle in m, by default all
+         */
+        void
+        clear_lost_particles (std::optional<amrex::ParticleReal> s_min = std::nullopt);
 
         /** Whether particles may have been marked lost since the last collection
          *
