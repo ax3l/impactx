@@ -2246,6 +2246,52 @@ The aperture is disabled entirely only if both planes are zero or less, which is
    :param nslice: number of slices used for the application of space charge
    :param name: an optional name for the element
 
+.. py:class:: impactx.elements.ElectronCloud(*, length, density, pipe_aperture_x, pipe_aperture_y, pipe_shape="elliptical", cloud_size_x=None, cloud_size_y=None, num_cells=64, num_steps=1000, num_electrons=20000, name=None)
+
+   An electron cloud in a beam pipe, which acts on the beam at one position.
+   See :ref:`Electron Clouds <theory-electron-cloud>` for the model and its limitations.
+
+   The beam passes the electrons one slice after another, and the electrons move in the transverse fields of the beam and of the electrons.
+   Then the electrons deflect the beam.
+   Every passage starts with a new cloud of electrons at rest.
+
+   Particles outside of the beam pipe do not interact with the electrons, but are not lost.
+   To remove them, use an element with an aperture.
+
+   .. code-block:: python
+
+      from impactx import elements
+
+      cloud = elements.ElectronCloud(
+          length=248.0, density=8.0e11, pipe_aperture_x=0.11, pipe_aperture_y=0.11
+      )
+
+   :param length: length of the cloud along the beam pipe in m.
+      The electrons act at the position of this element: for a cloud over a long part of the lattice, use several elements with a part of the length, or one with an effective length.
+   :param density: density of the electrons in :math:`1/\mathrm{m}^3` before each passage of the beam
+   :param pipe_aperture_x: horizontal half aperture of the beam pipe in m
+   :param pipe_aperture_y: vertical half aperture of the beam pipe in m
+   :param pipe_shape: cross section of the beam pipe: ``"elliptical"`` or ``"rectangular"``
+   :param cloud_size_x: horizontal half size in m of the cloud before each passage, which has the shape of the pipe.
+      By default, the cloud fills the pipe.
+   :param cloud_size_y: vertical half size in m of the cloud before each passage
+   :param num_cells: number of cells over the beam pipe in x, and in y: an even number
+   :param num_steps: number of time steps from the first to the last particle of the beam
+   :param num_electrons: number of macro-electrons, an even number
+   :param name: an optional name for the element
+
+   .. py:property:: history
+
+      Dictionary of arrays with one value for each time step in the last passage of a beam:
+
+      * ``t``: coordinate :math:`t` in m of the particles that pass at this time
+      * ``beam_line_density``: beam particles per m
+      * ``beam_mean_x``, ``beam_mean_y``: center of the beam in m
+      * ``line_density``: electrons per m that have not hit the wall
+      * ``mean_x``, ``mean_y``: center of the electrons in m
+
+      The arrays are empty before the first passage.
+
 .. py:class:: impactx.elements.Kicker(*, xkick, ykick, unit="dimensionless", dx=0, dy=0, rotation=0, aperture_x=0, aperture_y=0, name=None)
 
    A thin transverse kicker.

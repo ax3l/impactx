@@ -358,6 +358,32 @@ namespace detail
             pp_element.queryAddWithParser("num_harmonics", num_harmonics);
 
             m_lattice.emplace_back( TransverseImpedance(amrex::getEnum<TransverseImpedance::Plane>(plane), circumference, tune, beta, alpha, detail::query_impedance(pp_element), num_harmonics, element_name) );
+        } else if (element_type == "electron_cloud")
+        {
+            amrex::ParticleReal length, density, pipe_aperture_x, pipe_aperture_y;
+            std::string pipe_shape = ElectronCloud::DEFAULT_pipe_shape;
+            std::optional<amrex::ParticleReal> cloud_size_x, cloud_size_y;
+            amrex::ParticleReal cloud_size = 0;
+            int num_cells = ElectronCloud::DEFAULT_num_cells;
+            int num_steps = ElectronCloud::DEFAULT_num_steps;
+            int num_electrons = ElectronCloud::DEFAULT_num_electrons;
+            pp_element.getWithParser("length", length);
+            pp_element.getWithParser("density", density);
+            pp_element.queryAdd("pipe_shape", pipe_shape);
+            pp_element.getWithParser("pipe_aperture_x", pipe_aperture_x);
+            pp_element.getWithParser("pipe_aperture_y", pipe_aperture_y);
+            if (pp_element.queryWithParser("cloud_size_x", cloud_size)) { cloud_size_x = cloud_size; }
+            if (pp_element.queryWithParser("cloud_size_y", cloud_size)) { cloud_size_y = cloud_size; }
+            pp_element.queryAddWithParser("num_cells", num_cells);
+            pp_element.queryAddWithParser("num_steps", num_steps);
+            pp_element.queryAddWithParser("num_electrons", num_electrons);
+
+            ElectronCloud::Pipe const pipe{
+                amrex::getEnum<ElectronCloud::Shape>(pipe_shape),
+                static_cast<amrex::Real>(pipe_aperture_x),
+                static_cast<amrex::Real>(pipe_aperture_y)
+            };
+            m_lattice.emplace_back( ElectronCloud(length, density, pipe, cloud_size_x, cloud_size_y, num_cells, num_steps, num_electrons, element_name) );
         } else if (element_type == "transverse_resonator")
         {
             std::string plane;

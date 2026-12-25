@@ -17,6 +17,7 @@
 #include <AMReX_REAL.H>
 
 #include <pybind11/complex.h>
+#include <pybind11/numpy.h>
 
 #include <complex>
 #include <map>
@@ -1999,6 +2000,166 @@ void init_elements(py::module& m)
     register_push(py_Drift);
     register_reverse(py_Drift);
     register_copy(py_Drift);
+
+    py::class_<ElectronCloud, elements::mixin::Named, elements::mixin::Thin, py::smart_holder> py_ElectronCloud(me, "ElectronCloud");
+    py_ElectronCloud
+        .def("__repr__",
+             [](ElectronCloud const & el) {
+                 return element_name(
+                     el,
+                     std::make_pair("length", el.m_model.m_length),
+                     std::make_pair("density", el.m_model.m_density),
+                     std::make_pair("pipe_shape", amrex::getEnumNameString(el.m_model.m_pipe.m_shape)),
+                     std::make_pair("pipe_aperture_x", el.m_model.m_pipe.m_aperture_x),
+                     std::make_pair("pipe_aperture_y", el.m_model.m_pipe.m_aperture_y)
+                 );
+             }
+        )
+        .def("to_dict",
+             [](ElectronCloud const & el) {
+                 auto const optional = [](std::optional<amrex::ParticleReal> const & v) {
+                     return v ? ElementPropertyTypes(*v) : ElementPropertyTypes(py::none());
+                 };
+                 return element_dict(
+                     el,
+                     std::make_pair("length", el.m_model.m_length),
+                     std::make_pair("density", el.m_model.m_density),
+                     std::make_pair("pipe_shape", amrex::getEnumNameString(el.m_model.m_pipe.m_shape)),
+                     std::make_pair("pipe_aperture_x", el.m_model.m_pipe.m_aperture_x),
+                     std::make_pair("pipe_aperture_y", el.m_model.m_pipe.m_aperture_y),
+                     std::make_pair("cloud_size_x", optional(el.m_model.m_cloud_size_x)),
+                     std::make_pair("cloud_size_y", optional(el.m_model.m_cloud_size_y)),
+                     std::make_pair("num_cells", el.m_model.m_num_cells),
+                     std::make_pair("num_steps", el.m_model.m_num_steps),
+                     std::make_pair("num_electrons", el.m_model.m_num_electrons)
+                 );
+             }
+        )
+        .def(py::init([](
+                 amrex::ParticleReal length,
+                 amrex::ParticleReal density,
+                 amrex::Real pipe_aperture_x,
+                 amrex::Real pipe_aperture_y,
+                 std::string const & pipe_shape,
+                 std::optional<amrex::ParticleReal> cloud_size_x,
+                 std::optional<amrex::ParticleReal> cloud_size_y,
+                 int num_cells,
+                 int num_steps,
+                 int num_electrons,
+                 std::optional<std::string> name
+             )
+             {
+                 ElectronCloud::Pipe const pipe{
+                     amrex::getEnum<ElectronCloud::Shape>(pipe_shape),
+                     pipe_aperture_x, pipe_aperture_y
+                 };
+                 return new ElectronCloud(
+                     length, density, pipe, cloud_size_x, cloud_size_y,
+                     num_cells, num_steps, num_electrons, name);
+             }),
+             py::kw_only(),
+             py::arg("length"),
+             py::arg("density"),
+             py::arg("pipe_aperture_x"),
+             py::arg("pipe_aperture_y"),
+             py::arg("pipe_shape") = ElectronCloud::DEFAULT_pipe_shape,
+             py::arg("cloud_size_x") = py::none(),
+             py::arg("cloud_size_y") = py::none(),
+             py::arg("num_cells") = ElectronCloud::DEFAULT_num_cells,
+             py::arg("num_steps") = ElectronCloud::DEFAULT_num_steps,
+             py::arg("num_electrons") = ElectronCloud::DEFAULT_num_electrons,
+             py::arg("name") = py::none(),
+             "An electron cloud in a beam pipe, which acts on the beam at one position."
+        )
+        .def_property("length",
+            [](ElectronCloud & el) { return el.m_model.m_length; },
+            [](ElectronCloud & el, amrex::ParticleReal length) { el.m_model.m_length = length; },
+            "length of the cloud along the beam pipe in m"
+        )
+        .def_property("density",
+            [](ElectronCloud & el) { return el.m_model.m_density; },
+            [](ElectronCloud & el, amrex::ParticleReal density) { el.set_density(density); },
+            "density of the electrons in 1/m^3 before each passage of the beam"
+        )
+        .def_property("pipe_shape",
+            [](ElectronCloud & el) { return amrex::getEnumNameString(el.m_model.m_pipe.m_shape); },
+            [](ElectronCloud & el, std::string const & shape) {
+                auto pipe = el.m_model.m_pipe;
+                pipe.m_shape = amrex::getEnum<ElectronCloud::Shape>(shape);
+                el.set_pipe(pipe);
+            },
+            "cross section of the beam pipe (elliptical, rectangular)"
+        )
+        .def_property("pipe_aperture_x",
+            [](ElectronCloud & el) { return el.m_model.m_pipe.m_aperture_x; },
+            [](ElectronCloud & el, amrex::Real aperture_x) {
+                auto pipe = el.m_model.m_pipe;
+                pipe.m_aperture_x = aperture_x;
+                el.set_pipe(pipe);
+            },
+            "horizontal half aperture of the beam pipe in m"
+        )
+        .def_property("pipe_aperture_y",
+            [](ElectronCloud & el) { return el.m_model.m_pipe.m_aperture_y; },
+            [](ElectronCloud & el, amrex::Real aperture_y) {
+                auto pipe = el.m_model.m_pipe;
+                pipe.m_aperture_y = aperture_y;
+                el.set_pipe(pipe);
+            },
+            "vertical half aperture of the beam pipe in m"
+        )
+        .def_property("cloud_size_x",
+            [](ElectronCloud & el) { return el.m_model.m_cloud_size_x; },
+            [](ElectronCloud & el, std::optional<amrex::ParticleReal> size_x) {
+                el.set_cloud_size(size_x, el.m_model.m_cloud_size_y);
+            },
+            "horizontal half size of the cloud in m before each passage, or None for the beam pipe"
+        )
+        .def_property("cloud_size_y",
+            [](ElectronCloud & el) { return el.m_model.m_cloud_size_y; },
+            [](ElectronCloud & el, std::optional<amrex::ParticleReal> size_y) {
+                el.set_cloud_size(el.m_model.m_cloud_size_x, size_y);
+            },
+            "vertical half size of the cloud in m before each passage, or None for the beam pipe"
+        )
+        .def_property("num_cells",
+            [](ElectronCloud & el) { return el.m_model.m_num_cells; },
+            [](ElectronCloud & el, int num_cells) { el.set_num_cells(num_cells); },
+            "number of cells over the beam pipe in x, and in y"
+        )
+        .def_property("num_steps",
+            [](ElectronCloud & el) { return el.m_model.m_num_steps; },
+            [](ElectronCloud & el, int num_steps) { el.set_num_steps(num_steps); },
+            "number of time steps over the length of the beam"
+        )
+        .def_property("num_electrons",
+            [](ElectronCloud & el) { return el.m_model.m_num_electrons; },
+            [](ElectronCloud & el, int num_electrons) { el.set_num_electrons(num_electrons); },
+            "number of macro-electrons, an even number"
+        )
+        .def_property_readonly("history",
+            [](ElectronCloud & el) {
+                auto const array = [](std::vector<double> const & v) {
+                    return py::array_t<double>(static_cast<py::ssize_t>(v.size()), v.data());
+                };
+                py::dict history;
+                history["t"] = array(el.m_history.m_t);
+                history["beam_line_density"] = array(el.m_history.m_beam_line_density);
+                history["beam_mean_x"] = array(el.m_history.m_beam_mean_x);
+                history["beam_mean_y"] = array(el.m_history.m_beam_mean_y);
+                history["line_density"] = array(el.m_history.m_line_density);
+                history["mean_x"] = array(el.m_history.m_mean_x);
+                history["mean_y"] = array(el.m_history.m_mean_y);
+                return history;
+            },
+            "Arrays with the line densities in 1/m and the centers in m of the beam and of the\n"
+            "electrons for each time step t in m of the last passage of a beam. The arrays are\n"
+            "empty before the first passage."
+        )
+    ;
+    register_push(py_ElectronCloud);
+    register_reverse(py_ElectronCloud);
+    register_copy(py_ElectronCloud);
 
     py::class_<ExactDrift, elements::mixin::Named, elements::mixin::Thick, elements::mixin::Alignment, elements::mixin::PipeAperture, py::smart_holder> py_ExactDrift(me, "ExactDrift");
     py_ExactDrift

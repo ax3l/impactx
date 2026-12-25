@@ -23,6 +23,7 @@
 #include "DetuningImpedance.H"
 #include "DipEdge.H"
 #include "Drift.H"
+#include "ElectronCloud.H"
 #include "Empty.H"
 #include "ExactCFbend.H"
 #include "ExactDrift.H"
@@ -83,6 +84,7 @@ namespace impactx::elements
         diagnostics::BeamMonitor,
         DipEdge,
         Drift,
+        ElectronCloud,
         ExactCFbend,
         ExactDrift,
         ExactMultipole,

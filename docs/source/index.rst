@@ -105,6 +105,7 @@ Theory
    theory/protons_in_material
    theory/laser_stripping
    theory/ring_impedances
+   theory/electron_cloud
    theory/beam_distribution
    theory/assumptions
 

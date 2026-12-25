@@ -325,6 +325,22 @@ def all_elements():
     )
 
     lattice.append(
+        elements.ElectronCloud(
+            length=248.0,
+            density=4.0e11,
+            pipe_aperture_x=0.11,
+            pipe_aperture_y=0.10,
+            pipe_shape="rectangular",
+            cloud_size_x=0.05,
+            cloud_size_y=0.04,
+            num_cells=32,
+            num_steps=500,
+            num_electrons=4000,
+            name="test_electroncloud",
+        )
+    )
+
+    lattice.append(
         elements.ExactCFbend(
             ds=0.5,
             k_normal=[1.0, 0.5],

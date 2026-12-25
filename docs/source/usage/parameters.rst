@@ -1116,6 +1116,81 @@ This requires these additional parameters:
     Number of slices used for the application of space charge.
 
 
+``electron_cloud``
+^^^^^^^^^^^^^^^^^^
+
+``electron_cloud`` for an electron cloud in a beam pipe, which acts on the beam at one position, see :py:class:`impactx.elements.ElectronCloud`,
+e.g. for an element ``<electron_cloud_name>.type = electron_cloud``.
+See :ref:`Electron Clouds <theory-electron-cloud>` for the model and its limitations.
+
+This requires these additional parameters:
+
+.. pp:param:: <electron_cloud_name>.length
+    :type: ``float``
+    :unit: m
+
+    Length of the cloud along the beam pipe.
+
+.. pp:param:: <electron_cloud_name>.density
+    :type: ``float``
+    :unit: 1/m^3
+
+    Density of the electrons before each passage of the beam.
+
+.. pp:param:: <electron_cloud_name>.pipe_aperture_x
+    :type: ``float``
+    :unit: m
+
+    Horizontal half aperture of the beam pipe.
+
+.. pp:param:: <electron_cloud_name>.pipe_aperture_y
+    :type: ``float``
+    :unit: m
+
+    Vertical half aperture of the beam pipe.
+
+.. pp:param:: <electron_cloud_name>.pipe_shape
+    :type: ``string``
+    :default: ``elliptical``
+
+    Cross section of the beam pipe: ``elliptical`` or ``rectangular``.
+
+.. pp:param:: <electron_cloud_name>.cloud_size_x
+    :type: ``float``
+    :unit: m
+    :optional:
+
+    Horizontal half size of the cloud before each passage, which has the shape of the pipe.
+    By default, the cloud fills the pipe.
+
+.. pp:param:: <electron_cloud_name>.cloud_size_y
+    :type: ``float``
+    :unit: m
+    :optional:
+
+    Vertical half size of the cloud before each passage.
+    By default, the cloud fills the pipe.
+
+.. pp:param:: <electron_cloud_name>.num_cells
+    :type: ``integer``
+    :default: ``64``
+
+    Number of cells over the beam pipe in x, and in y: an even number.
+
+.. pp:param:: <electron_cloud_name>.num_steps
+    :type: ``integer``
+    :default: ``1000``
+
+    Number of time steps from the first to the last particle of the beam.
+
+.. pp:param:: <electron_cloud_name>.num_electrons
+    :type: ``integer``
+    :default: ``20000``
+
+    Number of macro-electrons, an even number.
+
+
+
 ``fieldmap_3d``
 ^^^^^^^^^^^^^^^
 

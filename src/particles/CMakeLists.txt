@@ -9,6 +9,7 @@ target_sources(lib
     ParticleBoundary.cpp
 )
 
+add_subdirectory(electroncloud)
 add_subdirectory(material)
 add_subdirectory(spacecharge)
 add_subdirectory(transformation)

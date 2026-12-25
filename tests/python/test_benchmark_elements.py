@@ -249,6 +249,18 @@ def test_Drift(benchmark, sim):
 #    benchmark.pedantic(el.push, setup=partial(pc_setup, sim), rounds=rounds)
 
 
+def test_ElectronCloud(benchmark, sim):
+    el = elements.ElectronCloud(
+        name="cloud",
+        length=248.0,
+        density=4.0e11,
+        pipe_aperture_x=0.11,
+        pipe_aperture_y=0.11,
+        num_steps=100,
+    )
+    benchmark.pedantic(el.push, setup=partial(pc_setup, sim), rounds=rounds)
+
+
 @pytest.mark.parametrize("sim", [True, False], indirect=True, ids=["spin", "nospin"])
 def test_ExactCFbend(benchmark, sim):
     el = elements.ExactCFbend(

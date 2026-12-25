@@ -672,6 +672,21 @@ def test_DetuningImpedance(sim):
     )
 
 
+def test_ElectronCloud(sim):
+    # a dense cloud in a small pipe for a visible effect of the small beam
+    roundtrip(
+        elements.ElectronCloud(
+            length=1.0,
+            density=1.0e18,
+            pipe_aperture_x=5.0e-3,
+            pipe_aperture_y=4.0e-3,
+            num_steps=50,
+            num_electrons=2000,
+        ),
+        sim,
+    )
+
+
 def test_LongitudinalImpedance(sim):
     # a large geometry factor for a visible effect of the short beam
     roundtrip(

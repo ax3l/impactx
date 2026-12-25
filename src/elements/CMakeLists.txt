@@ -13,6 +13,7 @@ target_sources(lib
     DetuningImpedance.cpp
     DipEdge.cpp
     Drift.cpp
+    ElectronCloud.cpp
     ExactCFbend.cpp
     ExactDrift.cpp
     ExactMultipole.cpp
