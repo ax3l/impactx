@@ -9,6 +9,7 @@ All line numbers and outputs refer to these versions:
 | Repository | Commit | Date |
 |---|---|---|
 | [PyORBIT3](https://github.com/PyORBIT-Collaboration/PyORBIT3) | `61031b9a70042ff57731265514ddaab8a3fff984` | 2026-12-15 |
+| [laser-stripping](https://github.com/PyORBIT-Collaboration/laser-stripping) (33 only) | `6743af66e68c2ff3981cc4dcbd4c87e496a8a086` | 2017-12-31 |
 | [virtual-accelerator](https://github.com/PyORBIT-Collaboration/virtual-accelerator) (25, 26 only) | `8eb3e3040fd2cb51062995af6b844dd1684ffdcc` | 2026-04-21 |
 
 ## Confirmed
@@ -54,6 +55,8 @@ Each of these is demonstrated by a reproducer.
 | [30](30-rk4-tilted-entrance.md) Tilted entrance plane | `src/trackerrk4/RungeKuttaTracker.cc:367` | wrong time of flight to the plane, wrong z | `RungeKuttaTracker` with a tilted entrance |
 | [31](31-field-tracker-momentum.md) Momentum, charge and units | `src/orbit/FieldTracker/FieldTracker.cc:177, 182, 186` | wrong deflection, wrong sign for protons | `FieldTracker` |
 | [32](32-field-tracker-node.md) Node of the field tracker | `py/orbit/fieldtracker/TeapotFieldTrackerNode.py:18` | ModuleNotFoundError | `TeapotFieldTrackerNode` |
+| **Laser stripping** | | | |
+| [33](33-hminus-lifetime-constants.md) Lifetime of H- in a magnetic field | `HminusStripping/HminusStripping.cc:284` | 1.6 to 3.9 times too long | `HminusStripping` |
 | **Virtual accelerator** | | | |
 | [25](25-virtaccl-bpm-phase.md) BPM phase | `virtaccl/PyORBIT_Model/pyorbit_va_nodes.py:116` | wrong sign of the response to energy errors | phase scans, time of flight |
 | [26](26-virtaccl-wire-scanner-limits.md) Wire scanner limits | `virtaccl/PyORBIT_Model/pyorbit_va_nodes.py:182` | profile cut off | beams completely on one side of the axis |
@@ -104,7 +107,7 @@ We did not examine these parts, or only used them without a detailed comparison:
 - `Boundary2D` with user-defined points, and its calculation of impact points, which no other code in PyORBIT uses
 - error nodes (`py/orbit/errors`, `py/orbit/py_linac/errors`), except for reading some of them
 - matrix lattices and the Twiss analysis with coupling or acceleration
-- laser stripping, `LoopFieldSource`, and `RungeKuttaTracker` with external effects
+- laser stripping except for the lifetime of the ions, `LoopFieldSource`, and `RungeKuttaTracker` with external effects
 - the parsers for 3D fields (`py/orbit/parsers/field_parser.py`)
 - MPI in modules other than the impedances
 
@@ -126,9 +129,10 @@ python $bug.py
 
 - 13 needs a PyORBIT3 build with MPI.
 - 25 and 26 need the virtual accelerator repository in `PYTHONPATH` and its Python dependencies.
+- 33 needs a C++ compiler and the path to the laser stripping repository in `LASER_STRIPPING`, but not PyORBIT3.
 - 15, 24, 27, 28 and 31 write small files to the current directory.
 - 02 to 08 use random numbers. The seed is fixed, but the numbers can change with the compiler and platform.
 
 The outputs in the files are from Python 3.12 and NumPy 2.5 on Linux (x86_64). Where a file shows an output with the
 suggested fix, we ran the same script with a patched copy of PyORBIT3 that contains all these fixes together. The
-fixes of 06, 23, 25, 26 and most of 24 were not tested.
+fixes of 06, 23, 25, 26, 33 and most of 24 were not tested.
