@@ -29,8 +29,8 @@ npart = 1_000
 nslice = 1
 mapsteps = 4
 
-# Aperture-style elements lose particles, and the scattering in Collimator and Foil is random:
-# neither can be reversed. TransverseImpedance depends on the momenta that it changes, and
+# Aperture-style elements lose particles, and the scattering in Collimator and Foil is random,
+# as is the stripping in LaserStripping: none of them can be reversed. TransverseImpedance depends on the momenta that it changes, and
 # LongitudinalResonator and TransverseResonator on the beam in the previous turns.
 
 ALIGNMENT_KWARGS = dict(dx=1.0e-3, dy=-2.0e-3, rotation=0.5)

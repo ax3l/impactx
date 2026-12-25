@@ -32,6 +32,7 @@
 #include "FieldMap3D.H"
 #include "Foil.H"
 #include "Kicker.H"
+#include "LaserStripping.H"
 #include "LinearMap.H"
 #include "LongitudinalAperture.H"
 #include "LongitudinalImpedance.H"
@@ -90,6 +91,7 @@ namespace impactx::elements
         FieldMap3D,
         Foil,
         Kicker,
+        LaserStripping,
         LinearMap,
         LongitudinalAperture,
         LongitudinalImpedance,

@@ -21,6 +21,7 @@ target_sources(lib
     FieldMap3D.cpp
     Foil.cpp
     Kicker.cpp
+    LaserStripping.cpp
     LinearMap.cpp
     LongitudinalAperture.cpp
     LongitudinalImpedance.cpp

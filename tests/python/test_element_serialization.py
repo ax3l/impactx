@@ -469,6 +469,35 @@ def all_elements():
         )
     )
 
+    lattice.append(
+        elements.LaserStripping(
+            ds=0.5,
+            xmin=-0.02,
+            xmax=0.03,
+            ymin=-0.04,
+            ymax=0.05,
+            bx=bx,
+            by=by,
+            bz=bz,
+            bscale=0.1,
+            laser_z=[0.2, 0.3],
+            laser_wavelength=[355.0e-9, 1064.0e-9],
+            laser_level=[2, 4],
+            laser_power=[1.0e6, 2.0e6],
+            laser_sigma_x=[1.0e-3, 2.0e-3],
+            laser_sigma_y=[3.0e-3, 4.0e-3],
+            laser_sigma_t=[5.0e-3, 6.0e-3],
+            laser_curvature_x=[1.0, 2.0],
+            laser_curvature_y=[3.0, 4.0],
+            laser_angle=[40.0, 50.0],
+            dx=0.001,
+            dy=0.002,
+            rotation=0.05,
+            mapsteps=5,
+            name="test_laser_stripping",
+        )
+    )
+
     R = getattr(amr, f"SmallMatrix_6x6_F_SI1_{_REAL}").identity()
     lattice.append(
         elements.LinearMap(

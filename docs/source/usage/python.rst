@@ -3297,6 +3297,79 @@ The aperture is disabled entirely only if both planes are zero or less, which is
 
       Set the number of hits to zero.
 
+.. py:class:: impactx.elements.LaserStripping(*, ds, xmin, xmax, ymin, ymax, bx=None, by=None, bz=None, bscale=1, laser_z, laser_wavelength, laser_level, laser_power, laser_sigma_x, laser_sigma_y, laser_sigma_t=0, laser_curvature_x=0, laser_curvature_y=0, laser_angle=None, dx=0, dy=0, rotation=0, mapsteps=500, name=None)
+
+   Laser-assisted stripping of negative hydrogen ions to protons.
+   A first magnet removes one electron, laser pulses excite the hydrogen atoms, and a second magnet removes the excited electron.
+   See :ref:`theory-laser-stripping` for the model.
+
+   The magnets are samples of the magnetic field on a uniform 3D grid, as in :py:class:`~impactx.elements.FieldMap3D`.
+   The reference particle must be a negative hydrogen ion in front of the element and is a proton behind it.
+   Particles that are not stripped to protons are lost.
+
+   All parameters of the lasers are a number, or a list with one value for each of up to three pulses.
+   The pulses act one after the other: the first one excites atoms from their ground state, the second one from the level of the first one.
+   A number applies to all pulses.
+
+   To feed the protons into a ring, use :py:class:`impactx.injection.ParticleBeam`.
+
+   :param ds: length of the element and of the field map in m
+   :param xmin: position of the first samples in x in m
+   :param xmax: position of the last samples in x in m
+   :param ymin: position of the first samples in y in m
+   :param ymax: position of the last samples in y in m
+   :param bx: samples of the x component of the magnetic field
+   :param by: samples of the y component of the magnetic field
+   :param bz: samples of the z component of the magnetic field
+   :param bscale: scaling factor for the magnetic field; the scaled field is in T
+   :param laser_z: positions at which the laser pulses cross the beam in m, from the start of the element, in increasing order
+   :param laser_wavelength: wavelengths in m
+   :param laser_level: principal quantum numbers of the levels to which the pulses excite the atoms, at most 4
+   :param laser_power: peak powers in W
+   :param laser_sigma_x: rms sizes of the power density in the plane of the crossing in m
+   :param laser_sigma_y: vertical rms sizes of the power density in m
+   :param laser_sigma_t: rms lengths of the pulses times the speed of light in m, zero for a constant power
+   :param laser_curvature_x: curvatures of the wavefront in the plane of the crossing in 1/m; far from the waist, this is the rms divergence divided by the rms size
+   :param laser_curvature_y: vertical curvatures of the wavefront in 1/m
+   :param laser_angle: angles in the horizontal plane in degrees, zero for a head-on collision; by default, the angles that excite atoms that move like the reference particle
+   :param dx: horizontal translation error in m
+   :param dy: vertical translation error in m
+   :param rotation: rotation error in the transverse plane [degrees]
+   :param mapsteps: number of integration steps
+   :param name: an optional name for the element
+
+   .. py:method:: angles(ref)
+
+      Angles of the laser pulses in degrees for a reference particle at the element.
+
+      :param ref: the reference particle, a :py:class:`impactx.RefPart`
+
+   .. py:method:: counts(only_local=False)
+
+      Number of real particles at the exit of the element since the last reset, as a dictionary with the keys ``"Hminus"``, ``"H0"`` and ``"proton"``.
+      Particles that leave the field map are not counted.
+
+      :param only_local: count only the particles of this MPI rank. Otherwise, this is a collective operation.
+
+   .. py:method:: reset_counts()
+
+      Set the number of particles to zero.
+
+   .. py:staticmethod:: detachment_rate(field)
+
+      Rate at which a negative hydrogen ion loses its outer electron in 1/s.
+
+      :param field: electric field in the rest frame in V/m
+
+   .. py:staticmethod:: ionization_rate(n1, n2, m, field)
+
+      Rate at which a hydrogen atom in a parabolic state loses its electron in 1/s.
+
+      :param n1: parabolic quantum number, larger than ``n2`` for a state with a higher energy
+      :param n2: parabolic quantum number
+      :param m: magnetic quantum number, zero or positive
+      :param field: electric field in the rest frame in V/m
+
 .. py:class:: impactx.elements.SoftQuadrupole(*, ds, gscale, cos_coefficients=None, sin_coefficients=None, z=None, gradient_on_axis=None, ncoef=None, dx=0, dy=0, rotation=0, aperture_x=0, aperture_y=0, mapsteps=10, nslice=1, name=None)
 
    A soft-edge quadrupole.  See :ref:`Models of Soft-Edge Elements <theory-softedge-elements>`.

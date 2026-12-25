@@ -455,6 +455,39 @@ namespace detail
             pp_element.queryAddWithParser("half_size_y", half_size_y);
 
             m_lattice.emplace_back( Foil(areal_density, amrex::getEnum<Foil::Material>(material), half_size_x, half_size_y, a["dx"], a["dy"], a["rotation_degree"], element_name) );
+        } else if (element_type == "laser_stripping")
+        {
+            auto a = detail::query_alignment<LaserStripping>(pp_element);
+
+            std::string openpmd_path;
+            pp_element.get("openpmd_path", openpmd_path);
+            FieldMapFile file = read_field_map(openpmd_path);
+
+            // the length of the map, unless it is stretched to another length
+            amrex::ParticleReal ds = file.length;
+            amrex::ParticleReal bscale = LaserStripping::DEFAULT_scale;
+            int mapsteps = LaserStripping::DEFAULT_mapsteps;
+            pp_element.queryAddWithParser("ds", ds);
+            pp_element.queryAddWithParser("bscale", bscale);
+            pp_element.queryAddWithParser("mapsteps", mapsteps);
+
+            // the laser pulses
+            StrippingLasers lasers;
+            detail::queryAddResize(pp_element, "laser_z", lasers.z);
+            detail::queryAddResize(pp_element, "laser_wavelength", lasers.wavelength);
+            detail::queryAddResize(pp_element, "laser_level", lasers.level);
+            detail::queryAddResize(pp_element, "laser_power", lasers.power);
+            detail::queryAddResize(pp_element, "laser_sigma_x", lasers.sigma_x);
+            detail::queryAddResize(pp_element, "laser_sigma_y", lasers.sigma_y);
+            detail::queryAddResize(pp_element, "laser_angle", lasers.angle);
+            lasers.sigma_t.assign(lasers.z.size(), 0);
+            lasers.curvature_x.assign(lasers.z.size(), 0);
+            lasers.curvature_y.assign(lasers.z.size(), 0);
+            detail::queryAddResize(pp_element, "laser_sigma_t", lasers.sigma_t);
+            detail::queryAddResize(pp_element, "laser_curvature_x", lasers.curvature_x);
+            detail::queryAddResize(pp_element, "laser_curvature_y", lasers.curvature_y);
+
+            m_lattice.emplace_back( LaserStripping(ds, std::make_shared<FieldMap const>(std::move(file.map)), lasers, bscale, a["dx"], a["dy"], a["rotation_degree"], mapsteps, element_name) );
         } else if (element_type == "collimator")
         {
             auto const [ds, nslice] = detail::query_ds(pp_element, nslice_default);

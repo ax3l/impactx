@@ -25,9 +25,9 @@ nslice = 1
 mapsteps = 4
 
 # Aperture-style elements do not change the phase space of the particles that they keep, and the
-# scattering in Collimator and Foil is random: no test here. DetuningImpedance,
-# LongitudinalImpedance, LongitudinalResonator, TransverseImpedance and TransverseResonator are
-# collective: the push of a particle depends on the other particles.
+# scattering in Collimator and Foil is random, as is the stripping in LaserStripping: no test here.
+# DetuningImpedance, LongitudinalImpedance, LongitudinalResonator, TransverseImpedance and
+# TransverseResonator are collective: the push of a particle depends on the other particles.
 
 # no apertures: the particles are far off axis
 ALIGNMENT_KWARGS = dict(dx=1.0e-3, dy=-2.0e-3, rotation=0.5)

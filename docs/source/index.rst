@@ -103,6 +103,7 @@ Theory
    theory/softedge_elements
    theory/field_maps
    theory/protons_in_material
+   theory/laser_stripping
    theory/ring_impedances
    theory/beam_distribution
    theory/assumptions

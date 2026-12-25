@@ -345,6 +345,40 @@ def test_Kicker(benchmark, sim):
     benchmark.pedantic(el.push, setup=partial(pc_setup, sim), rounds=rounds)
 
 
+def test_LaserStripping(benchmark, sim):
+    # the model is for negative hydrogen ions
+    ref = sim.beam.ref
+    z = np.linspace(-0.4, 0.4, 201)
+    by = np.zeros((4, 4, 201))
+    by[:] = 1.5 * (
+        np.exp(-(((z + 0.15) / 0.03) ** 2)) - np.exp(-(((z - 0.15) / 0.03) ** 2))
+    )
+    el = elements.LaserStripping(
+        name="strip",
+        ds=0.8,
+        xmin=-0.05,
+        xmax=0.05,
+        ymin=-0.05,
+        ymax=0.05,
+        by=by,
+        laser_z=0.4,
+        laser_wavelength=355.0e-9,
+        laser_level=3,
+        laser_power=1.0e6,
+        laser_sigma_x=0.3e-3,
+        laser_sigma_y=0.3e-3,
+        laser_sigma_t=6.0e-3,
+        laser_angle=37.5,
+    )
+
+    def setup():
+        # a proton behind the element
+        ref.set_species("Hminus").set_kin_energy_MeV(982.0)
+        return pc_setup(sim)
+
+    benchmark.pedantic(el.push, setup=setup, rounds=rounds)
+
+
 # Note: has no spin support; see SpinMap
 def test_LinearMap(benchmark, sim):
     R1 = Map6x6.identity()

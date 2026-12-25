@@ -638,6 +638,32 @@ namespace impactx::elements
                 length * omega_x, length * omega_y, length * omega_z, sx, sy, sz);
         }
 
+        /** The static magnetic field at a position, in T
+         *
+         * The pusher must be prepared for spin tracking, @see m_derivatives.
+         *
+         * @param j index of the plane
+         * @param c coordinates of the particle
+         * @param[out] bx,by,bz the field, zero outside of the map
+         */
+        AMREX_GPU_HOST_DEVICE AMREX_INLINE
+        void magnetic_field (
+            int j,
+            FieldMap3DCoordinates const & c,
+            amrex::ParticleReal & AMREX_RESTRICT bx,
+            amrex::ParticleReal & AMREX_RESTRICT by,
+            amrex::ParticleReal & AMREX_RESTRICT bz
+        ) const
+        {
+            bx = by = bz = amrex::ParticleReal(0);
+            Functions a, da_dz;
+            if (!interpolate(m_coefficients, j, c, a)) { return; }
+            interpolate(m_derivatives, j, c, da_dz);
+            bx = m_bscale * (a.dy[2] - da_dz.value[1]);
+            by = m_bscale * (da_dz.value[0] - a.dx[2]);
+            bz = m_bscale * (a.dx[1] - a.dy[0]);
+        }
+
         /** Values and derivatives of the four cubic B-splines in an interval
          *
          * @param u position in the interval, 0 <= u <= 1

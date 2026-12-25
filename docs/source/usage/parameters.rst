@@ -1309,6 +1309,110 @@ This requires these additional parameters:
     Horizontal / vertical half-aperture (elliptical).
 
 
+``laser_stripping``
+^^^^^^^^^^^^^^^^^^^
+
+``laser_stripping`` for laser-assisted stripping of negative hydrogen ions to protons between two magnets, see :py:class:`impactx.elements.LaserStripping`,
+e.g. for an element ``<stripping_name>.type = laser_stripping``.
+See :ref:`Laser Stripping <theory-laser-stripping>` for the model.
+
+The reference particle must be a negative hydrogen ion in front of the element and is a proton behind it.
+Particles that are not stripped to protons are lost.
+All parameters of the lasers are lists with one value for each of up to three pulses.
+
+This requires these additional parameters:
+
+.. pp:param:: <stripping_name>.openpmd_path
+    :type: ``string``
+
+    Path to an openPMD series with the magnetic field of both magnets on a Cartesian grid, as a mesh ``B`` in its first iteration.
+    See :ref:`usage-python-field-maps` to write such files.
+
+.. pp:param:: <stripping_name>.ds
+    :type: ``float``
+    :unit: m
+
+    The segment length.
+    By default, this is the length of the grid in the file.
+
+.. pp:param:: <stripping_name>.bscale
+    :type: ``float``
+    :default: ``1``
+
+    Scaling factor for the magnetic field.
+
+.. pp:param:: <stripping_name>.laser_z
+    :type: list of ``float``
+    :unit: m
+
+    Positions at which the laser pulses cross the beam, from the start of the element, in increasing order.
+
+.. pp:param:: <stripping_name>.laser_wavelength
+    :type: list of ``float``
+    :unit: m
+
+    Wavelengths of the lasers.
+
+.. pp:param:: <stripping_name>.laser_level
+    :type: list of ``integer``
+
+    Principal quantum numbers of the levels to which the pulses excite the atoms, at most 4.
+
+.. pp:param:: <stripping_name>.laser_power
+    :type: list of ``float``
+    :unit: W
+
+    Peak powers of the lasers.
+
+.. pp:param:: <stripping_name>.laser_sigma_x/y
+    :link_aliases: <stripping_name>.laser_sigma_x <stripping_name>.laser_sigma_y
+    :type: list of ``float``
+    :unit: m
+
+    Rms sizes of the power density in the plane of the crossing / in the vertical direction.
+
+.. pp:param:: <stripping_name>.laser_sigma_t
+    :type: list of ``float``
+    :unit: m
+    :default: ``0``
+
+    Rms lengths of the pulses times the speed of light, or zero for a constant power.
+
+.. pp:param:: <stripping_name>.laser_curvature_x/y
+    :link_aliases: <stripping_name>.laser_curvature_x <stripping_name>.laser_curvature_y
+    :type: list of ``float``
+    :unit: 1/m
+    :default: ``0``
+
+    Curvatures of the wavefront in the plane of the crossing / in the vertical direction.
+
+.. pp:param:: <stripping_name>.laser_angle
+    :type: list of ``float``
+    :unit: degree
+
+    Angles in the horizontal plane, zero for a head-on collision.
+    By default, the angles that excite atoms that move like the reference particle.
+
+.. pp:param:: <stripping_name>.dx/dy
+    :link_aliases: <stripping_name>.dx <stripping_name>.dy
+    :type: ``float``
+    :unit: m
+
+    Horizontal / vertical translation error.
+
+.. pp:param:: <stripping_name>.rotation
+    :type: ``float``
+    :unit: degree
+
+    Rotation error in the transverse plane.
+
+.. pp:param:: <stripping_name>.mapsteps
+    :type: ``integer``
+    :default: ``500``
+
+    The number of integration steps.
+
+
 ``line``
 ^^^^^^^^
 

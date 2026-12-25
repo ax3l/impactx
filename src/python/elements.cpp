@@ -9,6 +9,7 @@
 #include <elements/All.H>
 #include <elements/helper/Copy.H>
 #include <elements/helper/Accessors.H>
+#include <elements/helper/Hydrogen.H>
 #include <particles/CovarianceMatrix.H>
 #include <particles/material/Material.H>
 
@@ -24,6 +25,7 @@
 #include <stdexcept>
 #include <array>
 #include <algorithm>
+#include <cstddef>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -500,6 +502,53 @@ namespace
             dict["e" + axis] = field_array(map, map.e()[i]);
             dict["cb" + axis] = field_array(map, map.cb()[i]);
         }
+    }
+
+    /** One value for all laser pulses, or a list with one value per pulse */
+    template<typename T>
+    using PerPulse = std::variant<T, std::vector<T>>;
+
+    /** Make a list with one value per laser pulse
+     *
+     * @param values one value for all pulses, or a list
+     * @param size the number of pulses
+     * @return the list
+     */
+    template<typename T>
+    std::vector<T>
+    per_pulse (PerPulse<T> const & values, std::size_t size)
+    {
+        if (std::holds_alternative<T>(values)) {
+            return std::vector<T>(size, std::get<T>(values));
+        }
+        return std::get<std::vector<T>>(values);
+    }
+
+    /** Register a property with one value per laser pulse
+     *
+     * @param cl the Python class of the element
+     * @param name name of the property
+     * @param member the list in the laser pulses of the element
+     * @param doc description of the property
+     */
+    template<typename T_PyClass, typename T>
+    void
+    register_pulse_property (
+        T_PyClass & cl,
+        char const * name,
+        std::vector<T> elements::StrippingLasers::* member,
+        char const * doc
+    )
+    {
+        using Element = typename T_PyClass::type;
+
+        cl.def_property(name,
+            [member](Element const & el) { return el.m_lasers.*member; },
+            [member](Element & el, PerPulse<T> const & values) {
+                el.m_lasers.*member = per_pulse(values, el.m_lasers.z.size());
+            },
+            doc
+        );
     }
 
     /** Create a map (for a Python dictionary) of properties of an element
@@ -2772,6 +2821,245 @@ void init_elements(py::module& m)
     register_push(py_Kicker);
     register_reverse(py_Kicker);
     register_copy(py_Kicker);
+
+    py::class_<LaserStripping, elements::mixin::Named, elements::mixin::Thick, elements::mixin::Alignment, py::smart_holder> py_LaserStripping(me, "LaserStripping");
+    py_LaserStripping
+        .def("__repr__",
+             [](LaserStripping const & strip) {
+                 return element_name(
+                     strip,
+                     std::make_pair("bscale", strip.m_bscale),
+                     std::make_pair("lasers", static_cast<int>(strip.m_lasers.z.size()))
+                 );
+             }
+        )
+        .def("to_dict",
+            [](LaserStripping const & strip) {
+                FieldMap const & field = strip.field();
+                StrippingLasers const & lasers = strip.m_lasers;
+                auto ret = element_dict(
+                    strip,
+                    std::make_pair("xmin", field.extent()[0]),
+                    std::make_pair("xmax", field.extent()[1]),
+                    std::make_pair("ymin", field.extent()[2]),
+                    std::make_pair("ymax", field.extent()[3]),
+                    std::make_pair("bx", field_array(field, field.b()[0])),
+                    std::make_pair("by", field_array(field, field.b()[1])),
+                    std::make_pair("bz", field_array(field, field.b()[2])),
+                    std::make_pair("bscale", strip.m_bscale),
+                    std::make_pair("laser_z", lasers.z),
+                    std::make_pair("laser_wavelength", lasers.wavelength),
+                    std::make_pair("laser_level", lasers.level),
+                    std::make_pair("laser_power", lasers.power),
+                    std::make_pair("laser_sigma_x", lasers.sigma_x),
+                    std::make_pair("laser_sigma_y", lasers.sigma_y),
+                    std::make_pair("laser_sigma_t", lasers.sigma_t),
+                    std::make_pair("laser_curvature_x", lasers.curvature_x),
+                    std::make_pair("laser_curvature_y", lasers.curvature_y),
+                    std::make_pair("mapsteps", strip.m_mapsteps)
+                );
+                if (lasers.angle.empty()) {
+                    ret["laser_angle"] = py::none();
+                } else {
+                    ret["laser_angle"] = lasers.angle;
+                }
+                return ret;
+            }
+        )
+        .def(py::init([](
+                amrex::ParticleReal ds,
+                amrex::ParticleReal xmin,
+                amrex::ParticleReal xmax,
+                amrex::ParticleReal ymin,
+                amrex::ParticleReal ymax,
+                std::optional<FieldArray> bx,
+                std::optional<FieldArray> by,
+                std::optional<FieldArray> bz,
+                amrex::ParticleReal bscale,
+                PerPulse<amrex::ParticleReal> const & laser_z,
+                PerPulse<amrex::ParticleReal> const & laser_wavelength,
+                PerPulse<int> const & laser_level,
+                PerPulse<amrex::ParticleReal> const & laser_power,
+                PerPulse<amrex::ParticleReal> const & laser_sigma_x,
+                PerPulse<amrex::ParticleReal> const & laser_sigma_y,
+                PerPulse<amrex::ParticleReal> const & laser_sigma_t,
+                PerPulse<amrex::ParticleReal> const & laser_curvature_x,
+                PerPulse<amrex::ParticleReal> const & laser_curvature_y,
+                std::optional<PerPulse<amrex::ParticleReal>> const & laser_angle,
+                amrex::ParticleReal dx,
+                amrex::ParticleReal dy,
+                amrex::ParticleReal rotation,
+                int mapsteps,
+                std::optional<std::string> name
+             )
+             {
+                 StrippingLasers lasers;
+                 lasers.z = per_pulse(laser_z, 1);
+                 std::size_t const n = lasers.z.size();
+                 lasers.wavelength = per_pulse(laser_wavelength, n);
+                 lasers.level = per_pulse(laser_level, n);
+                 lasers.power = per_pulse(laser_power, n);
+                 lasers.sigma_x = per_pulse(laser_sigma_x, n);
+                 lasers.sigma_y = per_pulse(laser_sigma_y, n);
+                 lasers.sigma_t = per_pulse(laser_sigma_t, n);
+                 lasers.curvature_x = per_pulse(laser_curvature_x, n);
+                 lasers.curvature_y = per_pulse(laser_curvature_y, n);
+                 if (laser_angle.has_value()) { lasers.angle = per_pulse(*laser_angle, n); }
+                 std::optional<FieldArray> const none;
+                 return new LaserStripping(
+                     ds,
+                     make_field_map(
+                         {xmin, xmax, ymin, ymax},
+                         {bx, by, bz, none, none, none, none, none, none}),
+                     std::move(lasers), bscale, dx, dy, rotation, mapsteps, name
+                 );
+             }),
+             py::kw_only(),
+             py::arg("ds"),
+             py::arg("xmin"),
+             py::arg("xmax"),
+             py::arg("ymin"),
+             py::arg("ymax"),
+             py::arg("bx") = py::none(),
+             py::arg("by") = py::none(),
+             py::arg("bz") = py::none(),
+             py::arg("bscale") = LaserStripping::DEFAULT_scale,
+             py::arg("laser_z"),
+             py::arg("laser_wavelength"),
+             py::arg("laser_level"),
+             py::arg("laser_power"),
+             py::arg("laser_sigma_x"),
+             py::arg("laser_sigma_y"),
+             py::arg("laser_sigma_t") = 0.0,
+             py::arg("laser_curvature_x") = 0.0,
+             py::arg("laser_curvature_y") = 0.0,
+             py::arg("laser_angle") = py::none(),
+             py::arg("dx") = LaserStripping::DEFAULT_dx,
+             py::arg("dy") = LaserStripping::DEFAULT_dy,
+             py::arg("rotation") = LaserStripping::DEFAULT_rotation_degree,
+             py::arg("mapsteps") = LaserStripping::DEFAULT_mapsteps,
+             py::arg("name") = py::none(),
+             "Laser-assisted stripping of negative hydrogen ions to protons, between two magnets."
+        )
+        .def_property_readonly("xmin",
+            [](LaserStripping const & strip) { return strip.field().extent()[0]; },
+            "position of the first sample in x in m"
+        )
+        .def_property_readonly("xmax",
+            [](LaserStripping const & strip) { return strip.field().extent()[1]; },
+            "position of the last sample in x in m"
+        )
+        .def_property_readonly("ymin",
+            [](LaserStripping const & strip) { return strip.field().extent()[2]; },
+            "position of the first sample in y in m"
+        )
+        .def_property_readonly("ymax",
+            [](LaserStripping const & strip) { return strip.field().extent()[3]; },
+            "position of the last sample in y in m"
+        )
+        .def_property_readonly("bx",
+            [](LaserStripping const & strip) {
+                return field_array(strip.field(), strip.field().b()[0]);
+            },
+            "samples of the x component of the magnetic field, or None"
+        )
+        .def_property_readonly("by",
+            [](LaserStripping const & strip) {
+                return field_array(strip.field(), strip.field().b()[1]);
+            },
+            "samples of the y component of the magnetic field, or None"
+        )
+        .def_property_readonly("bz",
+            [](LaserStripping const & strip) {
+                return field_array(strip.field(), strip.field().b()[2]);
+            },
+            "samples of the z component of the magnetic field, or None"
+        )
+        .def_property("bscale",
+            [](LaserStripping const & strip) { return strip.m_bscale; },
+            [](LaserStripping & strip, amrex::ParticleReal bscale) { strip.m_bscale = bscale; },
+            "scaling factor for the magnetic field: the scaled field is in T"
+        )
+        .def_property("laser_angle",
+            [](LaserStripping const & strip) -> std::optional<std::vector<amrex::ParticleReal>> {
+                if (strip.m_lasers.angle.empty()) { return std::nullopt; }
+                return strip.m_lasers.angle;
+            },
+            [](LaserStripping & strip, std::optional<PerPulse<amrex::ParticleReal>> const & angle) {
+                strip.m_lasers.angle.clear();
+                if (angle.has_value()) {
+                    strip.m_lasers.angle = per_pulse(*angle, strip.m_lasers.z.size());
+                }
+            },
+            "angles of the laser pulses in degrees, zero for a head-on collision; None for the\n"
+            "angles that excite atoms that move like the reference particle, see angles()"
+        )
+        .def_property("mapsteps",
+            [](LaserStripping const & strip) { return strip.m_mapsteps; },
+            [](LaserStripping & strip, int mapsteps) {
+                if (mapsteps <= 0) {
+                    throw std::invalid_argument("LaserStripping: mapsteps must be > 0!");
+                }
+                strip.m_mapsteps = mapsteps;
+            },
+            "number of integration steps"
+        )
+        .def("angles",
+            [](LaserStripping const & strip, RefPart const & ref) { return strip.angles(ref); },
+            py::arg("ref"),
+            "Angles of the laser pulses in degrees for a reference particle at the element.\n\n"
+            ":param ref: the reference particle"
+        )
+        .def("counts",
+            [](LaserStripping const & strip, bool only_local) {
+                auto const counts = strip.counts(only_local);
+                return std::map<std::string, double>{
+                    {"Hminus", counts.ions}, {"H0", counts.atoms}, {"proton", counts.protons}};
+            },
+            py::arg("only_local") = false,
+            "Number of real particles at the exit of the element since the last reset, by their\n"
+            "charge state: ``\"Hminus\"``, ``\"H0\"`` and ``\"proton\"``.\n\n"
+            ":param only_local: count only the particles of this MPI rank. Otherwise, this is\n"
+            "    a collective operation."
+        )
+        .def("reset_counts", &LaserStripping::reset_counts,
+            "Set the number of particles to zero."
+        )
+        .def_static("detachment_rate", &hydrogen::detachment_rate,
+            py::arg("field"),
+            "Rate at which a negative hydrogen ion loses its outer electron, in 1/s.\n\n"
+            ":param field: electric field in the rest frame in V/m"
+        )
+        .def_static("ionization_rate", &hydrogen::ionization_rate,
+            py::arg("n1"), py::arg("n2"), py::arg("m"), py::arg("field"),
+            "Rate at which a hydrogen atom in a parabolic state loses its electron, in 1/s.\n\n"
+            ":param n1: parabolic quantum number, larger than n2 for a state with a higher energy\n"
+            ":param n2: parabolic quantum number\n"
+            ":param m: magnetic quantum number, zero or positive\n"
+            ":param field: electric field in the rest frame in V/m"
+        )
+    ;
+    register_pulse_property(py_LaserStripping, "laser_z", &StrippingLasers::z,
+        "positions at which the laser pulses cross the beam in m, from the start of the element");
+    register_pulse_property(py_LaserStripping, "laser_wavelength", &StrippingLasers::wavelength,
+        "wavelengths in m");
+    register_pulse_property(py_LaserStripping, "laser_level", &StrippingLasers::level,
+        "principal quantum numbers of the levels to which the laser pulses excite the atoms");
+    register_pulse_property(py_LaserStripping, "laser_power", &StrippingLasers::power,
+        "peak powers in W");
+    register_pulse_property(py_LaserStripping, "laser_sigma_x", &StrippingLasers::sigma_x,
+        "rms sizes of the power density in the plane of the crossing in m");
+    register_pulse_property(py_LaserStripping, "laser_sigma_y", &StrippingLasers::sigma_y,
+        "vertical rms sizes of the power density in m");
+    register_pulse_property(py_LaserStripping, "laser_sigma_t", &StrippingLasers::sigma_t,
+        "rms lengths of the pulses times c in m, zero for a constant power");
+    register_pulse_property(py_LaserStripping, "laser_curvature_x", &StrippingLasers::curvature_x,
+        "curvatures of the wavefront in the plane of the crossing in 1/m");
+    register_pulse_property(py_LaserStripping, "laser_curvature_y", &StrippingLasers::curvature_y,
+        "vertical curvatures of the wavefront in 1/m");
+    register_push(py_LaserStripping);
+    register_reverse(py_LaserStripping);
+    register_copy(py_LaserStripping);
 
     py::class_<Multipole, elements::mixin::Named, elements::mixin::Thin, elements::mixin::Alignment, elements::mixin::PipeAperture, py::smart_holder> py_Multipole(me, "Multipole");
     py_Multipole
