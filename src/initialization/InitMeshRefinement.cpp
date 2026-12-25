@@ -177,9 +177,8 @@ namespace detail
         {
             amrex::Geometry g = amr_data->Geom(lev);
             g.ProbDomain(rb[lev]);
-            if (space_charge == SpaceChargeAlgo::Sliced2D) {
-                g.setPeriodicity({AMREX_D_DECL(0, 0, is_periodic_in_t ? 1 : 0)});
-            }
+            // note: the space charge model can change between tracking calls
+            g.setPeriodicity({AMREX_D_DECL(0, 0, is_periodic_in_t ? 1 : 0)});
             amr_data->SetGeometry(lev, g);
 
             amr_data->track_particles.m_particle_container->SetParticleGeometry(lev, g);

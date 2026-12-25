@@ -12,6 +12,7 @@ import re
 import numpy as np
 import openpmd_api as io
 import pandas as pd
+from scipy.integrate import trapezoid
 
 
 def read_time_series(file_pattern):
@@ -83,7 +84,7 @@ for u, v in (("x", "y"), ("y", "x")):
     a, b = 2.0 * beam[f"sigma_{u}"], 2.0 * beam[f"sigma_{v}"]
     beta_u = beam[f"sigma_{u}"] ** 2 / beam[f"emittance_{u}"]
     integrand = beta_u * 2.0 * K / (a * (a + b))
-    expected.append(-np.trapezoid(integrand, beam["s"]) / (4.0 * math.pi))
+    expected.append(-trapezoid(integrand, beam["s"]) / (4.0 * math.pi))
 
 print(f"tune shift from space charge: {Q - Q0}, expected: {expected}")
 assert np.allclose(Q - Q0, expected, rtol=0.03, atol=0.0)

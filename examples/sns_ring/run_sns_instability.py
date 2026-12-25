@@ -10,9 +10,11 @@ import json
 import math
 
 import numpy as np
-from mpi4py import MPI  # noqa: F401  # before ImpactX, for several simulations in one script
 
-from impactx import ImpactX, elements, impedance
+from impactx import Config, ImpactX, elements, impedance
+
+if Config.have_mpi:
+    from mpi4py import MPI  # noqa: F401  # before ImpactX(), for several simulations in one script
 
 # parameters: coasting beam of the experiment by J. Holmes et al., PAC09, FR5PFP041
 kin_energy_MeV = 860.0

@@ -387,6 +387,25 @@ def test_invalid_parameters():
         elements.OnAxisFieldMap(ds=1.0, mapsteps=0)
 
 
+def test_invalid_frequency(sim):
+    """The RF frequency is also checked if it is changed later"""
+    gap = elements.RFGap(V=1.0, freq=1.0e6)
+    with pytest.raises(ValueError, match="freq"):
+        gap.freq = 0.0
+    assert gap.freq == 1.0e6
+
+    # ez and freq can be set in any order
+    field = elements.OnAxisFieldMap(
+        ds=2.0 * half_length, escale=1.0e-3, bz=[0.0, 1.0, 0.0]
+    )
+    push(sim, field, PARTICLES, 0.0)
+    field.ez = [0.0, 1.0, 0.0]
+    with pytest.raises(ValueError, match="freq"):
+        push(sim, field, PARTICLES, 0.0)
+    field.freq = freq
+    assert np.all(np.isfinite(push(sim, field, PARTICLES, 0.0)))
+
+
 def test_LongitudinalAperture(sim):
     """Particles outside of the range in t or pt are lost"""
     t = np.linspace(-1.0e-2, 1.0e-2, 21)

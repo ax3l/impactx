@@ -381,6 +381,18 @@ def test_black(species):
     assert np.allclose(np.sort(x_lost), [0.01, 0.01, 0.011], atol=1.0e-7)
 
 
+@pytest.mark.parametrize("areal_density", [0.0, 1.0])
+def test_black_foil(areal_density):
+    """A black foil stops all particles that hit it, also without a mass"""
+    x = np.array([0.0, 0.009, 0.011])
+    foil = elements.Foil(
+        areal_density=areal_density, material="black", half_size_x=0.01, name="foil"
+    )
+    beam, lost = track(foil, len(x), 1000.0, x=x)
+    assert lost == 2
+    assert np.allclose(beam["x"], [0.011])
+
+
 @pytest.mark.parametrize("element", ["foil", "collimator"])
 def test_other_species(element):
     """The material model is only valid for protons"""

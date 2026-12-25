@@ -110,6 +110,7 @@ namespace
 
             bool in_mat = m_region.in_material(x, y);
             if (m_thin && !in_mat) { return true; }
+            if (m_black && in_mat) { return false; }
 
             // direction of the particle
             ProtonState proton{};

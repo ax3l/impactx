@@ -161,6 +161,10 @@ namespace impactx::particles::spacecharge
         amrex::ParticleReal const charge = pc.GetRefParticle().charge;
 
         std::unordered_map<std::string, amrex::ParticleReal> const rbc = diagnostics::reduced_beam_characteristics(pc);
+
+        // a beam without charge, e.g., of test particles, has no fields (and no beam moments)
+        if (rbc.at("charge_C") == 0_prt) { return; }
+
         // get position of the transverse beam centroid
         // Mean of the particle positions (unit: meter)
         amrex::ParticleReal const meanx = rbc.at("mean_x");

@@ -9,11 +9,12 @@
 import json
 import math
 
-from mpi4py import MPI  # noqa: F401  # before ImpactX, for several simulations in one script
-
-from impactx import ImpactX, Map6x6, elements
+from impactx import Config, ImpactX, Map6x6, elements
 from impactx.injection import Injector, Joho, UniformBunch
 from impactx.programs import barrier_waveform
+
+if Config.have_mpi:
+    from mpi4py import MPI  # noqa: F401  # before ImpactX(), for several simulations in one script
 
 # parameters of the accumulator ring: ESSnuSB conceptual design report, Table 4.2
 circumference = 384.0  # m

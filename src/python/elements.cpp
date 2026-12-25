@@ -3674,7 +3674,7 @@ void init_elements(py::module& m)
         )
         .def_property("freq",
             [](RFGap & rf_gap) { return rf_gap.m_freq; },
-            [](RFGap & rf_gap, amrex::ParticleReal freq) { rf_gap.m_freq = freq; },
+            [](RFGap & rf_gap, amrex::ParticleReal freq) { rf_gap.set_freq(freq); },
             "RF frequency in Hz"
         )
         .def_property("phase",

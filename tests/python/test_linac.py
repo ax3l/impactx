@@ -10,11 +10,14 @@ import math
 
 import numpy as np
 import pytest
+from scipy.integrate import trapezoid
 
 from impactx import Config, ImpactX, distribution, elements, push, twiss
 from impactx.linac import (
     BeamPositionMonitor,
+    Cavity,
     CurrentMonitor,
+    LinacElement,
     LinacLattice,
     LinacModel,
     Screen,
@@ -231,6 +234,54 @@ def test_insert(sim, linac):
     assert "BPM1" not in names_of(lattice, elements.Marker)
     with pytest.raises(ValueError, match="unknown"):
         linac.build(ref, insert={"unknown": slit})
+    # elements with a length cannot be replaced, and neither can distributed fields
+    with pytest.raises(ValueError, match="Q2"):
+        linac.build(ref, insert={"Q2": slit})
+    with pytest.raises(ValueError, match="G1"):
+        linac.build(
+            ref,
+            insert={"G1": slit},
+            field_sequences=["LINE1"],
+            gap_profile=gaussian_profile,
+        )
+
+
+def test_rectangular_apertures(sim):
+    """All magnets with a rectangular aperture have one at each end"""
+    aperture = {
+        "aperture_x": 0.01,
+        "aperture_y": 0.02,
+        "aperture_shape": "rectangular",
+    }
+    linac = LinacLattice()
+    linac.length = 2.0
+    linac.sequences = {"LINE": (0.0, 2.0)}
+    linac.elements = [
+        LinacElement(name, kind, s, length, "LINE", {**settings, **aperture})
+        for name, kind, s, length, settings in [
+            ("SOL", "solenoid", 0.2, 0.2, {"field": 0.1}),
+            ("KICK", "kicker", 0.6, 0.2, {"field_x": 0.0, "field_y": 1.0e-3}),
+            ("QUAD", "quad", 1.0, 0.2, {"gradient": 10.0}),
+            ("HC", "hcorrector", 1.4, 0.0, {"field": 0.0, "effective_length": 0.1}),
+        ]
+    ]
+    expected = [("SOL", 0.1), ("SOL", 0.3), ("KICK", 0.5), ("KICK", 0.7)]
+    expected += [("QUAD", 0.9), ("QUAD", 1.1), ("HC", 1.4)]
+    profile = enge_profile(0.2, 0.02)
+    for options in (
+        {},
+        {"ds_max": 0.03},
+        {"field_sequences": True},
+        {"field_sequences": True, "quad_profile": lambda quad: profile},
+    ):
+        s, found = 0.0, []
+        for e in linac.build(sim.beam.ref, **options):
+            if isinstance(e, elements.Aperture):
+                assert (e.aperture_x, e.aperture_y) == pytest.approx((0.01, 0.02))
+                found.append((e.name, s))
+            s += e.ds
+        assert [name for name, _ in found] == [name for name, _ in expected]
+        assert [s for _, s in found] == pytest.approx([s for _, s in expected])
 
 
 def test_window(sim, tmp_path):
@@ -270,6 +321,20 @@ def test_invalid_options(sim, linac):
         linac.build(ref, field_sequences=["LINE3"])
     with pytest.raises(ValueError, match="field_file"):
         linac.build(ref, field_sequences=["LINE1"])
+    # alignment errors are not supported for distributed fields
+    linac["G1"].settings["dx"] = 1.0e-3
+    assert "G1" in names_of(linac.build(ref), elements.RFGap)
+    with pytest.raises(NotImplementedError, match="G1.*alignment"):
+        linac.build(ref, field_sequences=["LINE1"], gap_profile=gaussian_profile)
+    # lengths and angles
+    linac["G3"].length = 0.01
+    with pytest.raises(ValueError, match="G3.*length"):
+        linac.build(ref)
+    linac["G3"].length = 0.0
+    linac["Q2"].kind = "bend"
+    linac["Q2"].settings["angle"] = 0.0
+    with pytest.raises(ValueError, match="Q2.*angle"):
+        linac.build(ref)
     linac["Q2"].s = linac["Q1"].s + 0.05
     with pytest.raises(ValueError, match="overlaps"):
         linac.build(ref)
@@ -283,7 +348,7 @@ def test_invalid_options(sim, linac):
 def test_profiles(profile):
     """Profiles are symmetric, normalized and fall off at the ends"""
     z, f = profile
-    assert np.trapezoid(f, z) == pytest.approx(1.0)
+    assert trapezoid(f, z) == pytest.approx(1.0)
     assert np.allclose(z, -z[::-1])
     assert np.allclose(f, f[::-1])
     assert f[0] < 0.02 * f.max()
@@ -303,7 +368,7 @@ def gaussian_profile(gap):
     """RF field of a gap"""
     z = np.linspace(-0.025, 0.025, 201)
     f = np.exp(-0.5 * (z / 0.006) ** 2)
-    return z, f / np.trapezoid(f, z)
+    return z, f / trapezoid(f, z)
 
 
 def test_fields_agree_with_thin_gaps(sim, linac):
@@ -425,6 +490,8 @@ def test_instruments_without_beam(sim):
 def test_model(sim, linac):
     """Settings change the beam behind them, as in a simulation from the start"""
     add_beam(sim)
+    # a lattice file can list a cavity without a gap
+    linac.cavities["CAV3"] = Cavity("CAV3", 400.0e6)
     instruments = [
         BeamPositionMonitor(name, linac.bpm_frequencies["LINE1"])
         for name in ("BPM1", "BPM2")
@@ -449,7 +516,7 @@ def test_model(sim, linac):
     assert design["WS2"]["x_histogram"].shape == (50, 2)
 
     settings = model.get_settings()
-    assert set(settings) == {"Q1", "Q2", "HC1", "VC1", "CAV1", "CAV2"}
+    assert set(settings) == {"Q1", "Q2", "HC1", "VC1", "CAV1", "CAV2", "CAV3"}
     assert settings["Q1"] == {"dB/dr": -10.0}
     assert settings["CAV2"]["phase"] == pytest.approx(math.radians(150.0))
     assert settings["CAV2"]["amp"] == 1.0

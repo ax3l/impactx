@@ -25,6 +25,9 @@ C0 = 299792458.0  # speed of light, m/s
 # positions closer than this are the same, in m
 TOLERANCE = 1.0e-5
 
+# elements that can have a length
+THICK_KINDS = ("quad", "bend", "solenoid", "kicker", "window")
+
 # materials of vacuum windows in linac XML files, all others are black absorbers
 WINDOW_MATERIALS = {
     0: "carbon",
@@ -520,6 +523,11 @@ class _Builder:
                 thick.append(e)
             else:
                 thin.append(e)
+        unused = set(self.insert) - {e.name for e in thin}
+        if unused:
+            raise ValueError(
+                f"insert: {', '.join(sorted(unused))} cannot be replaced, only thin elements can"
+            )
 
         # all sections with a length, in order: (start, end, element or list of fields)
         sections = [(e.start, e.end, e) for e in thick]
@@ -560,6 +568,10 @@ class _Builder:
         if content is None:
             self.append_drift(b - a)
         elif isinstance(content, LinacElement):
+            if content.kind not in THICK_KINDS:
+                raise ValueError(
+                    f"{content.name}: a {content.kind} must not have a length"
+                )
             append = getattr(self, f"append_{content.kind}")
             append(content, b - a, first, last)
         else:
@@ -608,6 +620,8 @@ class _Builder:
 
     def append_bend(self, e, ds, first, last):
         p = e.settings
+        if p["angle"] == 0.0:
+            raise ValueError(f"{e.name}: a bend needs an angle")
         rc = e.length / p["angle"]
         # In the file, the strengths of the multipoles are per length and include the sign of the
         # charge. Terms beyond the quadrupole are not known to be in use.
@@ -660,6 +674,8 @@ class _Builder:
 
     def append_solenoid(self, e, ds, first, last):
         bz = e.settings["field"] * self.ref.beta_gamma / self.ref.rigidity_Tm
+        if first:
+            self.append_aperture(e, "rectangular")
         self.append(
             elements.ChrAcc(
                 ds=ds,
@@ -671,13 +687,19 @@ class _Builder:
                 **self.pipe(e),
             )
         )
+        if last:
+            self.append_aperture(e, "rectangular")
 
     def append_kicker(self, e, ds, first, last):
         n = max(1, math.ceil(ds / (self.ds_max or ds) - 1.0e-6))
+        if first:
+            self.append_aperture(e, "rectangular")
         for _ in range(n):
             self.append_drift(0.5 * ds / n, name=e.name, **self.pipe(e))
             self.append_kick(e, e.settings["field_x"], e.settings["field_y"], ds / n)
             self.append_drift(0.5 * ds / n, name=e.name, **self.pipe(e))
+        if last:
+            self.append_aperture(e, "rectangular")
 
     def append_window(self, e, ds, first, last):
         material = e.settings["material"]
@@ -705,10 +727,12 @@ class _Builder:
         elif e.kind == "gap":
             self.append_gap(e)
         elif e.kind == "hcorrector":
+            self.append_aperture(e)
             self.append_kick(
                 e, 0.0, e.settings["field"], e.settings["effective_length"]
             )
         elif e.kind == "vcorrector":
+            self.append_aperture(e)
             self.append_kick(
                 e, e.settings["field"], 0.0, e.settings["effective_length"]
             )
@@ -844,22 +868,24 @@ class _Builder:
             kwargs["name"] = names.pop()
 
         # apertures of the quadrupoles at this position
-        if self.apertures:
-            for f in quads:
-                if f.element.start <= 0.5 * (a + b) <= f.element.end:
-                    kwargs.update(self.pipe(f.element))
+        for f in quads:
+            if f.element.start <= 0.5 * (a + b) <= f.element.end:
+                kwargs.update(self.pipe(f.element))
+            if abs(f.element.start - a) <= TOLERANCE:
+                self.append_aperture(f.element, "rectangular")
+
+        for f in fields:
+            multipoles = f.element.settings.get("multipoles", [])
+            if any(m[1] != 0.0 for m in multipoles) or self.alignment(f.element):
+                raise NotImplementedError(
+                    f"{f.element.name}: multipoles and alignment errors are not supported "
+                    "for overlapping fields"
+                )
 
         if quads:
             gradient = np.zeros_like(z)
             for f in quads:
                 p = f.element.settings
-                if any(m[1] != 0.0 for m in p.get("multipoles", [])) or self.alignment(
-                    f.element
-                ):
-                    raise NotImplementedError(
-                        f"{f.element.name}: multipoles and alignment errors are not supported "
-                        "for overlapping fields"
-                    )
                 gradient += p["gradient"] * f.element.length * f.sample(z, a, b)
             kwargs["gradient"] = gradient
 
@@ -872,6 +898,9 @@ class _Builder:
 
         self.append(elements.OnAxisFieldMap(**kwargs))
 
+        for f in quads:
+            if abs(f.element.end - b) <= TOLERANCE:
+                self.append_aperture(f.element, "rectangular")
         # apertures of the gaps in their center, which is always at the end of a piece
         for f in gaps:
             if abs(f.element.s - b) <= TOLERANCE:

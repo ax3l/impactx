@@ -144,6 +144,10 @@ namespace
         // beam moments
         std::unordered_map<std::string, amrex::ParticleReal> const rbc =
             diagnostics::reduced_beam_characteristics(pc);
+
+        // a beam without charge, e.g., of test particles, has no fields (and no beam moments)
+        if (rbc.at("charge_C") == 0_prt) { return; }
+
         amrex::ParticleReal const mean_x = rbc.at("mean_x");
         amrex::ParticleReal const mean_y = rbc.at("mean_y");
         amrex::ParticleReal const mean_z = rbc.at("mean_t"); // note: currently for a fixed t

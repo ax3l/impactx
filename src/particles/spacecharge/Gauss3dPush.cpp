@@ -121,6 +121,9 @@ namespace impactx::particles::spacecharge
         std::unordered_map<std::string, amrex::ParticleReal> const rbc = diagnostics::reduced_beam_characteristics(pc);
         amrex::ParticleReal const bchchg = rbc.at("charge_C");
 
+        // a beam without charge, e.g., of test particles, has no fields (and no beam moments)
+        if (bchchg == 0_prt) { return; }
+
         // get position of the beam centroid
         // Mean of the particle positions (speed of light times time delay for t) (unit: meter)
         amrex::ParticleReal const meanx = rbc.at("mean_x");

@@ -373,9 +373,7 @@ namespace impactx::elements
             if (m_mapsteps <= 0) {
                 throw std::invalid_argument("OnAxisFieldMap: mapsteps must be > 0!");
             }
-            if (!m_ez.empty() && !(m_freq > 0)) {
-                throw std::invalid_argument("OnAxisFieldMap: ez requires a freq > 0!");
-            }
+            check_freq();
         }
 
         /** Push all particles */
@@ -395,6 +393,9 @@ namespace impactx::elements
             using amrex::Math::powi;
             using ablastr::constant::math::pi;
             using ablastr::constant::SI::c;
+
+            // ez and freq can be changed one after the other
+            check_freq();
 
             // an element without length has no effect
             bool const has_length = m_ds != 0;
@@ -590,6 +591,14 @@ namespace impactx::elements
         }
 
     private:
+        /** An RF field needs a frequency */
+        void check_freq () const
+        {
+            if (!m_ez.empty() && !(m_freq > 0)) {
+                throw std::invalid_argument("OnAxisFieldMap: ez requires a freq > 0!");
+            }
+        }
+
         /** Validate and interpolate a profile */
         static UniformSpline
         make_profile (std::vector<amrex::ParticleReal> profile, std::string const & what)

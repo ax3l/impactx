@@ -19,6 +19,11 @@ import numpy as np
 ENGE_COEFFICIENTS = (0.296471, 4.533219, -2.270982, 1.068627, -0.036391, 0.022261)
 
 
+def _normalize(z, f):
+    """Scale a profile to an integral of 1, with the trapezoidal rule"""
+    return f / np.sum(0.5 * (f[1:] + f[:-1]) * np.diff(z))
+
+
 def _cut_and_normalize(func, length, cutoff, dz):
     """Sample an even function that falls off outside of +-length/2, down to a cutoff level"""
     level = cutoff * func(np.zeros(1))[0]
@@ -28,7 +33,7 @@ def _cut_and_normalize(func, length, cutoff, dz):
     n = int(np.ceil(z_max / dz))
     z = np.linspace(-z_max, z_max, 2 * n + 1)
     f = func(z)
-    return z, f / np.trapezoid(f, z)
+    return z, _normalize(z, f)
 
 
 def enge_profile(
@@ -120,4 +125,4 @@ def read_axis_field(file):
     z, f = np.loadtxt(file, usecols=(0, 1), unpack=True)
     if np.any(np.diff(z) <= 0.0):
         raise ValueError(f"read_axis_field: positions in {file} must be ascending")
-    return z, f / np.trapezoid(f, z)
+    return z, _normalize(z, f)

@@ -16,6 +16,7 @@
 #include "mixin/hostonly.H"
 #include "mixin/lineartransport.H"
 #include "mixin/nofinalize.H"
+#include "mixin/noparticleloss.H"
 #include "mixin/thin.H"
 
 #include <AMReX_Enum.H>
@@ -39,7 +40,8 @@ namespace impactx::elements
     : public mixin::LinearTransport<DetuningImpedanceGPU>,
       public mixin::Thin,
       public mixin::NoFinalize,
-      public mixin::HostOnly
+      public mixin::HostOnly,
+      public mixin::NoParticleLoss
     {
         static constexpr auto type = "DetuningImpedance";
         using PType = ImpactXParticleContainer::ParticleType;

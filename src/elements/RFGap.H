@@ -162,9 +162,19 @@ namespace impactx::elements
           m_V(V), m_freq(freq), m_phase(phase),
           m_ttf_T(ttf_T, "ttf_T"), m_ttf_S(ttf_S, "ttf_S"), m_driven(driven)
         {
+            set_freq(freq);
+        }
+
+        /** Set the RF frequency
+         *
+         * @param freq RF frequency in Hz
+         */
+        void set_freq (amrex::ParticleReal freq)
+        {
             if (!(freq > 0)) {
                 throw std::invalid_argument("RFGap: freq must be > 0!");
             }
+            m_freq = freq;
         }
 
         /** Reverse the element (negate V) */

@@ -236,6 +236,42 @@ def test_sliced2D_next_to_3D():
     assert np.isclose(rms["Sliced2D"][0], rms["3D"][0], rtol=0.05)
 
 
+def test_sliced2D_periodic_before_3D():
+    """Another model can follow in the same simulation: only 2D slices are periodic in time"""
+    rng = np.random.default_rng(1)
+    beam = [rng.normal(0.0, 1.0e-3, 2_000) for _ in range(3)]
+    zero = np.zeros(2_000)
+
+    def track_3D(slices_first):
+        sim = configure(n_cell=(32, 32, 32))
+        sim.init_grids()
+        ref = sim.beam.ref.set_species("proton").set_kin_energy_MeV(100.0)
+        start = ref.copy()
+
+        def track():
+            sim.beam.clear_particles()
+            sim.beam.set_ref_particle(start)
+            sim.beam.add_n_particles(
+                *beam, zero, zero, zero, start.qm_ratio_SI, bunch_charge=1.0e-9
+            )
+            sim.track_particles()
+
+        sim.lattice.append(elements.Drift(name="drift", ds=1.0e-3))
+        if slices_first:
+            sim.particle_bc = "periodic"
+            sim.beam.set_bucket_length(0.05)
+            track()
+            sim.particle_bc = "open"
+        sim.space_charge = "3D"
+        sim.poisson_solver = "multigrid"
+        track()
+        sigma = sim.beam.beam_moments()["sigma_px"]
+        sim.finalize()
+        return sigma
+
+    assert np.isclose(track_3D(True), track_3D(False), rtol=1.0e-3)
+
+
 @pytest.mark.parametrize(
     "options, message",
     [

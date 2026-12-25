@@ -153,3 +153,11 @@ def test_ellipsoid_needs_a_size():
     positions = ellipsoid(100) * [1.0e-3, 0.0, 1.0e-3]
     with pytest.raises(RuntimeError, match="finite rms size"):
         kick("Ellipsoid3D", positions, np.ones(len(positions)))
+
+
+@pytest.mark.parametrize("model", ["Ellipsoid3D", "Gauss3D", "Gauss2p5D"])
+def test_beam_without_charge(model):
+    """Test particles without charge have no space charge fields"""
+    positions = ellipsoid(100) * SEMI_AXES
+    out, _ = kick(model, positions, np.zeros(len(positions)))
+    assert np.all(out == 0.0)

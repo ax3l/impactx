@@ -11,6 +11,7 @@ import math
 
 import numpy as np
 import openpmd_api as io
+from scipy.integrate import trapezoid
 from scipy.special import erf
 
 from impactx import Config
@@ -59,7 +60,7 @@ gradient = np.zeros_like(z_fine)
 for start, end, curvature in results["edges"]:
     zz = z_fine - results["margin"]
     gradient += curvature * profile_slope * (edge(zz - start) - edge(zz - end))
-k1l = np.trapezoid(gradient, z_fine)
+k1l = trapezoid(gradient, z_fine)
 print(f"integrated quadrupole error: {k1l:.4e} 1/m")
 assert k1l < -1.0e-3
 assert math.isclose(R1[1, 0] - R0[1, 0], -k1l, rel_tol=0.05)
@@ -74,7 +75,7 @@ for plane, i, sign in [("x", 0, 1.0), ("y", 2, -1.0)]:
     sigma = M @ sigma @ M.T
     # the chicane is nearly a drift
     beta = sigma[0, 0] + 2.0 * sigma[0, 1] * z_fine + sigma[1, 1] * z_fine**2
-    expected = sign * np.trapezoid(beta * gradient, z_fine) / (4.0 * math.pi)
+    expected = sign * trapezoid(beta * gradient, z_fine) / (4.0 * math.pi)
     shift = field_map[f"tune_{plane}"] - hard_edge[f"tune_{plane}"]
     print(
         f"tune {plane}: {field_map[f'tune_{plane}']:.5f}, "
