@@ -153,6 +153,7 @@ Virtual Test Stands
    examples/linac_segment/README.rst
    examples/sns_linac/README.rst
    examples/sns_ring/README.rst
+   examples/sns_laser_stripping/README.rst
    examples/essnusb_ring/README.rst
    examples/ess_linac/README.rst
    examples/htu_beamline/README.rst

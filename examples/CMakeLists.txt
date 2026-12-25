@@ -2363,6 +2363,20 @@ add_impactx_test(sns-lebt.py
     OFF  # no plot script yet
 )
 
+# SNS: Laser-Assisted Charge Exchange ###########
+add_impactx_test(sns-laser-stripping.py
+    examples/sns_laser_stripping/run_sns_laser_stripping.py
+    OFF  # ImpactX MPI-parallel
+    examples/sns_laser_stripping/analysis_sns_laser_stripping.py
+    OFF  # no plot script yet
+)
+add_impactx_test(sns-laser-stripping.MPI.py
+    examples/sns_laser_stripping/run_sns_laser_stripping.py
+    ON   # ImpactX MPI-parallel
+    examples/sns_laser_stripping/analysis_sns_laser_stripping.py
+    OFF  # no plot script yet
+)
+
 # SNS Accumulator Ring: Optics and Space Charge Tune Shift ###########
 if(ImpactX_FFT)
     file(COPY ${ImpactX_SOURCE_DIR}/examples/sns_ring/sns_ring.madx
