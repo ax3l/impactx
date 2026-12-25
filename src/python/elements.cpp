@@ -4665,6 +4665,102 @@ void init_elements(py::module& m)
     register_reverse(py_TransverseImpedance);
     register_copy(py_TransverseImpedance);
 
+    py::class_<TransverseResonator, elements::mixin::Named, elements::mixin::Thin, py::smart_holder> py_TransverseResonator(me, "TransverseResonator");
+    py_TransverseResonator
+        .def("__repr__",
+             [](TransverseResonator const & el) {
+                 return element_name(
+                     el,
+                     std::make_pair("plane", amrex::getEnumNameString(el.m_plane)),
+                     std::make_pair("circumference", el.m_circumference),
+                     std::make_pair("shunt_impedance", el.m_resonator.m_shunt_impedance),
+                     std::make_pair("quality_factor", el.m_resonator.m_quality_factor),
+                     std::make_pair("resonance", el.m_resonator.m_resonance)
+                 );
+             }
+        )
+        .def("to_dict",
+             [](TransverseResonator const & el) {
+                 return element_dict(
+                     el,
+                     std::make_pair("plane", amrex::getEnumNameString(el.m_plane)),
+                     std::make_pair("circumference", el.m_circumference),
+                     std::make_pair("shunt_impedance", el.m_resonator.m_shunt_impedance),
+                     std::make_pair("quality_factor", el.m_resonator.m_quality_factor),
+                     std::make_pair("resonance", el.m_resonator.m_resonance),
+                     std::make_pair("num_harmonics", el.m_num_harmonics)
+                 );
+             }
+        )
+        .def(py::init([](
+                 std::string const & plane,
+                 amrex::ParticleReal circumference,
+                 amrex::ParticleReal shunt_impedance,
+                 amrex::ParticleReal quality_factor,
+                 amrex::ParticleReal resonance,
+                 int num_harmonics,
+                 std::optional<std::string> name
+             )
+             {
+                 return new TransverseResonator(
+                     amrex::getEnum<TransverseResonator::Plane>(plane),
+                     circumference, shunt_impedance, quality_factor, resonance,
+                     num_harmonics, name);
+             }),
+             py::kw_only(),
+             py::arg("plane"),
+             py::arg("circumference"),
+             py::arg("shunt_impedance"),
+             py::arg("quality_factor"),
+             py::arg("resonance"),
+             py::arg("num_harmonics") = TransverseResonator::DEFAULT_num_harmonics,
+             py::arg("name") = py::none(),
+             "A transverse (dipole) resonator in a ring that remembers its voltage from turn to turn."
+        )
+        .def_property("plane",
+            [](TransverseResonator & el) { return amrex::getEnumNameString(el.m_plane); },
+            [](TransverseResonator & el, std::string const & plane) {
+                el.m_plane = amrex::getEnum<TransverseResonator::Plane>(plane);
+            },
+            "plane of the oscillation and of the deflection (x, y)"
+        )
+        .def_property("circumference",
+            [](TransverseResonator & el) { return el.m_circumference; },
+            [](TransverseResonator & el, amrex::ParticleReal circumference) { el.set_circumference(circumference); },
+            "circumference of the ring in m"
+        )
+        .def_property("shunt_impedance",
+            [](TransverseResonator & el) { return el.m_resonator.m_shunt_impedance; },
+            [](TransverseResonator & el, amrex::ParticleReal R) { el.m_resonator.m_shunt_impedance = R; },
+            "shunt impedance in Ohm/m"
+        )
+        .def_property("quality_factor",
+            [](TransverseResonator & el) { return el.m_resonator.m_quality_factor; },
+            [](TransverseResonator & el, amrex::ParticleReal Q) { el.set_quality_factor(Q); },
+            "quality factor, larger than 0.5"
+        )
+        .def_property("resonance",
+            [](TransverseResonator & el) { return el.m_resonator.m_resonance; },
+            [](TransverseResonator & el, amrex::ParticleReal resonance) { el.set_resonance(resonance); },
+            "resonance frequency in Hz"
+        )
+        .def_property("num_harmonics",
+            [](TransverseResonator & el) { return el.m_num_harmonics; },
+            [](TransverseResonator & el, int num_harmonics) { el.set_num_harmonics(num_harmonics); },
+            "number of harmonics of the revolution frequency"
+        )
+        .def_property("voltage",
+            [](TransverseResonator & el) { return el.m_voltage; },
+            [](TransverseResonator & el, std::optional<std::complex<double>> voltage) { el.m_voltage = voltage; },
+            "Complex deflecting voltage in V that the beam induced in all previous turns, at the\n"
+            "next passage of the reference particle, or None before the first passage. The real\n"
+            "part deflects the particles. Set it to None to start again."
+        )
+    ;
+    register_push(py_TransverseResonator);
+    register_reverse(py_TransverseResonator);
+    register_copy(py_TransverseResonator);
+
     py::class_<TaperedPL, elements::mixin::Named, elements::mixin::Thin, elements::mixin::Alignment, elements::mixin::PipeAperture, py::smart_holder> py_TaperedPL(me, "TaperedPL");
     py_TaperedPL
         .def("__repr__",

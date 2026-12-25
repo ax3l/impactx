@@ -358,6 +358,19 @@ namespace detail
             pp_element.queryAddWithParser("num_harmonics", num_harmonics);
 
             m_lattice.emplace_back( TransverseImpedance(amrex::getEnum<TransverseImpedance::Plane>(plane), circumference, tune, beta, alpha, detail::query_impedance(pp_element), num_harmonics, element_name) );
+        } else if (element_type == "transverse_resonator")
+        {
+            std::string plane;
+            amrex::ParticleReal circumference, shunt_impedance, quality_factor, resonance;
+            int num_harmonics = TransverseResonator::DEFAULT_num_harmonics;
+            pp_element.get("plane", plane);
+            pp_element.getWithParser("circumference", circumference);
+            pp_element.getWithParser("shunt_impedance", shunt_impedance);
+            pp_element.getWithParser("quality_factor", quality_factor);
+            pp_element.getWithParser("resonance", resonance);
+            pp_element.queryAddWithParser("num_harmonics", num_harmonics);
+
+            m_lattice.emplace_back( TransverseResonator(amrex::getEnum<TransverseResonator::Plane>(plane), circumference, shunt_impedance, quality_factor, resonance, num_harmonics, element_name) );
         } else if (element_type == "detuning_impedance")
         {
             std::string plane;

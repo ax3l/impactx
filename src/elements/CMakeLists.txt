@@ -47,6 +47,7 @@ target_sources(lib
     TaperedPL.cpp
     ThinDipole.cpp
     TransverseImpedance.cpp
+    TransverseResonator.cpp
 )
 
 add_subdirectory(diagnostics)

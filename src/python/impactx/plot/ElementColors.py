@@ -48,6 +48,7 @@ def get_element_color_palette(palette="cern-lhc", plot_library="mpl"):
             "LongitudinalImpedance": "tab:olive",
             "LongitudinalResonator": "tab:olive",
             "TransverseImpedance": "tab:olive",
+            "TransverseResonator": "tab:olive",
             "Kicker": "tab:pink",
             # 'tab:cyan'
             "other": "tab:gray",
@@ -82,6 +83,7 @@ def get_element_color_palette(palette="cern-lhc", plot_library="mpl"):
             "LongitudinalImpedance": "tab:olive",
             "LongitudinalResonator": "tab:olive",
             "TransverseImpedance": "tab:olive",
+            "TransverseResonator": "tab:olive",
             "Kicker": "tab:pink",
             "other": "tab:gray",
         },
@@ -117,6 +119,7 @@ def get_element_color_palette(palette="cern-lhc", plot_library="mpl"):
             "LongitudinalImpedance": "tab:olive",
             "LongitudinalResonator": "tab:olive",
             "TransverseImpedance": "tab:olive",
+            "TransverseResonator": "tab:olive",
             "Kicker": "tab:pink",
             "other": "tab:gray",
         },

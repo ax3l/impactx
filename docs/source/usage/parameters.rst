@@ -3115,6 +3115,50 @@ This requires these additional parameters:
     Number of harmonics of the revolution frequency.
 
 
+``transverse_resonator``
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+``transverse_resonator`` for a transverse (dipole) resonator in a ring that remembers its voltage from turn to turn, e.g., a dipole mode of an RF cavity, see :py:class:`impactx.elements.TransverseResonator`,
+e.g. for an element ``<transverse_resonator_name>.type = transverse_resonator``.
+See :ref:`Impedances of Rings <theory-ring-impedances>` for the model.
+
+This requires these additional parameters:
+
+.. pp:param:: <transverse_resonator_name>.plane
+    :type: ``string``
+
+    Plane of the oscillation and of the deflection: ``x`` or ``y``.
+
+.. pp:param:: <transverse_resonator_name>.circumference
+    :type: ``float``
+    :unit: m
+
+    Circumference of the ring.
+
+.. pp:param:: <transverse_resonator_name>.shunt_impedance
+    :type: ``float``
+    :unit: Ohm/m
+
+    Shunt impedance, the impedance at the resonance.
+
+.. pp:param:: <transverse_resonator_name>.quality_factor
+    :type: ``float``
+
+    Quality factor, larger than 0.5.
+
+.. pp:param:: <transverse_resonator_name>.resonance
+    :type: ``float``
+    :unit: Hz
+
+    Resonance frequency.
+
+.. pp:param:: <transverse_resonator_name>.num_harmonics
+    :type: ``integer``
+    :default: ``64``
+
+    Number of harmonics of the revolution frequency that are resolved, which must include the resonance.
+
+
 ``uniform_acc_chromatic``
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 

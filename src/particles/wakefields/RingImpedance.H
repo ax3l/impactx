@@ -76,11 +76,12 @@ namespace impactx::particles::wakefields
 
     /** Parameters of a resonator, e.g., of a mode of an RF cavity
      *
-     * The impedance is R / (1 + i Q (f_r / f - f / f_r)).
+     * The longitudinal impedance is R / (1 + i Q (f_r / f - f / f_r)), and the transverse
+     * impedance is this times f_r / f.
      */
     struct Resonator
     {
-        amrex::ParticleReal m_shunt_impedance; //! shunt impedance R in Ohm
+        amrex::ParticleReal m_shunt_impedance; //! shunt impedance R in Ohm or Ohm/m
         amrex::ParticleReal m_quality_factor; //! quality factor Q, larger than 0.5
         amrex::ParticleReal m_resonance; //! resonance frequency f_r in Hz
     };
@@ -135,6 +136,32 @@ namespace impactx::particles::wakefields
         amrex::ParticleReal alpha,
         ImpedanceTable const & impedance,
         int num_harmonics
+    );
+
+    /** Deflect the particles in a resonator of a ring, which remembers its voltage
+     *
+     * In contrast to @see TransverseImpedancePush, there is no assumption about the positions of
+     * the beam in the previous turns, and the tune and the Twiss functions are not needed. The
+     * complex voltage is driven by the dipole moment of the beam, @see LongitudinalResonatorPush.
+     *
+     * @param[in,out] pc particle container to push
+     * @param[in] is_horizontal deflect in x, otherwise in y
+     * @param[in] circumference circumference of the ring in m
+     * @param[in] resonator parameters of the resonator
+     * @param[in] num_harmonics number of harmonics of the revolution frequency, which the grid
+     *            in time resolves
+     * @param[in,out] voltage complex deflecting voltage in V that the beam induced in all previous
+     *                turns, at the passage of the reference particle. This is advanced to its next
+     *                passage, one revolution period later. It has no value before the first turn,
+     *                which starts without a voltage.
+     */
+    void TransverseResonatorPush (
+        ImpactXParticleContainer & pc,
+        bool is_horizontal,
+        amrex::ParticleReal circumference,
+        Resonator const & resonator,
+        int num_harmonics,
+        std::optional<std::complex<double>> & voltage
     );
 
     /** Deflect the particles in the detuning (quadrupolar) impedance of a ring

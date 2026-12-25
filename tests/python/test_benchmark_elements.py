@@ -710,3 +710,16 @@ def test_TransverseImpedance(benchmark, sim):
         **RESONATOR,
     )
     benchmark.pedantic(el.push, setup=partial(pc_setup, sim), rounds=rounds)
+
+
+def test_TransverseResonator(benchmark, sim):
+    el = elements.TransverseResonator(
+        name="dipole_mode",
+        plane="x",
+        circumference=248.0,
+        shunt_impedance=1.0e6,
+        quality_factor=100.0,
+        resonance=8.0e6,
+        num_harmonics=64,
+    )
+    benchmark.pedantic(el.push, setup=partial(pc_setup, sim), rounds=rounds)

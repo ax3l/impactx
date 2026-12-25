@@ -59,6 +59,7 @@
 #include "TaperedPL.H"
 #include "ThinDipole.H"
 #include "TransverseImpedance.H"
+#include "TransverseResonator.H"
 #include "diagnostics/BeamMonitor.H"
 
 #include <variant>
@@ -115,7 +116,8 @@ namespace impactx::elements
         SpinMap,
         TaperedPL,
         ThinDipole,
-        TransverseImpedance
+        TransverseImpedance,
+        TransverseResonator
     >;
 
 } // namespace impactx

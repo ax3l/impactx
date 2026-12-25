@@ -3411,6 +3411,7 @@ The aperture is disabled entirely only if both planes are zero or less, which is
 
    The beam is deflected by the wakefields of its oscillations in this turn and in all previous turns.
    The positions in the previous turns follow from the tune and the Twiss parameters at the position of the element.
+   For a resonator that remembers its voltage instead, see :py:class:`impactx.elements.TransverseResonator`.
 
    Do not use this element with :py:attr:`~impactx.ImpactX.particle_bc` ``"periodic"``: for a beam that fills the ring, the element needs the arrival time of the particles without a wrap to the revolution period.
    The element cannot be reversed.
@@ -3430,6 +3431,46 @@ The aperture is disabled entirely only if both planes are zero or less, which is
    .. py:method:: set_impedance(frequency, real, imag)
 
       Replace the impedance, e.g., in a hook if the impedance depends on the energy of the beam.
+
+.. py:class:: impactx.elements.TransverseResonator(*, plane, circumference, shunt_impedance, quality_factor, resonance, num_harmonics=64, name=None)
+
+   A transverse (dipole) resonator in a ring that remembers its voltage from turn to turn, e.g., a dipole mode of an RF cavity with a high quality factor.
+   See :ref:`Impedances of Rings <theory-ring-impedances>` for the model.
+
+   The beam can change from turn to turn: in contrast to :py:class:`impactx.elements.TransverseImpedance`, this includes the synchrotron sidebands (head-tail modes) and fast changes of the amplitude, and the tune and the Twiss parameters are not needed.
+
+   All particles should be within half a revolution period of the reference particle, like in a bunch.
+   For a beam that fills the ring and has a spread of its energy, use :py:class:`impactx.elements.TransverseImpedance`.
+
+   Place the element once per turn.
+   Use one element for each mode, and a separate ``copy()`` for each cavity: a copy has its own voltage.
+   The resonator is empty before the first passage of the beam.
+   The voltage stays in the element after the tracking, and a further call of :py:meth:`impactx.ImpactX.track_particles` continues with it.
+   This element cannot be reversed.
+
+   .. code-block:: python
+
+      from impactx import elements
+
+      mode = elements.TransverseResonator(
+          plane="x", circumference=248.0, shunt_impedance=1.0e6, quality_factor=100.0, resonance=8.0e6
+      )
+
+   :param plane: plane of the oscillation and of the deflection: ``"x"`` or ``"y"``
+   :param circumference: circumference of the ring in m
+   :param shunt_impedance: shunt impedance :math:`R` in Ohm/m, which is the impedance at the resonance, as in :py:func:`impactx.impedance.transverse_resonator`
+   :param quality_factor: quality factor :math:`Q`, larger than 0.5.
+      It must be large enough for a voltage that lasts for a part of a turn, otherwise use :py:class:`impactx.elements.TransverseImpedance`.
+   :param resonance: resonance frequency :math:`f_r` in Hz
+   :param num_harmonics: number of harmonics of the revolution frequency that are resolved, which must include the resonance.
+      The voltage is most accurate if the resonance is well below the highest harmonic.
+   :param name: an optional name for the element
+
+   .. py:property:: voltage
+
+      Complex deflecting voltage in V that the beam induced in all previous turns, at the next passage of the reference particle, or ``None`` before the first passage.
+      Its real part deflects the particles.
+      Set a value to start with this voltage, or ``None`` to start again.
 
 .. py:class:: impactx.elements.TaperedPL(*, k, taper, unit=0, dx=0, dy=0, rotation=0, aperture_x=0, aperture_y=0, name=None)
 

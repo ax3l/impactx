@@ -808,6 +808,18 @@ def all_elements():
         )
     )
 
+    lattice.append(
+        elements.TransverseResonator(
+            plane="y",
+            circumference=248.0,
+            shunt_impedance=1.0e6,
+            quality_factor=100.0,
+            resonance=8.0e6,
+            num_harmonics=32,
+            name="test_transverseresonator",
+        )
+    )
+
     yield lattice, monitor
     monitor.finalize()
 

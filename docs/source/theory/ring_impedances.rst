@@ -3,7 +3,7 @@
 Impedances of Rings
 ===================
 
-The elements :py:class:`impactx.elements.LongitudinalImpedance`, :py:class:`impactx.elements.LongitudinalResonator`, :py:class:`impactx.elements.TransverseImpedance`, and :py:class:`impactx.elements.DetuningImpedance` apply the wakefields of a whole ring at one position, once per turn.
+The elements :py:class:`impactx.elements.LongitudinalImpedance`, :py:class:`impactx.elements.LongitudinalResonator`, :py:class:`impactx.elements.TransverseImpedance`, :py:class:`impactx.elements.TransverseResonator`, and :py:class:`impactx.elements.DetuningImpedance` apply the wakefields of a whole ring at one position, once per turn.
 In contrast to the wakefields for bends, which act within one passage of the beam, the wakefields of a ring can last for many turns.
 All of them use the revolution period :math:`T_0 = C / (\beta c)` of the reference particle for a ring with the circumference :math:`C`, and :math:`\omega_0 = 2 \pi / T_0`.
 The line density is periodic with :math:`T_0`: the beam can fill the whole ring, and particles that are more than half a period behind or ahead of the reference particle act at the corresponding position in the ring.
@@ -115,6 +115,32 @@ The image charges on the walls of the beam pipe shift the frequency of the oscil
 They are either part of :math:`\mathrm{Im} \, Z_\perp`, or of the space charge model with :py:attr:`impactx.ImpactX.space_charge_pipe_shape`: do not include them in both.
 
 
+Transverse Resonators
+---------------------
+
+:py:class:`impactx.elements.TransverseResonator` is the transverse counterpart of the `Longitudinal Resonators`_, for the impedance
+
+.. math::
+
+   Z_\perp(\omega) = \frac{\omega_r}{\omega} \, \frac{R}{1 + i Q \left( \omega_r / \omega - \omega / \omega_r \right)}
+
+with the shunt impedance :math:`R` in Ohm/m.
+Its complex deflecting voltage oscillates and decays in the same way without a beam, and changes by
+
+.. math::
+
+   \Delta \tilde{V} = i \, \frac{\omega_r^2 R}{Q \, \bar\omega} \, q \, x
+
+when a charge :math:`q` passes at the position :math:`x`.
+The charge does not deflect itself.
+The voltage follows from the positions of the beam in each turn: the element needs neither the tune nor the Twiss parameters, and includes changes of the amplitude, the average offset of the beam, and the sidebands of synchrotron oscillations (head-tail modes).
+
+All particles should pass within half a revolution period before or behind the reference particle.
+A bunch in an RF bucket fulfills this.
+A beam that fills the ring does so only if all particles have the same revolution period: otherwise, particles drift away from the reference particle, and those that are more than half a period away act with their position in the next or previous turn.
+Use :py:class:`impactx.elements.TransverseImpedance` for a beam that fills the ring and has a spread of its energy.
+
+
 Detuning Impedance
 ------------------
 
@@ -166,8 +192,8 @@ Particles are deposited with linear weights on a grid over one revolution period
 The voltage is interpolated in the same way, and both filter functions are compensated in the sum over the harmonics.
 Choose :math:`M` such that the bunch or the unstable oscillation is resolved, and not larger than needed: noise of the particles is also amplified by the impedance.
 
-:py:class:`impactx.elements.LongitudinalResonator` uses the same grid, from half a period before the reference particle to half a period behind it, and sums the wakefields in time from point to point.
-Its effort is only proportional to :math:`M`.
+:py:class:`impactx.elements.LongitudinalResonator` and :py:class:`impactx.elements.TransverseResonator` use the same grid, from half a period before the reference particle to half a period behind it, and sum the wakefields in time from point to point.
+Their effort is only proportional to :math:`M`.
 The error of the linear interpolation is largest for a resonance close to the highest harmonic: choose :math:`M` a few times larger than :math:`\omega_r / \omega_0`.
 
 
