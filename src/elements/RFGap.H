@@ -211,6 +211,7 @@ namespace impactx::elements
             refpart.pt = refpart.pt - m_dgamma;
             refpart.t = refpart.t + 2_prt * m_h_ref;
             m_bgf = refpart.beta_gamma();
+            m_ibgf = 1_prt / m_bgf;
             m_ibetaf = 1_prt / refpart.beta();
 
             // advance momentum (px,py,pz)
@@ -336,9 +337,9 @@ namespace impactx::elements
             t = tc + (h - m_h_ref);
 
             // final conversion from dynamic to static units
-            px = pxd / m_bgf;
-            py = pyd / m_bgf;
-            pt = ptd / m_bgf;
+            px = pxd * m_ibgf;
+            py = pyd * m_ibgf;
+            pt = ptd * m_ibgf;
 
             // particles that are decelerated to rest are lost
             auto const stopped = !moves_forward(px, py, pt, m_ibetaf);
@@ -383,6 +384,7 @@ namespace impactx::elements
         amrex::ParticleReal m_phi = 0; //! phase of the reference particle in rad
         amrex::ParticleReal m_bgi = 1; //! reference beta*gamma before the gap
         amrex::ParticleReal m_bgf = 1; //! reference beta*gamma after the gap
+        amrex::ParticleReal m_ibgf = 1; //! reference 1/(beta*gamma) after the gap
         amrex::ParticleReal m_ibetaf = 1; //! reference 1/beta after the gap
         amrex::ParticleReal m_dgamma = 0; //! energy gain of the reference particle
         amrex::ParticleReal m_h_ref = 0; //! half the time jump of the reference particle
