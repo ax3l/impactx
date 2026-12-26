@@ -341,9 +341,12 @@ namespace impactx::elements
             py = pyd * m_ibgf;
             pt = ptd * m_ibgf;
 
-            // particles that are decelerated to rest are lost
+            // particles that are decelerated to rest are lost:
+            // this is rare, thus only touch idcpu if needed
             auto const stopped = !moves_forward(px, py, pt, m_ibetaf);
-            amrex::ParticleIDWrapper<T_IdCpu>{idcpu}.make_invalid(stopped);
+            if (amrex::simd::stdx::any_of(stopped)) {
+                amrex::ParticleIDWrapper<T_IdCpu>{idcpu}.make_invalid(stopped);
+            }
         }
 
         /** This function returns the linear transport map.
