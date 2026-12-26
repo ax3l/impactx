@@ -2675,65 +2675,6 @@ This element is defined via ``<rfcavity_name>.type = rfcavity`` and requires the
     Number of slices used for the application of space charge.
 
 
-``rfgap``
-^^^^^^^^^
-
-``rfgap`` for a thin accelerating gap of an RF cavity with transit time factors, see :py:class:`impactx.elements.RFGap`,
-e.g. for an element ``<gap_name>.type = rfgap``.
-This requires these additional parameters:
-
-.. pp:param:: <gap_name>.V
-    :type: ``float``
-
-    Normalized gap voltage: charge times the integral of the on-axis electric field, divided by the particle rest energy.
-
-.. pp:param:: <gap_name>.freq
-    :type: ``float``
-    :unit: Hz
-
-    The RF frequency.
-
-.. pp:param:: <gap_name>.phase
-    :type: ``float``
-    :unit: degree
-    :default: ``-90``
-
-    The RF phase in the center of the gap, of the reference particle or, for ``driven = true``, at the time ``t=0``.
-
-.. pp:param:: <gap_name>.ttf_T/ttf_S
-    :link_aliases: <gap_name>.ttf_T <gap_name>.ttf_S
-    :type: list of ``float``
-
-    Coefficients of the polynomials for the even and odd transit time factor in ascending order (up to 8), as a function of :math:`\kappa = 2 \pi f / (\beta c)` in 1/m.
-    The defaults are ``1`` for the even and ``0`` for the odd transit time factor.
-
-.. pp:param:: <gap_name>.driven
-    :type: ``boolean``
-    :default: ``false``
-
-    The RF phase follows the global time instead of the reference particle.
-
-.. pp:param:: <gap_name>.dx/dy
-    :link_aliases: <gap_name>.dx <gap_name>.dy
-    :type: ``float``
-    :unit: m
-
-    Horizontal / vertical translation error.
-
-.. pp:param:: <gap_name>.rotation
-    :type: ``float``
-    :unit: degree
-
-    Rotation error in the transverse plane.
-
-.. pp:param:: <gap_name>.aperture_x/y
-    :link_aliases: <gap_name>.aperture_x <gap_name>.aperture_y
-    :type: ``float``
-    :unit: m
-
-    Horizontal / vertical half-aperture (elliptical).
-
-
 ``rfwaveform``
 ^^^^^^^^^^^^^^
 
@@ -2886,7 +2827,7 @@ This element is defined via ``<sbend_exact_name>.type = sbend_exact`` and requir
 ``shortrf``
 ^^^^^^^^^^^
 
-``shortrf`` for a short RF cavity element,
+``shortrf`` for a short RF cavity element or a thin accelerating gap, see :py:class:`impactx.elements.ShortRF`,
 e.g. for an element ``<shortrf_name>.type = shortrf``.
 This requires these additional parameters:
 
@@ -2896,6 +2837,7 @@ This requires these additional parameters:
 
     Normalized voltage drop across the cavity
     = (maximum energy gain in MeV) / (particle rest energy in MeV).
+    With transit time factors: charge times the integral of the on-axis electric field, divided by the particle rest energy.
 
 .. pp:param:: <shortrf_name>.freq
     :type: ``float``
@@ -2906,12 +2848,29 @@ This requires these additional parameters:
 .. pp:param:: <shortrf_name>.phase
     :type: ``float``
     :unit: degree
+    :default: ``-90``
 
-    The synchronous RF phase.
+    The RF phase in the center of the cavity, of the reference particle or, for ``driven = true``, at the time ``t=0``.
 
     * ``phase = 0``: maximum energy gain (on-crest)
     * ``phase = -90 deg``: zero energy gain for bunching
     * ``phase = 90 deg``: zero energy gain for debunching
+
+.. pp:param:: <shortrf_name>.ttf_T/ttf_S
+    :link_aliases: <shortrf_name>.ttf_T <shortrf_name>.ttf_S
+    :type: list of ``float``
+    :optional:
+
+    Coefficients of the polynomials for the even and odd transit time factor in ascending order (up to 8), as a function of :math:`\kappa = 2 \pi f / (\beta c)` in 1/m.
+    If at least one of them is given, the element uses the full map of an accelerating gap, which includes the RF defocusing.
+    The other one is then ``1`` for the even and ``0`` for the odd transit time factor.
+    Without them, the element is a kick of the energy.
+
+.. pp:param:: <shortrf_name>.driven
+    :type: ``boolean``
+    :default: ``false``
+
+    The RF phase follows the global time instead of the reference particle.
 
 .. pp:param:: <shortrf_name>.dx/dy
     :link_aliases: <shortrf_name>.dx <shortrf_name>.dy

@@ -11,6 +11,7 @@
 #define IMPACTX_SHORTRF_H
 
 #include "particles/ImpactXParticleContainer.H"
+#include "RFGap.H"
 #include "helper/Kinematics.H"
 #include "mixin/gpuelement.H"
 #include "mixin/alignment.H"
@@ -21,6 +22,8 @@
 #include "mixin/lineartransport.H"
 #include "mixin/spintransport.H"
 
+#include <ablastr/constant.H>
+
 #include <AMReX_Extension.H>
 #include <AMReX_Math.H>
 #include <AMReX_Particle.H>
@@ -28,94 +31,68 @@
 #include <AMReX_SIMD.H>
 
 #include <cmath>
+#include <optional>
 #include <stdexcept>
+#include <variant>
+#include <vector>
 
 namespace impactx::elements
 {
-    struct ShortRFGPU
-    : public mixin::BeamOptic<ShortRFGPU>,
-      public mixin::LinearTransport<ShortRFGPU>,
+    /** The prepared pusher for a short RF cavity without transit time factors: a plain kick
+     *
+     * One of the two particle maps of @see ShortRFGPU. The energy gain depends only on the
+     * arrival time of a particle.
+     */
+    struct ShortRFPusher
+    : public mixin::ParticlePush<ShortRFPusher>,
       public mixin::Thin,
       public mixin::Alignment,
       public mixin::PipeAperture,
       public mixin::SpinTransport,
-      public mixin::NoFinalize,
       public amrex::simd::Vectorized<amrex::simd::native_simd_size_particlereal>
     {
         static constexpr auto type = "ShortRF";
         using PType = ImpactXParticleContainer::ParticleType;
 
-        static constexpr amrex::ParticleReal DEFAULT_phase = -90;
-
-        /** A short RF cavity element
+        /** Compute the constants of the kick
          *
-         * @param V Normalized RF voltage V = maximum energy gain/(m*c^2)
-         * @param freq RF frequency in Hz
-         * @param phase RF synchronous phase of the reference particle in deg
-         *     phi = 0:  maximum energy gain (on-crest)
-         *     phi = -90 deg:  zero-crossing for bunching
-         *     phi = 90 deg:  zero-crossing for debunching
-         * @param dx horizontal translation error in m
-         * @param dy vertical translation error in m
-         * @param rotation_degree rotation error in the transverse plane [degrees]
-         * @param aperture_x horizontal half-aperture in m
-         * @param aperture_y vertical half-aperture in m
+         * @param[in] refpart reference particle, already advanced through the cavity
+         * @param[in] V Normalized RF voltage V = maximum energy gain/(m*c^2)
+         * @param[in] k RF wavenumber 2 pi freq / c in 1/m
+         * @param[in] phi RF phase of the reference particle in rad
          */
-        ShortRFGPU (
+        ShortRFPusher (
+            RefPart const & refpart,
             amrex::ParticleReal V,
-            amrex::ParticleReal freq,
-            amrex::ParticleReal phase = DEFAULT_phase,
-            amrex::ParticleReal dx = DEFAULT_dx,
-            amrex::ParticleReal dy = DEFAULT_dy,
-            amrex::ParticleReal rotation_degree = DEFAULT_rotation_degree,
-            amrex::ParticleReal aperture_x = DEFAULT_aperture_x,
-            amrex::ParticleReal aperture_y = DEFAULT_aperture_y
+            amrex::ParticleReal k,
+            amrex::ParticleReal phi
         )
-        : Alignment(dx, dy, rotation_degree),
-          PipeAperture(aperture_x, aperture_y),
-          m_V(V), m_freq(freq), m_phase(phase)
-        {
-        }
-
-        /** Reverse the element (negate V) */
-        void reverse () { m_V = -m_V; }
-
-        /** Push all particles */
-        using BeamOptic::operator();
-
-        /** Compute and cache the constants for the push.
-         *
-         * In particular, used to pre-compute and cache variables that are
-         * independent of the individually tracked particle.
-         *
-         * @param refpart reference particle
-         */
-        void compute_constants (RefPart const & refpart)
+        : Alignment(DEFAULT_dx, DEFAULT_dy, DEFAULT_rotation_degree),
+          PipeAperture(DEFAULT_aperture_x, DEFAULT_aperture_y),
+          m_V(V), m_k(k), m_phi(phi), m_V_cos_phi(V * std::cos(phi))
         {
             using namespace amrex::literals; // for _rt and _prt
             using amrex::Math::powi;
 
-            Alignment::compute_constants(refpart);
-
-            // Define parameters and intermediate constants
-            using ablastr::constant::math::pi;
-            using ablastr::constant::SI::c;
-            m_k = 2.0_prt * pi / c * m_freq;
-            m_phi = m_phase * pi / 180.0_prt;
-
             // access reference particle values (final, initial):
             amrex::ParticleReal const ptf_ref = refpart.pt;
-            m_V_cos_phi = m_V * std::cos(m_phi);
             amrex::ParticleReal const pti_ref = ptf_ref + m_V_cos_phi;
             m_bgf = std::sqrt(powi<2>(ptf_ref) - 1.0_prt);
             m_bgi = std::sqrt(powi<2>(pti_ref) - 1.0_prt);
             m_ibetaf = -ptf_ref / m_bgf;
         }
 
+        /** Push all particles on a tile */
+        using mixin::ParticlePush<ShortRFPusher>::operator();
+
+        /** This pushes the reference particle. */
+        using Thin::operator();
+
         /** This is a shortrf functor, so that a variable of this type can be used like a
          *  shortrf function.
          *
-         * The @see compute_constants method must be called before pushing particles through this operator.
+         * The constants of the alignment (@see Alignment::compute_constants) must be computed
+         * before pushing particles through this operator.
          *
          * @param x particle position in x (unused)
          * @param y particle position in y (unused)
@@ -183,61 +160,6 @@ namespace impactx::elements
             auto const stopped = !moves_forward(px, py, pt, m_ibetaf);
             amrex::ParticleIDWrapper<T_IdCpu>{idcpu}.make_invalid(stopped);
         }
-
-        /** This pushes the reference particle. */
-        using Thin::operator();
-
-        /** This pushes the reference particle.
-         *
-         * @param[in,out] refpart reference particle
-         */
-        AMREX_GPU_HOST AMREX_FORCE_INLINE
-        void operator() (RefPart & AMREX_RESTRICT refpart) const
-        {
-            using namespace amrex::literals; // for _rt and _prt
-            using amrex::Math::powi;
-
-            // assign input reference particle values
-            amrex::ParticleReal const x = refpart.x;
-            amrex::ParticleReal const px = refpart.px;
-            amrex::ParticleReal const y = refpart.y;
-            amrex::ParticleReal const py = refpart.py;
-            amrex::ParticleReal const z = refpart.z;
-            amrex::ParticleReal const pz = refpart.pz;
-            amrex::ParticleReal const t = refpart.t;
-            amrex::ParticleReal const pt = refpart.pt;
-
-            // Define parameters and intermediate constants
-            using ablastr::constant::math::pi;
-            amrex::ParticleReal const phi = m_phase*(pi/180.0_prt);
-
-            // compute initial value of beta*gamma
-            amrex::ParticleReal const bgi = std::sqrt(powi<2>(pt) - 1.0_prt);
-
-            // advance pt
-            refpart.pt = pt - m_V * std::cos(phi);
-
-            // compute final value of beta*gamma
-            amrex::ParticleReal const ptf = refpart.pt;
-            if (!(ptf < -1.0_prt)) {
-                throw std::runtime_error(
-                    "ShortRF: the reference particle is decelerated to rest!");
-            }
-            amrex::ParticleReal const bgf = std::sqrt(powi<2>(ptf) - 1.0_prt);
-
-            // advance position (x,y,z,t)
-            refpart.x = x;
-            refpart.y = y;
-            refpart.z = z;
-            refpart.t = t;
-
-            // advance momentum (px,py,pz)
-            refpart.px = px*bgf/bgi;
-            refpart.py = py*bgf/bgi;
-            refpart.pz = pz*bgf/bgi;
-
-        }
-
 
         /** This operator pushes the particle spin.
          *
@@ -339,27 +261,212 @@ namespace impactx::elements
             rotate_spin(lambdax, lambday, lambdaz, sx, sy, sz);
         }
 
+      private:
+        // constants that are independent of the individually tracked particle
+        amrex::ParticleReal m_V; //! normalized (max) RF voltage drop
+        amrex::ParticleReal m_k; //! RF wavenumber in 1/m
+        amrex::ParticleReal m_phi; //! phase of the reference particle in rad
+        amrex::ParticleReal m_V_cos_phi; //! energy gain of the reference particle
+        amrex::ParticleReal m_bgi; //! reference beta*gamma before the cavity
+        amrex::ParticleReal m_bgf; //! reference beta*gamma after the cavity
+        amrex::ParticleReal m_ibetaf; //! reference 1/beta after the cavity
+    };
+
+    /** A short RF cavity
+     *
+     * The parameters select one of two particle maps:
+     *   - without transit time factors, a plain energy kick, @see ShortRFPusher
+     *   - with transit time factors, the full map of an accelerating gap, @see RFGapPusher
+     */
+    struct ShortRFGPU
+    : public mixin::BeamOptic<ShortRFGPU>,
+      public mixin::LinearTransport<ShortRFGPU>,
+      public mixin::Thin,
+      public mixin::Alignment,
+      public mixin::PipeAperture,
+      public mixin::NoFinalize
+    {
+        static constexpr auto type = "ShortRF";
+        using PType = ImpactXParticleContainer::ParticleType;
+
+        static constexpr amrex::ParticleReal DEFAULT_phase = -90;
+        static constexpr bool DEFAULT_driven = false;
+
+        /** A short RF cavity element
+         *
+         * @param V Normalized RF voltage V = maximum energy gain/(m*c^2);
+         *     with transit time factors: V = q int E(z) dz / (m c^2)
+         * @param freq RF frequency in Hz
+         * @param phase RF phase in the center of the cavity in deg,
+         *     of the reference particle (driven = false) or at t = 0 (driven = true)
+         *     phi = 0:  maximum energy gain (on-crest)
+         *     phi = -90 deg:  zero-crossing for bunching
+         *     phi = 90 deg:  zero-crossing for debunching
+         * @param ttf_T coefficients of the polynomial T(kappa) of the even transit time
+         *     factor, ascending, kappa in 1/m; T = 1 if only ttf_S is given
+         * @param ttf_S coefficients of the polynomial S(kappa) of the odd transit time
+         *     factor, ascending, kappa in 1/m; S = 0 if only ttf_T is given
+         * @param driven the RF phase follows the global time instead of the reference particle
+         * @param dx horizontal translation error in m
+         * @param dy vertical translation error in m
+         * @param rotation_degree rotation error in the transverse plane [degrees]
+         * @param aperture_x horizontal half-aperture in m
+         * @param aperture_y vertical half-aperture in m
+         */
+        ShortRFGPU (
+            amrex::ParticleReal V,
+            amrex::ParticleReal freq,
+            amrex::ParticleReal phase = DEFAULT_phase,
+            std::vector<amrex::ParticleReal> const & ttf_T = {},
+            std::vector<amrex::ParticleReal> const & ttf_S = {},
+            bool driven = DEFAULT_driven,
+            amrex::ParticleReal dx = DEFAULT_dx,
+            amrex::ParticleReal dy = DEFAULT_dy,
+            amrex::ParticleReal rotation_degree = DEFAULT_rotation_degree,
+            amrex::ParticleReal aperture_x = DEFAULT_aperture_x,
+            amrex::ParticleReal aperture_y = DEFAULT_aperture_y
+        )
+        : Alignment(dx, dy, rotation_degree),
+          PipeAperture(aperture_x, aperture_y),
+          m_V(V), m_phase(phase), m_driven(driven),
+          m_freq(freq), m_ttf_T(ttf_T, "ttf_T"), m_ttf_S(ttf_S, "ttf_S")
+        {
+            check(m_freq, m_ttf_T, m_ttf_S);
+        }
+
+        /** RF frequency in Hz */
+        [[nodiscard]] amrex::ParticleReal freq () const { return m_freq; }
+
+        /** Set the RF frequency
+         *
+         * @param freq RF frequency in Hz
+         */
+        void set_freq (amrex::ParticleReal freq)
+        {
+            check(freq, m_ttf_T, m_ttf_S);
+            m_freq = freq;
+        }
+
+        /** Polynomial T(kappa) of the even transit time factor, kappa in 1/m */
+        [[nodiscard]] TransitTimePolynomial const & ttf_T () const { return m_ttf_T; }
+
+        /** Set the even transit time factor
+         *
+         * @param coefficients coefficients of the polynomial T(kappa), ascending
+         */
+        void set_ttf_T (std::vector<amrex::ParticleReal> const & coefficients)
+        {
+            TransitTimePolynomial const ttf_T(coefficients, "ttf_T");
+            check(m_freq, ttf_T, m_ttf_S);
+            m_ttf_T = ttf_T;
+        }
+
+        /** Polynomial S(kappa) of the odd transit time factor, kappa in 1/m */
+        [[nodiscard]] TransitTimePolynomial const & ttf_S () const { return m_ttf_S; }
+
+        /** Set the odd transit time factor
+         *
+         * @param coefficients coefficients of the polynomial S(kappa), ascending
+         */
+        void set_ttf_S (std::vector<amrex::ParticleReal> const & coefficients)
+        {
+            TransitTimePolynomial const ttf_S(coefficients, "ttf_S");
+            check(m_freq, m_ttf_T, ttf_S);
+            m_ttf_S = ttf_S;
+        }
+
+        /** Are transit time factors given? This selects the full map of the gap. */
+        [[nodiscard]] bool has_transit_time_factors () const
+        {
+            return !m_ttf_T.empty() || !m_ttf_S.empty();
+        }
+
+        /** Reverse the element (negate V) */
+        void reverse () { m_V = -m_V; }
+
+        /** Push all particles */
+        using BeamOptic::operator();
+
+        /** Prepare the pusher for one element slice
+         *
+         * This selects the particle map, once for all particles.
+         *
+         * @param refpart reference particle, already advanced for this slice
+         * @param spin whether the pusher is used for spin tracking
+         * @return the pusher of the selected particle map
+         */
+        [[nodiscard]] std::variant<ShortRFPusher, RFGapPusher>
+        make_particle_pusher (RefPart const & refpart, bool spin = false) const
+        {
+            if (has_transit_time_factors()) {
+                if (spin) {
+                    throw std::runtime_error(
+                        "ShortRF: spin tracking is not implemented with transit time factors "
+                        "(ttf_T, ttf_S)!");
+                }
+                return prepare(gap(), refpart);
+            }
+            return prepare(
+                ShortRFPusher(refpart, m_V, wavenumber(), phase_at(refpart.t)), refpart);
+        }
+
+        /** This pushes the reference particle.
+         *
+         * @param[in,out] refpart reference particle
+         */
+        AMREX_GPU_HOST AMREX_FORCE_INLINE
+        void operator() (RefPart & AMREX_RESTRICT refpart) const
+        {
+            using namespace amrex::literals; // for _rt and _prt
+
+            if (has_transit_time_factors())
+            {
+                TransitTimePolynomial const one({1_prt}, "ttf_T");
+                m_gap.emplace(
+                    refpart, m_V, wavenumber(), phase_at(0_prt),
+                    m_ttf_T.empty() ? one : m_ttf_T, m_ttf_S, m_driven);
+                return;
+            }
+
+            // advance pt
+            amrex::ParticleReal const ptf = refpart.pt - m_V * std::cos(phase_at(refpart.t));
+            if (!(ptf < -1.0_prt)) {
+                throw std::runtime_error(
+                    "ShortRF: the reference particle is decelerated to rest!");
+            }
+
+            // advance momentum (px,py,pz)
+            amrex::ParticleReal const bgi = refpart.beta_gamma();
+            refpart.pt = ptf;
+            amrex::ParticleReal const bgf = refpart.beta_gamma();
+            refpart.px = refpart.px * bgf / bgi;
+            refpart.py = refpart.py * bgf / bgi;
+            refpart.pz = refpart.pz * bgf / bgi;
+        }
 
         /** This pushes the covariance matrix. */
         using LinearTransport::operator();
 
         /** This function returns the linear transport map.
          *
-         * @param[in] refpart reference particle
+         * This is a nonlinear element: the linearized map is returned here.
+         *
+         * @param[in] refpart reference particle, already advanced through the cavity
          * @returns 6x6 transport matrix
          */
         AMREX_GPU_HOST AMREX_FORCE_INLINE
         Map6x6
-        transport_map ([[maybe_unused]] RefPart const & AMREX_RESTRICT refpart) const
+        transport_map (RefPart const & AMREX_RESTRICT refpart) const
         {
             using namespace amrex::literals; // for _rt and _prt
             using amrex::Math::powi;
 
-            // Define parameters and intermediate constants
-            using ablastr::constant::math::pi;
-            using ablastr::constant::SI::c;
-            amrex::ParticleReal const k = (2.0_prt*pi/c)*m_freq;
-            amrex::ParticleReal const phi = m_phase*(pi/180.0_prt);
+            // apply the transverse rotation (roll) alignment error
+            if (has_transit_time_factors()) {
+                return rotate_aligned_map(gap().transport_map());
+            }
+
+            amrex::ParticleReal const phi = phase_at(refpart.t);
 
             // access reference particle values (final, initial):
             amrex::ParticleReal const ptf_ref = refpart.pt;
@@ -367,14 +474,11 @@ namespace impactx::elements
             amrex::ParticleReal const bgf = std::sqrt(powi<2>(ptf_ref) - 1.0_prt);
             amrex::ParticleReal const bgi = std::sqrt(powi<2>(pti_ref) - 1.0_prt);
 
-            // initialize transport matrix
-            Map6x6 R = Map6x6::Identity();
-
-            // This is a nonlinear element: the linearized map is returned here.
             // assign linear map matrix elements
+            Map6x6 R = Map6x6::Identity();
             R(2,2) = bgi/bgf;
             R(4,4) = bgi/bgf;
-            R(6,5) = k*m_V*std::sin(phi)/bgf;
+            R(6,5) = wavenumber()*m_V*std::sin(phi)/bgf;
             R(6,6) = bgi/bgf;
 
             // apply the transverse rotation (roll) alignment error
@@ -382,13 +486,69 @@ namespace impactx::elements
         }
 
         amrex::ParticleReal m_V; //! normalized (max) RF voltage drop.
-        amrex::ParticleReal m_freq; //! RF frequency in Hz.
-        amrex::ParticleReal m_phase; //! reference RF phase in degrees.
+        amrex::ParticleReal m_phase; //! RF phase in degrees.
+        bool m_driven; //! the RF phase follows the global time
 
       private:
-        // constants that are independent of the individually tracked particle,
-        // see: compute_constants() to refresh
-        amrex::ParticleReal m_k, m_phi, m_V_cos_phi, m_bgi, m_bgf, m_ibetaf;
+        /** Transit time factors are functions of the RF wavenumber, which cannot be zero */
+        static void check (
+            amrex::ParticleReal freq,
+            TransitTimePolynomial const & ttf_T,
+            TransitTimePolynomial const & ttf_S
+        )
+        {
+            if (!(freq > 0) && !(ttf_T.empty() && ttf_S.empty())) {
+                throw std::invalid_argument(
+                    "ShortRF: freq must be > 0 with transit time factors (ttf_T, ttf_S)!");
+            }
+        }
+
+        /** RF wavenumber 2 pi freq / c in 1/m */
+        [[nodiscard]] amrex::ParticleReal wavenumber () const
+        {
+            using namespace amrex::literals; // for _rt and _prt
+            using ablastr::constant::math::pi;
+            using ablastr::constant::SI::c;
+            return 2.0_prt * pi / c * m_freq;
+        }
+
+        /** RF phase of the reference particle in rad
+         *
+         * @param t global time of the reference particle, times c, in m
+         */
+        [[nodiscard]] amrex::ParticleReal phase_at (amrex::ParticleReal t) const
+        {
+            using namespace amrex::literals; // for _rt and _prt
+            using ablastr::constant::math::pi;
+            amrex::ParticleReal const phi = m_phase * pi / 180.0_prt;
+            return m_driven ? phi + wavenumber() * t : phi;
+        }
+
+        /** The full map of the gap for the last push of the reference particle */
+        [[nodiscard]] RFGapPusher const & gap () const
+        {
+            if (!m_gap) {
+                throw std::runtime_error("ShortRF: the reference particle must be pushed first!");
+            }
+            return *m_gap;
+        }
+
+        /** Add alignment errors and aperture of this element to a pusher */
+        template<typename T_Pusher>
+        [[nodiscard]] T_Pusher prepare (T_Pusher pusher, RefPart const & refpart) const
+        {
+            static_cast<mixin::Alignment &>(pusher) = *this;
+            static_cast<mixin::PipeAperture &>(pusher) = *this;
+            pusher.mixin::Alignment::compute_constants(refpart);
+            return pusher;
+        }
+
+        amrex::ParticleReal m_freq; //! RF frequency in Hz.
+        TransitTimePolynomial m_ttf_T; //! even transit time factor T(kappa)
+        TransitTimePolynomial m_ttf_S; //! odd transit time factor S(kappa)
+
+        //! full map of the gap; found by the const push of the reference particle, thus mutable
+        mutable std::optional<RFGapPusher> m_gap;
     };
 
     /** ShortRF: GPU state plus common host-only metadata */

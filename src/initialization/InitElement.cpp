@@ -290,25 +290,14 @@ namespace detail
             pp_element.getWithParser("freq", freq);
             pp_element.queryAddWithParser("phase", phase);
 
-            m_lattice.emplace_back( ShortRF(V, freq, phase, a["dx"], a["dy"], a["rotation_degree"], b["aperture_x"], b["aperture_y"], element_name) );
-        } else if (element_type == "rfgap")
-        {
-            auto a = detail::query_alignment<RFGap>(pp_element);
-            auto b = detail::query_aperture<RFGap>(pp_element);
-
-            amrex::ParticleReal V, freq;
-            amrex::ParticleReal phase = RFGap::DEFAULT_phase;
-            std::vector<amrex::ParticleReal> ttf_T = {1};
-            std::vector<amrex::ParticleReal> ttf_S;
-            bool driven = RFGap::DEFAULT_driven;
-            pp_element.getWithParser("V", V);
-            pp_element.getWithParser("freq", freq);
-            pp_element.queryAddWithParser("phase", phase);
+            // transit time factors select the full map of the gap
+            std::vector<amrex::ParticleReal> ttf_T, ttf_S;
+            bool driven = ShortRF::DEFAULT_driven;
             detail::queryAddResize(pp_element, "ttf_T", ttf_T);
             detail::queryAddResize(pp_element, "ttf_S", ttf_S);
             pp_element.queryAdd("driven", driven);
 
-            m_lattice.emplace_back( RFGap(
+            m_lattice.emplace_back( ShortRF(
                 V, freq, phase, ttf_T, ttf_S, driven, a["dx"], a["dy"], a["rotation_degree"],
                 b["aperture_x"], b["aperture_y"], element_name
             ) );

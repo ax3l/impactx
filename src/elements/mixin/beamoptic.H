@@ -951,12 +951,14 @@ namespace detail
             // compile for those, as their canonical type has no particle call operator.
             auto const pusher = make_particle_pusher(
                 static_cast<T_Element const &>(*this), ref_part, spin);
-            using pusher_type = std::decay_t<decltype(pusher)>;
 
             // through ParticlePush, not the pusher's own call operator: for an ordinary
             // element the pusher is this very type, and calling it plainly would come
             // straight back here
-            static_cast<ParticlePush<pusher_type> const &>(pusher)(pti, ref_part, spin);
+            visit_pusher(pusher, [&](auto const & picked) {
+                using pusher_type = std::decay_t<decltype(picked)>;
+                static_cast<ParticlePush<pusher_type> const &>(picked)(pti, ref_part, spin);
+            });
         }
 
         /** Push first the reference particle, then all other particles

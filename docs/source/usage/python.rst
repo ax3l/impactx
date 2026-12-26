@@ -2942,49 +2942,51 @@ The aperture is disabled entirely only if both planes are zero or less, which is
    :param aperture_y: vertical half-aperture (elliptical) in m
    :param name: an optional name for the element
 
-.. py:class:: impactx.elements.ShortRF(*, V, freq, phase=-90.0, dx=0, dy=0, rotation=0, aperture_x=0, aperture_y=0, name=None)
+.. py:class:: impactx.elements.ShortRF(*, V, freq, phase=-90.0, ttf_T=[], ttf_S=[], driven=False, dx=0, dy=0, rotation=0, aperture_x=0, aperture_y=0, name=None)
 
-   A short RF cavity element (MAD-X model).
+   A short RF cavity, or a thin accelerating gap of an RF cavity, e.g., in a drift tube linac.
    Particles that are decelerated to rest are lost.
 
-   :param V: Normalized RF voltage V = maximum energy gain/(m*c^2)
+   The transit time factors ``ttf_T`` and ``ttf_S`` select one of two models:
+
+   * Without them, the cavity is a kick of the energy (MAD-X model)
+
+     .. math::
+
+        \Delta\gamma = V \cos\phi
+
+     where :math:`\phi` is the RF phase when the particle arrives.
+
+   * With them, the energy gain also depends on the velocity and on the radius :math:`r` of a particle
+
+     .. math::
+
+        \Delta\gamma = V \, I_0(K r) \left[ T(\kappa) \cos\phi - S(\kappa) \sin\phi \right], \qquad
+        \kappa = \frac{2 \pi f}{\beta c}, \qquad K = \frac{\kappa}{\gamma}
+
+     where :math:`\phi` is the RF phase when the particle is in the center of the gap.
+     The transit time factors are the Fourier components of the on-axis field :math:`E_z(z)` that are even and odd around the center
+
+     .. math::
+
+        T(\kappa) = \frac{\int E_z \cos(\kappa z) \, dz}{\int E_z \, dz}, \qquad
+        S(\kappa) = \frac{\int E_z \sin(\kappa z) \, dz}{\int E_z \, dz}.
+
+     This map includes the RF defocusing, and the changes of position and arrival time in the gap that follow from the dependence of the transit time factors on the energy.
+     It takes about ten times longer to compute than the kick on a CPU, about four times on a GPU, and does not support spin tracking.
+
+   Both maps are symplectic.
+   Use ``ttf_T=[1]`` for the RF defocusing of a gap with a constant transit time factor that is already part of ``V``.
+
+   :param V: Normalized RF voltage V = maximum energy gain/(m*c^2).
+      With transit time factors: :math:`V = q \int E_z \, dz / (m c^2)`
    :param freq: RF frequency in Hz
-   :param phase: RF synchronous phase in degrees (phase = 0 corresponds to maximum energy gain, phase = -90 corresponds go zero energy gain for bunching)
-   :param dx: horizontal translation error in m
-   :param dy: vertical translation error in m
-   :param rotation: rotation error in the transverse plane [degrees]
-   :param aperture_x: horizontal half-aperture (elliptical) in m
-   :param aperture_y: vertical half-aperture (elliptical) in m
-   :param name: an optional name for the element
-
-.. py:class:: impactx.elements.RFGap(*, V, freq, phase=-90.0, ttf_T=[1], ttf_S=[], driven=False, dx=0, dy=0, rotation=0, aperture_x=0, aperture_y=0, name=None)
-
-   A thin accelerating gap of an RF cavity, e.g., in a drift tube linac.
-
-   The energy gain in the gap depends on the velocity of a particle through the transit time factors :math:`T` and :math:`S`
-
-   .. math::
-
-      \Delta\gamma = V \, I_0(K r) \left[ T(\kappa) \cos\phi - S(\kappa) \sin\phi \right], \qquad
-      \kappa = \frac{2 \pi f}{\beta c}, \qquad K = \frac{\kappa}{\gamma}
-
-   where :math:`\phi` is the RF phase when the particle is in the center of the gap, and :math:`r` its radius.
-   The transit time factors are the Fourier components of the on-axis field :math:`E_z(z)` that are even and odd around the center
-
-   .. math::
-
-      T(\kappa) = \frac{\int E_z \cos(\kappa z) \, dz}{\int E_z \, dz}, \qquad
-      S(\kappa) = \frac{\int E_z \sin(\kappa z) \, dz}{\int E_z \, dz}.
-
-   The map is symplectic. It includes the RF defocusing, and the changes of position and arrival time in the gap that follow from the dependence of the transit time factors on the energy.
-   Particles that are decelerated to rest are lost.
-
-   :param V: Normalized gap voltage :math:`V = q \int E_z \, dz / (m c^2)`
-   :param freq: RF frequency in Hz
-   :param phase: RF phase in the center of the gap in degrees (phase = 0 corresponds to maximum energy gain for ``ttf_S = []``).
+   :param phase: RF phase in the center of the cavity in degrees (phase = 0 corresponds to maximum energy gain, phase = -90 corresponds to zero energy gain for bunching; with ``ttf_S``, these phases shift).
       For ``driven=False``, this is the phase of the reference particle, for ``driven=True``, it is the phase at the time :math:`t=0`.
-   :param ttf_T: coefficients of the polynomial :math:`T(\kappa) = \sum_i T_i \kappa^i` (up to 8), with :math:`\kappa` in 1/m
-   :param ttf_S: coefficients of the polynomial :math:`S(\kappa) = \sum_i S_i \kappa^i` (up to 8), with :math:`\kappa` in 1/m
+   :param ttf_T: coefficients of the polynomial :math:`T(\kappa) = \sum_i T_i \kappa^i` (up to 8), with :math:`\kappa` in 1/m.
+      If only ``ttf_S`` is given, :math:`T = 1`.
+   :param ttf_S: coefficients of the polynomial :math:`S(\kappa) = \sum_i S_i \kappa^i` (up to 8), with :math:`\kappa` in 1/m.
+      If only ``ttf_T`` is given, :math:`S = 0`.
    :param driven: the RF phase follows the global time instead of the reference particle.
       Changes of the arrival time, e.g., from cavities upstream, then change the phase that the reference particle sees.
    :param dx: horizontal translation error in m
@@ -3896,7 +3898,7 @@ See the :ref:`SNS <examples-sns-linac>` and :ref:`ESS <examples-ess-linac>` exam
       Cavities that are not timed yet are timed here.
 
       :param ref: reference particle at the entrance of the lattice, which is not modified
-      :param gap_model: model of the thin RF gaps, see :py:class:`impactx.elements.RFGap`: ``"ttf"`` uses transit time factors that depend on the velocity, ``"constant"`` uses the constant effective voltage of the gap
+      :param gap_model: model of the thin RF gaps, see :py:class:`impactx.elements.ShortRF`: ``"ttf"`` uses transit time factors that depend on the velocity, ``"constant"`` uses the constant effective voltage of the gap
       :param field_sequences: sequences in which all RF gaps and quadrupoles are represented by their distributed, possibly overlapping on-axis fields, see :py:class:`impactx.elements.OnAxisFieldMap`; ``True`` selects all sequences
       :param quad_profile: function that returns the profile of the gradient for a :py:class:`~impactx.linac.LinacElement`, e.g., from :py:func:`impactx.linac.enge_profile`, or ``None`` for a hard-edge quadrupole
       :param gap_profile: function that returns the profile of the RF field for a :py:class:`~impactx.linac.LinacElement`; by default, the field file of the gap is read

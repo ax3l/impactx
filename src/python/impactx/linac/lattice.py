@@ -60,7 +60,7 @@ class LinacElement:
     * ``solenoid``: ``field`` [T]
     * ``gap``: ``cavity``, the name; ``voltage`` [V], the integral of the on-axis field;
       ``effective_voltage`` [V], including the transit time factor; ``ttf_T`` and ``ttf_S``,
-      polynomials of the transit time factors, see :py:class:`impactx.elements.RFGap`;
+      polynomials of the transit time factors, see :py:class:`impactx.elements.ShortRF`;
       ``mode``, the phase relative to the cavity in units of 180 degrees; ``field_file``
     * ``hcorrector``, ``vcorrector``: ``field`` [T], ``effective_length`` [m]
     * ``kicker``: ``field_x``, ``field_y`` [T]
@@ -767,14 +767,18 @@ class _Builder:
                 raise ValueError(
                     f"{e.name} has no transit time factors: use gap_model='constant'"
                 )
-            voltage, ttf = p["voltage"], {"ttf_T": p["ttf_T"], "ttf_S": p["ttf_S"]}
+            # a polynomial without coefficients is zero
+            voltage, ttf = (
+                p["voltage"],
+                {"ttf_T": p["ttf_T"] or [0.0], "ttf_S": p["ttf_S"]},
+            )
         else:
             voltage, ttf = p["effective_voltage"], {"ttf_T": [1.0]}
         mc2_eV = self.ref.mass_MeV * 1.0e6
         mode = 180.0 * p.get("mode", 0.0)
 
         def gap(phase, driven):
-            return elements.RFGap(
+            return elements.ShortRF(
                 V=self.ref.charge_qe * cavity.amplitude * voltage / mc2_eV,
                 freq=cavity.frequency,
                 phase=math.remainder(phase + mode, 360.0),

@@ -8,7 +8,7 @@ A beam of H\ :sup:`-` ions with a current of 38 mA is accelerated from 2.5 MeV t
 
 The lattice file ``sns_mebt_dtl1.xml`` is an excerpt of the one that is distributed with `PyORBIT3 <https://github.com/PyORBIT-Collaboration/PyORBIT3>`__, where the lattice of the entire linac is available.
 :py:class:`impactx.linac.LinacLattice` reads such files and times the RF cavities to the reference particle.
-The gaps of the cavities are :py:class:`impactx.elements.RFGap` elements with transit time factors, and space charge is modeled with a uniformly charged ellipsoid, ``Ellipsoid3D``.
+The gaps of the cavities are :py:class:`impactx.elements.ShortRF` elements with transit time factors, and space charge is modeled with a uniformly charged ellipsoid, ``Ellipsoid3D``.
 
 In this test, the energy and the rms sizes along the linac must agree with the results of PyORBIT3, no particles are lost, and the emittances grow only moderately.
 

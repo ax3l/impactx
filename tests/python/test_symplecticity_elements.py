@@ -511,10 +511,17 @@ def test_PRot(sim):
 # =============================================================================
 
 
-def test_ShortRF(sim):
+@pytest.mark.parametrize("driven", [False, True], ids=["synchronous", "driven"])
+def test_ShortRF(sim, driven):
     scale = ELECTRON_MASS_MeV / sim.beam.ref.mass_MeV
     check_symplectic(
-        elements.ShortRF(V=1000.0 * scale, freq=1.3e9, phase=-89.5, **ALIGNMENT_KWARGS),
+        elements.ShortRF(
+            V=1000.0 * scale,
+            freq=1.3e9,
+            phase=-89.5,
+            driven=driven,
+            **ALIGNMENT_KWARGS,
+        ),
         sim,
     )
 
@@ -564,10 +571,10 @@ def test_RFCavity(sim):
 
 
 @pytest.mark.parametrize("driven", [False, True], ids=["synchronous", "driven"])
-def test_RFGap(sim, driven):
+def test_ShortRF_transit_time(sim, driven):
     scale = ELECTRON_MASS_MeV / sim.beam.ref.mass_MeV
     check_symplectic(
-        elements.RFGap(
+        elements.ShortRF(
             V=1000.0 * scale,
             freq=1.3e9,
             phase=-89.5,

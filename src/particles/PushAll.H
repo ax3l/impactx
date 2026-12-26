@@ -131,11 +131,13 @@ namespace impactx
                 BL_PROFILE("impactx::prepare");
                 return elements::make_particle_pusher(element, ref_part, spin);
             }();
-            push_tiles(pc, pusher, ref_part, spin, omp_parallel);
+            elements::visit_pusher(pusher, [&](auto const & picked) {
+                push_tiles(pc, picked, ref_part, spin, omp_parallel);
 
-            if (elements::mixin::can_lose_particles(pusher, spin)) {
-                pc.set_may_have_lost_particles(true);
-            }
+                if (elements::mixin::can_lose_particles(picked, spin)) {
+                    pc.set_may_have_lost_particles(true);
+                }
+            });
         }
         else
         {

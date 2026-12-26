@@ -16,6 +16,7 @@
 
 #include <type_traits>
 #include <utility>
+#include <variant>
 
 
 namespace impactx::elements
@@ -69,6 +70,34 @@ namespace pusher_detail
         pusher_detail::has_compute_constants<T_GPU>::value ||
         pusher_detail::has_own_pusher<T_GPU>::value;
 
+    /** Is this a choice of several pushers?
+     *
+     * An element with more than one particle map can return a @c std::variant of pushers from
+     * its @c make_particle_pusher member. The map is then picked once per element slice, on
+     * the host, and each map has kernels of its own: there is no branch per particle, and a
+     * simple map does not carry the constants of the others.
+     */
+    template<typename T_Pusher>
+    inline constexpr bool is_pusher_variant_v = false;
+
+    template<typename... T_Pushers>
+    inline constexpr bool is_pusher_variant_v<std::variant<T_Pushers...>> = true;
+
+    /** Call a function with a prepared pusher
+     *
+     * @param pusher the result of @see make_particle_pusher: a pusher, or a choice of pushers
+     * @param function called with the pusher, or with the picked one of several pushers
+     */
+    template<typename T_Pusher, typename T_Function>
+    void visit_pusher (T_Pusher const & pusher, T_Function && function)
+    {
+        if constexpr (is_pusher_variant_v<T_Pusher>) {
+            std::visit(std::forward<T_Function>(function), pusher);
+        } else {
+            std::forward<T_Function>(function)(pusher);
+        }
+    }
+
     /** Compile-time checks that a type is fit to be copied into a launch closure.
      *
      * Called on every prepared pusher. The @see mixin::HostOnly check is the semantic
@@ -105,6 +134,23 @@ namespace pusher_detail
         );
     }
 
+    /** Compile-time checks of a prepared pusher, or of each one in a choice of pushers
+     *
+     * @param pusher the prepared pusher
+     */
+    template<typename T_Pusher>
+    constexpr void assert_kernel_copyable ([[maybe_unused]] T_Pusher const & pusher)
+    {
+        assert_kernel_copyable<T_Pusher>();
+    }
+
+    template<typename... T_Pushers>
+    constexpr void assert_kernel_copyable (
+        [[maybe_unused]] std::variant<T_Pushers...> const & pusher)
+    {
+        (assert_kernel_copyable<T_Pushers>(), ...);
+    }
+
     /** Prepare the pusher that particle pushes run against.
      *
      * This is the single preparation boundary. It runs once per element slice, after the
@@ -115,13 +161,15 @@ namespace pusher_detail
      * Ordinary, resource-free GPU types are their own pusher: the returned value is
      * a prepared copy. The few GPU types that own dynamic array resources return a
      * separate, resource-free pusher instead, via their own @c make_particle_pusher member.
+     * Elements that pick one of several particle maps return a choice of pushers from it,
+     * @see is_pusher_variant_v.
      * This member can take the argument @p spin as well, if a push of the spin needs data that
      * is expensive to prepare.
      *
      * @param gpu the canonical element GPU state; not modified
      * @param ref_part the reference particle, already advanced for this slice
      * @param spin whether the pusher is used for spin tracking
-     * @return a prepared, resource-free pusher
+     * @return a prepared, resource-free pusher, to be used through @see visit_pusher
      */
     template<typename T_GPU>
     auto make_particle_pusher (
@@ -139,13 +187,13 @@ namespace pusher_detail
         if constexpr (pusher_detail::has_own_spin_pusher<T_GPU>::value)
         {
             auto pusher = gpu.make_particle_pusher(ref_part, spin);
-            assert_kernel_copyable<decltype(pusher)>();
+            assert_kernel_copyable(pusher);
             return pusher;
         }
         else if constexpr (pusher_detail::has_own_pusher<T_GPU>::value)
         {
             auto pusher = gpu.make_particle_pusher(ref_part);
-            assert_kernel_copyable<decltype(pusher)>();
+            assert_kernel_copyable(pusher);
             return pusher;
         }
         else

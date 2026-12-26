@@ -141,7 +141,7 @@ def energy_gains(ref, lattice):
         ref.sedge = ref.s
         for _ in range(e.nslice):
             push(ref, e)
-        if isinstance(e, elements.RFGap):
+        if isinstance(e, elements.ShortRF):
             gains[e.name] = ref.kin_energy_MeV - before
     return gains
 
@@ -207,7 +207,7 @@ def test_build(sim, linac):
     assert all(e.ds / e.nslice <= 0.01 * (1.0 + 1.0e-4) for e in lattice)
     # the quadrupole is split at the correctors in its center
     assert names_of(lattice, elements.ChrQuad) == ["Q1", "Q1", "Q2"]
-    assert names_of(lattice, elements.RFGap) == ["G1", "G2", "G3"]
+    assert names_of(lattice, elements.ShortRF) == ["G1", "G2", "G3"]
     # rectangular apertures are thin elements
     assert names_of(lattice, elements.Aperture) == ["Q2", "Q2"]
     without = linac.build(ref, apertures=False)
@@ -249,7 +249,7 @@ def test_timing(sim, linac):
     linac["CAV1"].phase = 140.0
     changed = linac.build(ref)
     assert timing == {name: c.timing for name, c in linac.cavities.items()}
-    phases = [e.phase for e in changed if isinstance(e, elements.RFGap)]
+    phases = [e.phase for e in changed if isinstance(e, elements.ShortRF)]
 
     # an earlier arrival at the second cavity needs a new timing
     linac.set_timing(ref)
@@ -363,7 +363,7 @@ def test_invalid_options(sim, linac):
         linac.build(ref, field_sequences=["LINE1"])
     # alignment errors are not supported for distributed fields
     linac["G1"].settings["dx"] = 1.0e-3
-    assert "G1" in names_of(linac.build(ref), elements.RFGap)
+    assert "G1" in names_of(linac.build(ref), elements.ShortRF)
     with pytest.raises(NotImplementedError, match="G1.*alignment"):
         linac.build(ref, field_sequences=["LINE1"], gap_profile=gaussian_profile)
     # lengths and angles

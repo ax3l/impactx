@@ -243,7 +243,7 @@ namespace impactx::elements
         /** Kick by the RF field and the quadrupole field of a step (dynamic units)
          *
          * The generator G0(x,y,t) + 2 h(x,y,t) (pt - pt_ref) is split into three maps that
-         * share one evaluation of the RF fields, @see RFGapGPU: half of the time jump
+         * share one evaluation of the RF fields, @see RFGapPusher: half of the time jump
          * (implicit), the kick by G0, half of the time jump (explicit).
          */
         template<typename T_Real>

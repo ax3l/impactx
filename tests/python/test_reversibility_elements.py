@@ -740,9 +740,12 @@ def test_PRot(sim):
 
 
 @pytest.mark.parametrize("sim", [True, False], indirect=True, ids=["spin", "nospin"])
-def test_ShortRF(sim):
+@pytest.mark.parametrize("driven", [False, True], ids=["synchronous", "driven"])
+def test_ShortRF(sim, driven):
     roundtrip(
-        elements.ShortRF(V=1000.0, freq=1.3e9, phase=-89.5, **ALIGNMENT_KWARGS),
+        elements.ShortRF(
+            V=1000.0, freq=1.3e9, phase=-89.5, driven=driven, **ALIGNMENT_KWARGS
+        ),
         sim,
         spin=sim.spin,
     )
@@ -804,9 +807,9 @@ def test_RFCavity(sim, mapsteps):
 
 
 @pytest.mark.parametrize("driven", [False, True], ids=["synchronous", "driven"])
-def test_RFGap(sim, driven):
+def test_ShortRF_transit_time(sim, driven):
     roundtrip(
-        elements.RFGap(
+        elements.ShortRF(
             V=1000.0,
             freq=1.3e9,
             phase=-89.5,

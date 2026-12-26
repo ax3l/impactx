@@ -4225,7 +4225,7 @@ void init_elements(py::module& m)
                  return element_name(
                      short_rf,
                      std::make_pair("V", short_rf.m_V),
-                     std::make_pair("freq", short_rf.m_freq),
+                     std::make_pair("freq", short_rf.freq()),
                      std::make_pair("phase", short_rf.m_phase)
                  );
              }
@@ -4235,83 +4235,11 @@ void init_elements(py::module& m)
                 return element_dict(
                     short_rf,
                     std::make_pair("V", short_rf.m_V),
-                    std::make_pair("freq", short_rf.m_freq),
-                    std::make_pair("phase", short_rf.m_phase)
-                );
-            }
-        )
-        .def(py::init<
-                amrex::ParticleReal,
-                amrex::ParticleReal,
-                amrex::ParticleReal,
-                amrex::ParticleReal,
-                amrex::ParticleReal,
-                amrex::ParticleReal,
-                amrex::ParticleReal,
-                amrex::ParticleReal,
-                std::optional<std::string>
-             >(),
-             py::kw_only(),
-             py::arg("V"),
-             py::arg("freq"),
-             py::arg("phase") = ShortRF::DEFAULT_phase,
-             py::arg("dx") = ShortRF::DEFAULT_dx,
-             py::arg("dy") = ShortRF::DEFAULT_dy,
-             py::arg("rotation") = ShortRF::DEFAULT_rotation_degree,
-             py::arg("aperture_x") = ShortRF::DEFAULT_aperture_x,
-             py::arg("aperture_y") = ShortRF::DEFAULT_aperture_y,
-             py::arg("name") = py::none(),
-             "A short RF cavity element."
-        )
-        .def_property("V",
-            [](ShortRF & short_rf) { return short_rf.m_V; },
-            [](ShortRF & short_rf, amrex::ParticleReal V) { short_rf.m_V = V; },
-            "Normalized RF voltage V = maximum energy gain/(m*c^2)"
-        )
-        .def_property("freq",
-            [](ShortRF & short_rf) { return short_rf.m_freq; },
-            [](ShortRF & short_rf, amrex::ParticleReal freq) { short_rf.m_freq = freq; },
-            "RF frequency in Hz"
-        )
-        .def_property("phase",
-            [](ShortRF & short_rf) { return short_rf.m_phase; },
-            [](ShortRF & short_rf, amrex::ParticleReal phase) { short_rf.m_phase = phase; },
-            "RF synchronous phase in degrees (phase = 0 corresponds to maximum energy gain, phase = -90 corresponds go zero energy gain for bunching)"
-        )
-    ;
-    register_push(py_ShortRF);
-    register_reverse(py_ShortRF);
-    register_copy(py_ShortRF);
-
-    py::class_<
-        RFGap,
-        elements::mixin::Named,
-        elements::mixin::Thin,
-        elements::mixin::Alignment,
-        elements::mixin::PipeAperture,
-        py::smart_holder
-    > py_RFGap(me, "RFGap");
-    py_RFGap
-        .def("__repr__",
-             [](RFGap const & rf_gap) {
-                 return element_name(
-                     rf_gap,
-                     std::make_pair("V", rf_gap.m_V),
-                     std::make_pair("freq", rf_gap.m_freq),
-                     std::make_pair("phase", rf_gap.m_phase)
-                 );
-             }
-        )
-        .def("to_dict",
-            [](RFGap const & rf_gap) {
-                return element_dict(
-                    rf_gap,
-                    std::make_pair("V", rf_gap.m_V),
-                    std::make_pair("freq", rf_gap.m_freq),
-                    std::make_pair("phase", rf_gap.m_phase),
-                    std::make_pair("ttf_T", rf_gap.m_ttf_T.coefficients()),
-                    std::make_pair("ttf_S", rf_gap.m_ttf_S.coefficients()),
-                    std::make_pair("driven", rf_gap.m_driven)
+                    std::make_pair("freq", short_rf.freq()),
+                    std::make_pair("phase", short_rf.m_phase),
+                    std::make_pair("ttf_T", short_rf.ttf_T().coefficients()),
+                    std::make_pair("ttf_S", short_rf.ttf_S().coefficients()),
+                    std::make_pair("driven", short_rf.m_driven)
                 );
             }
         )
@@ -4332,59 +4260,61 @@ void init_elements(py::module& m)
              py::kw_only(),
              py::arg("V"),
              py::arg("freq"),
-             py::arg("phase") = RFGap::DEFAULT_phase,
-             py::arg("ttf_T") = std::vector<amrex::ParticleReal>{1},
+             py::arg("phase") = ShortRF::DEFAULT_phase,
+             py::arg("ttf_T") = std::vector<amrex::ParticleReal>{},
              py::arg("ttf_S") = std::vector<amrex::ParticleReal>{},
-             py::arg("driven") = RFGap::DEFAULT_driven,
-             py::arg("dx") = RFGap::DEFAULT_dx,
-             py::arg("dy") = RFGap::DEFAULT_dy,
-             py::arg("rotation") = RFGap::DEFAULT_rotation_degree,
-             py::arg("aperture_x") = RFGap::DEFAULT_aperture_x,
-             py::arg("aperture_y") = RFGap::DEFAULT_aperture_y,
+             py::arg("driven") = ShortRF::DEFAULT_driven,
+             py::arg("dx") = ShortRF::DEFAULT_dx,
+             py::arg("dy") = ShortRF::DEFAULT_dy,
+             py::arg("rotation") = ShortRF::DEFAULT_rotation_degree,
+             py::arg("aperture_x") = ShortRF::DEFAULT_aperture_x,
+             py::arg("aperture_y") = ShortRF::DEFAULT_aperture_y,
              py::arg("name") = py::none(),
-             "A thin accelerating gap of an RF cavity with transit time factors."
+             "A short RF cavity element, optionally with transit time factors."
         )
         .def_property("V",
-            [](RFGap & rf_gap) { return rf_gap.m_V; },
-            [](RFGap & rf_gap, amrex::ParticleReal V) { rf_gap.m_V = V; },
-            "Normalized gap voltage V = q * integral of the on-axis field/(m*c^2)"
+            [](ShortRF & short_rf) { return short_rf.m_V; },
+            [](ShortRF & short_rf, amrex::ParticleReal V) { short_rf.m_V = V; },
+            "Normalized RF voltage V = maximum energy gain/(m*c^2); "
+            "with transit time factors: V = q * integral of the on-axis field/(m*c^2)"
         )
         .def_property("freq",
-            [](RFGap & rf_gap) { return rf_gap.m_freq; },
-            [](RFGap & rf_gap, amrex::ParticleReal freq) { rf_gap.set_freq(freq); },
+            [](ShortRF & short_rf) { return short_rf.freq(); },
+            [](ShortRF & short_rf, amrex::ParticleReal freq) { short_rf.set_freq(freq); },
             "RF frequency in Hz"
         )
         .def_property("phase",
-            [](RFGap & rf_gap) { return rf_gap.m_phase; },
-            [](RFGap & rf_gap, amrex::ParticleReal phase) { rf_gap.m_phase = phase; },
-            "RF phase in the center of the gap in degrees, of the reference particle "
-            "(driven=False) or at t=0 (driven=True)"
+            [](ShortRF & short_rf) { return short_rf.m_phase; },
+            [](ShortRF & short_rf, amrex::ParticleReal phase) { short_rf.m_phase = phase; },
+            "RF phase in the center of the cavity in degrees, of the reference particle "
+            "(driven=False) or at t=0 (driven=True): phase = 0 corresponds to maximum energy gain, "
+            "phase = -90 corresponds to zero energy gain for bunching"
         )
         .def_property("ttf_T",
-            [](RFGap & rf_gap) { return rf_gap.m_ttf_T.coefficients(); },
-            [](RFGap & rf_gap, std::vector<amrex::ParticleReal> const & ttf_T) {
-                rf_gap.m_ttf_T = elements::TransitTimePolynomial(ttf_T, "ttf_T");
+            [](ShortRF & short_rf) { return short_rf.ttf_T().coefficients(); },
+            [](ShortRF & short_rf, std::vector<amrex::ParticleReal> const & ttf_T) {
+                short_rf.set_ttf_T(ttf_T);
             },
             "coefficients of the polynomial T(kappa) for the even transit time factor, ascending, "
             "kappa in 1/m"
         )
         .def_property("ttf_S",
-            [](RFGap & rf_gap) { return rf_gap.m_ttf_S.coefficients(); },
-            [](RFGap & rf_gap, std::vector<amrex::ParticleReal> const & ttf_S) {
-                rf_gap.m_ttf_S = elements::TransitTimePolynomial(ttf_S, "ttf_S");
+            [](ShortRF & short_rf) { return short_rf.ttf_S().coefficients(); },
+            [](ShortRF & short_rf, std::vector<amrex::ParticleReal> const & ttf_S) {
+                short_rf.set_ttf_S(ttf_S);
             },
             "coefficients of the polynomial S(kappa) for the odd transit time factor, ascending, "
             "kappa in 1/m"
         )
         .def_property("driven",
-            [](RFGap & rf_gap) { return rf_gap.m_driven; },
-            [](RFGap & rf_gap, bool driven) { rf_gap.m_driven = driven; },
+            [](ShortRF & short_rf) { return short_rf.m_driven; },
+            [](ShortRF & short_rf, bool driven) { short_rf.m_driven = driven; },
             "the RF phase follows the global time instead of the reference particle"
         )
     ;
-    register_push(py_RFGap);
-    register_reverse(py_RFGap);
-    register_copy(py_RFGap);
+    register_push(py_ShortRF);
+    register_reverse(py_ShortRF);
+    register_copy(py_ShortRF);
 
     py::class_<
         RFWaveform,

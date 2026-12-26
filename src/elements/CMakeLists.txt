@@ -37,7 +37,6 @@ target_sources(lib
     Quad.cpp
     QuadEdge.cpp
     RFCavity.cpp
-    RFGap.cpp
     RFWaveform.cpp
     Sbend.cpp
     ShortRF.cpp

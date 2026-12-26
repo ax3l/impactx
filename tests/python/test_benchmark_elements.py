@@ -593,18 +593,6 @@ def test_RFCavity(benchmark, sim):
     benchmark.pedantic(el.push, setup=partial(pc_setup, sim), rounds=rounds)
 
 
-def test_RFGap(benchmark, sim):
-    el = elements.RFGap(
-        name="rfgap1",
-        V=1000.0,
-        freq=1.3e9,
-        phase=-89.5,
-        ttf_T=[1.0, 0.0, -2.0e-4],
-        ttf_S=[0.0, 1.0e-3],
-    )
-    benchmark.pedantic(el.push, setup=partial(pc_setup, sim), rounds=rounds)
-
-
 @pytest.mark.parametrize("sim", [True, False], indirect=True, ids=["spin", "nospin"])
 def test_Sbend(benchmark, sim):
     el = elements.Sbend(name="sbend1", ds=0.5, rc=-10.346, nslice=nslice)
@@ -614,6 +602,19 @@ def test_Sbend(benchmark, sim):
 @pytest.mark.parametrize("sim", [True, False], indirect=True, ids=["spin", "nospin"])
 def test_ShortRF(benchmark, sim):
     el = elements.ShortRF(name="shortrf1", V=1000.0, freq=1.3e9, phase=-89.5)
+    benchmark.pedantic(el.push, setup=partial(pc_setup, sim), rounds=rounds)
+
+
+def test_ShortRF_transit_time(benchmark, sim):
+    """The full map of a gap, which does not implement spin tracking"""
+    el = elements.ShortRF(
+        name="shortrf2",
+        V=1000.0,
+        freq=1.3e9,
+        phase=-89.5,
+        ttf_T=[1.0, 0.0, -2.0e-4],
+        ttf_S=[0.0, 1.0e-3],
+    )
     benchmark.pedantic(el.push, setup=partial(pc_setup, sim), rounds=rounds)
 
 

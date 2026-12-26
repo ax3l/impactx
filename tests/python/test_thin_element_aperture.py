@@ -60,11 +60,15 @@ def thin_elements(aperture_x, aperture_y):
         "QuadEdge": elements.QuadEdge(
             k=0.0, aperture_x=aperture_x, aperture_y=aperture_y
         ),
-        "RFGap": elements.RFGap(
-            V=0.0, freq=1.0e6, aperture_x=aperture_x, aperture_y=aperture_y
-        ),
         "ShortRF": elements.ShortRF(
             V=0.0, freq=1.0e6, aperture_x=aperture_x, aperture_y=aperture_y
+        ),
+        "ShortRF_ttf": elements.ShortRF(
+            V=0.0,
+            freq=1.0e6,
+            ttf_T=[1.0],
+            aperture_x=aperture_x,
+            aperture_y=aperture_y,
         ),
         "TaperedPL": elements.TaperedPL(
             k=0.0, taper=0.0, aperture_x=aperture_x, aperture_y=aperture_y

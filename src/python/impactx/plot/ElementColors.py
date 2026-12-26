@@ -35,7 +35,6 @@ def get_element_color_palette(palette="cern-lhc", plot_library="mpl"):
             "SoftSolenoid": "tab:red",
             "TaperedPL": "tab:red",
             "RFCavity": "tab:brown",
-            "RFGap": "tab:brown",
             "RFWaveform": "tab:brown",
             "OnAxisFieldMap": "tab:brown",
             "FieldMap3D": "tab:brown",
@@ -72,7 +71,6 @@ def get_element_color_palette(palette="cern-lhc", plot_library="mpl"):
             "SoftSolenoid": "tab:cyan",
             "TaperedPL": "tab:cyan",
             "RFCavity": "tab:brown",
-            "RFGap": "tab:brown",
             "RFWaveform": "tab:brown",
             "OnAxisFieldMap": "tab:brown",
             "FieldMap3D": "tab:brown",
@@ -104,7 +102,6 @@ def get_element_color_palette(palette="cern-lhc", plot_library="mpl"):
             "NonlinearLens": "tab:red",
             # RF cavity
             "RFCavity": "tan",
-            "RFGap": "tan",
             "RFWaveform": "tan",
             "OnAxisFieldMap": "tan",
             "FieldMap3D": "tan",

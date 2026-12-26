@@ -6,7 +6,7 @@
 # License: BSD-3-Clause-LBNL
 #
 # This set of tests verifies the elements for RF gaps and for overlapping on-axis fields,
-# RFGap and OnAxisFieldMap, with protons at the entrance of a drift tube linac. The reference
+# ShortRF and OnAxisFieldMap, with protons at the entrance of a drift tube linac. The reference
 # is a numerical integration of the equations of motion in the same fields.
 #
 # -*- coding: utf-8 -*-
@@ -176,6 +176,8 @@ def push(sim, el, particles, t_ref):
 # x, y, px, py [m c], t [m], gamma
 t_in = -half_length / beta0
 dt = np.radians(20.0) / k
+#: transit time factors that select one of the maps of ShortRF
+TTF_T = {"ShortRF": [], "ShortRF_ttf": [1.0]}
 PARTICLES = [
     [0.0, 0.0, 0.0, 0.0, t_in, gamma0],
     [3.0e-3, 1.0e-3, 0.0, 0.0, t_in, gamma0],
@@ -191,10 +193,10 @@ def ttf_T(kappa_min, kappa_max):
     return fit.convert().coef
 
 
-def test_RFGap_vs_integration(sim):
+def test_ShortRF_vs_integration(sim):
     """A thin gap with transit time factors represents the thick field of the gap"""
     kappa = k / beta0
-    gap = elements.RFGap(
+    gap = elements.ShortRF(
         V=V, freq=freq, phase=phase, ttf_T=ttf_T(0.9 * kappa, 1.1 * kappa)
     )
 
@@ -213,11 +215,11 @@ def test_RFGap_vs_integration(sim):
     assert np.all(error[:2] < 4.0e-3 * np.abs(PARTICLES)[:, :2].max(axis=0))
 
 
-def test_RFGap_reference_energy_gain(sim):
+def test_ShortRF_reference_energy_gain(sim):
     """The reference particle gains V (T cos(phi) - S sin(phi)), at its average energy"""
     T = [0.9, -1.0e-3, -1.0e-5]
     S = [0.05, 1.0e-3]
-    gap = elements.RFGap(V=V, freq=freq, phase=phase, ttf_T=T, ttf_S=S)
+    gap = elements.ShortRF(V=V, freq=freq, phase=phase, ttf_T=T, ttf_S=S)
 
     ref = sim.beam.ref
     ref.set_species("proton").set_kin_energy_MeV(kin_energy_MeV)
@@ -239,21 +241,113 @@ def test_RFGap_reference_energy_gain(sim):
     np.testing.assert_allclose(ref.t, delay, rtol=1.0e-10)
 
 
-def test_RFGap_without_ttf_is_ShortRF_on_axis(sim):
-    """Without transit time factors, the energy gain on axis is the one of ShortRF"""
+def test_ShortRF_maps_agree_on_axis(sim):
+    """With a transit time factor of one, the energy gain on axis is the one without"""
     particles = [[0.0, 0.0, 0.0, 0.0, t, gamma0] for t in np.linspace(-dt, dt, 9)]
-    gap = push(sim, elements.RFGap(V=V, freq=freq, phase=phase), particles, 0.0)
-    short = push(sim, elements.ShortRF(V=V, freq=freq, phase=phase), particles, 0.0)
-    np.testing.assert_allclose(gap[:, 4:], short[:, 4:], rtol=0, atol=1.0e-14)
+    kwargs = dict(V=V, freq=freq, phase=phase)
+    gap = push(sim, elements.ShortRF(ttf_T=[1.0], **kwargs), particles, 0.0)
+    kick = push(sim, elements.ShortRF(**kwargs), particles, 0.0)
+    np.testing.assert_allclose(gap[:, 4:], kick[:, 4:], rtol=0, atol=1.0e-14)
 
 
-@pytest.mark.parametrize("name", ["RFGap", "ShortRF", "OnAxisFieldMap"])
+def test_ShortRF_selects_map(sim):
+    """The transit time factors select the map, also when they are changed later"""
+    kwargs = dict(V=V, freq=freq, phase=phase)
+    ttf = dict(ttf_T=[0.9, -1.0e-3], ttf_S=[0.05])
+    kick = push(sim, elements.ShortRF(**kwargs), PARTICLES, 0.0)
+    gap = push(sim, elements.ShortRF(**ttf, **kwargs), PARTICLES, 0.0)
+    # only the full map has a radial kick, here of particles without transverse momentum
+    momenta = np.array(PARTICLES)[:, 2:4]
+    np.testing.assert_allclose(kick[:, 2:4], momenta, rtol=0, atol=1.0e-15)
+    assert np.all(np.abs(gap[1, 2:4] - momenta[1]) > 1.0e-7)
+
+    el = elements.ShortRF(name="cavity", **kwargs)
+    assert el.ttf_T == [] and el.ttf_S == [] and not el.driven
+    np.testing.assert_array_equal(push(sim, el, PARTICLES, 0.0), kick)
+    el.ttf_T, el.ttf_S = ttf["ttf_T"], ttf["ttf_S"]
+    np.testing.assert_array_equal(push(sim, el, PARTICLES, 0.0), gap)
+    np.testing.assert_array_equal(push(sim, el.copy(), PARTICLES, 0.0), gap)
+    el.ttf_T, el.ttf_S = [], []
+    np.testing.assert_array_equal(push(sim, el, PARTICLES, 0.0), kick)
+
+    # a transit time factor that is not given: T = 1 and S = 0
+    for given, both in [
+        (dict(ttf_S=[0.05]), dict(ttf_T=[1.0], ttf_S=[0.05])),
+        (dict(ttf_T=[0.9]), dict(ttf_T=[0.9], ttf_S=[0.0])),
+    ]:
+        np.testing.assert_array_equal(
+            push(sim, elements.ShortRF(**given, **kwargs), PARTICLES, 0.0),
+            push(sim, elements.ShortRF(**both, **kwargs), PARTICLES, 0.0),
+        )
+
+
+def test_ShortRF_from_inputs(sim, tmp_path):
+    """An inputs file selects the map with the same parameters as Python"""
+    inputs = tmp_path / "input_rf.in"
+    inputs.write_text(
+        """
+lattice.elements = kick clock gap
+kick.type = shortrf
+kick.V = 1.0e-4
+kick.freq = 402.5e6
+clock.type = shortrf
+clock.V = 1.0e-4
+clock.freq = 402.5e6
+clock.phase = -40.0
+clock.driven = true
+gap.type = shortrf
+gap.V = 1.0e-4
+gap.freq = 402.5e6
+gap.phase = -40.0
+gap.ttf_T = 0.9 -1.0e-3
+gap.ttf_S = 0.05
+"""
+    )
+    sim.load_inputs_file(str(inputs))
+    sim.init_lattice_elements_from_inputs()
+
+    kwargs = dict(V=1.0e-4, freq=402.5e6)
+    expected = [
+        elements.ShortRF(name="kick", **kwargs),
+        elements.ShortRF(name="clock", phase=-40.0, driven=True, **kwargs),
+        elements.ShortRF(
+            name="gap", phase=-40.0, ttf_T=[0.9, -1.0e-3], ttf_S=[0.05], **kwargs
+        ),
+    ]
+    assert [e.to_dict() for e in sim.lattice] == [e.to_dict() for e in expected]
+    for from_file, from_python in zip(sim.lattice, expected):
+        np.testing.assert_array_equal(
+            push(sim, from_file, PARTICLES, 1.0),
+            push(sim, from_python, PARTICLES, 1.0),
+        )
+
+
+def test_ShortRF_spin(sim):
+    """Spin tracking works for the plain kick, and is not ignored for the full map"""
+    sim.spin = True
+    ref = sim.beam.ref
+    ref.set_species("proton").set_kin_energy_MeV(kin_energy_MeV)
+    a, z = np.full(1, 1.0e-3), np.zeros(1)
+    spin = dict(sx=z, sy=z, sz=np.ones(1))
+    sim.beam.add_n_particles(a, a, z, a, a, z, ref.qm_ratio_SI, 1.0e-14, **spin)
+
+    kwargs = dict(V=V, freq=freq, phase=phase)
+    elements.ShortRF(driven=True, **kwargs).push(sim.beam)
+    df = sim.beam.to_df(local=True)
+    norm = np.sqrt(df.spin_x**2 + df.spin_y**2 + df.spin_z**2)
+    np.testing.assert_allclose(norm, 1.0, rtol=1.0e-14)
+    assert df.spin_z[0] < 1.0
+    with pytest.raises(RuntimeError, match="spin.*transit time factors"):
+        elements.ShortRF(ttf_T=[1.0], **kwargs).push(sim.beam)
+
+
+@pytest.mark.parametrize("name", ["ShortRF", "ShortRF_ttf", "OnAxisFieldMap"])
 @pytest.mark.parametrize("space_charge", [False, "Gauss3D"])
 def test_decelerated_to_rest(sim, name, space_charge):
     """Particles that are decelerated to rest are lost, and do not change the others"""
     loss = 0.4 * (gamma0 - 1.0)  # of the kinetic energy
-    if name in ("RFGap", "ShortRF"):
-        el = getattr(elements, name)(V=-loss, freq=freq, phase=0.0)
+    if name.startswith("ShortRF"):
+        el = elements.ShortRF(V=-loss, freq=freq, phase=0.0, ttf_T=TTF_T[name])
     else:
         # the frequency is low enough for the same phase in the whole field
         z = np.linspace(-1.0, 1.0, 41)
@@ -279,10 +373,12 @@ def test_decelerated_to_rest(sim, name, space_charge):
     assert np.all(np.isfinite(df.to_numpy(dtype=float)))
 
 
-@pytest.mark.parametrize("name", ["RFGap", "ShortRF"])
+@pytest.mark.parametrize("name", list(TTF_T))
 def test_reference_decelerated_to_rest(sim, name):
     """The reference particle cannot be lost"""
-    el = getattr(elements, name)(V=-1.1 * (gamma0 - 1.0), freq=freq, phase=0.0)
+    el = elements.ShortRF(
+        V=-1.1 * (gamma0 - 1.0), freq=freq, phase=0.0, ttf_T=TTF_T[name]
+    )
     sim.lattice.append(el)
     ref = sim.beam.ref
     ref.set_species("proton").set_kin_energy_MeV(kin_energy_MeV)
@@ -292,20 +388,23 @@ def test_reference_decelerated_to_rest(sim, name):
         sim.track_particles()
 
 
-def test_RFGap_driven(sim):
-    """The phase of a driven gap follows the arrival time of the reference particle"""
+@pytest.mark.parametrize("transit_time", [False, True], ids=["kick", "ttf"])
+def test_ShortRF_driven(sim, transit_time):
+    """The phase of a driven cavity follows the arrival time of the reference particle"""
     t_ref = 12.3456  # m
     kappa = k / beta0
-    kwargs = dict(V=V, freq=freq, ttf_T=ttf_T(0.9 * kappa, 1.1 * kappa))
+    kwargs = dict(V=V, freq=freq)
+    if transit_time:
+        kwargs["ttf_T"] = ttf_T(0.9 * kappa, 1.1 * kappa)
     particles = np.array(PARTICLES)
     particles[:, 4] += t_ref - t_in
 
-    sync = elements.RFGap(phase=phase, **kwargs)
+    sync = elements.ShortRF(phase=phase, **kwargs)
     expected = push(sim, sync, particles, t_ref)
     # the gap is crossed half-way between arrival and departure
     t_center = 0.5 * (t_ref + sim.beam.ref.t)
 
-    driven = elements.RFGap(
+    driven = elements.ShortRF(
         phase=phase - np.degrees(k * t_center), driven=True, **kwargs
     )
     out = push(sim, driven, particles, t_ref)
@@ -386,16 +485,15 @@ def test_OnAxisFieldMap_slices_and_transfer_map(sim):
     np.testing.assert_allclose(jacobian, M1, rtol=0, atol=1.0e-6 * np.abs(M1).max())
 
 
-def test_transfer_map_RFGap(sim):
+@pytest.mark.parametrize("transit_time", [False, True], ids=["kick", "ttf"])
+@pytest.mark.parametrize("driven", [False, True], ids=["synchronous", "driven"])
+def test_transfer_map_ShortRF(sim, transit_time, driven):
     """The linear map is the Jacobian on axis"""
     kappa = k / beta0
-    gap = elements.RFGap(
-        V=V,
-        freq=freq,
-        phase=phase,
-        ttf_T=ttf_T(0.9 * kappa, 1.1 * kappa),
-        ttf_S=[0.05, 1.0e-3],
-    )
+    gap = elements.ShortRF(V=V, freq=freq, phase=phase, driven=driven)
+    if transit_time:
+        gap.ttf_T = ttf_T(0.9 * kappa, 1.1 * kappa)
+        gap.ttf_S = [0.05, 1.0e-3]
     ref = sim.beam.ref
     ref.set_species("proton").set_kin_energy_MeV(kin_energy_MeV)
     bg_in = ref.beta_gamma
@@ -421,9 +519,9 @@ def test_transfer_map_RFGap(sim):
 
 def test_invalid_parameters():
     with pytest.raises(ValueError, match="freq"):
-        elements.RFGap(V=1.0, freq=0.0)
+        elements.ShortRF(V=1.0, freq=0.0, ttf_T=[1.0])
     with pytest.raises(ValueError, match="ttf_T"):
-        elements.RFGap(V=1.0, freq=1.0e6, ttf_T=[1.0] * 9)
+        elements.ShortRF(V=1.0, freq=1.0e6, ttf_T=[1.0] * 9)
     with pytest.raises(ValueError, match="freq"):
         elements.OnAxisFieldMap(ds=1.0, ez=[0.0, 1.0, 0.0])
     with pytest.raises(ValueError, match="bz"):
@@ -434,10 +532,16 @@ def test_invalid_parameters():
 
 def test_invalid_frequency(sim):
     """The RF frequency is also checked if it is changed later"""
-    gap = elements.RFGap(V=1.0, freq=1.0e6)
+    gap = elements.ShortRF(V=1.0, freq=1.0e6, ttf_T=[1.0])
     with pytest.raises(ValueError, match="freq"):
         gap.freq = 0.0
     assert gap.freq == 1.0e6
+    # a constant field has no transit time factors
+    gap.ttf_T = []
+    gap.freq = 0.0
+    with pytest.raises(ValueError, match="freq"):
+        gap.ttf_S = [1.0]
+    assert gap.ttf_S == []
 
     # ez and freq can be set in any order
     field = elements.OnAxisFieldMap(

@@ -49,7 +49,6 @@
 #include "Quad.H"
 #include "QuadEdge.H"
 #include "RFCavity.H"
-#include "RFGap.H"
 #include "RFWaveform.H"
 #include "Sbend.H"
 #include "ShortRF.H"
@@ -109,7 +108,6 @@ namespace impactx::elements
         Quad,
         QuadEdge,
         RFCavity,
-        RFGap,
         RFWaveform,
         Sbend,
         ShortRF,
