@@ -23,8 +23,9 @@ Each of these is demonstrated by a reproducer.
 | [14](14-ringrf-double-energy-gain.md) Energy gain counted twice | `src/teapot/teapotbase.cc:1583` | particles gain 2 times the energy of the synchronous particle | `RingRFTEAPOT` with a phase other than 0 |
 | [16](16-dual-harmonic-second-phase.md) Second phase in the dual harmonic cavity | `src/orbit/RFCavities/Dual_Harmonic_Cav.cc:128` | constant energy change per turn, wrong phase | `Dual_Harmonic_Cav` with two different phases |
 | [17](17-acceleration-z-not-rescaled.md) z not rescaled during acceleration | `src/orbit/RFCavities/Harmonic_Cav.cc:106` | emittance shrinks with 1/beta | rings with acceleration |
+| [34](34-barrier-cavity-charge.md) Charge in the barrier cavity | `src/orbit/RFCavities/Barrier_Cav.cc:121, 128` | wrong sign for H-, too weak for q > 1 | `Barrier_Cav` with a charge other than +1 |
 | **Import of MAD files** | | | |
-| [15](15-mad-rf-cavity-import.md) RF cavities | `py/orbit/teapot/teapot.py:341` | voltage 1000 times too high, sign of the lag | `readMAD` with RF voltage |
+| [15](15-mad-rf-cavity-import.md) RF cavities | `py/orbit/teapot/teapot.py:341` | voltage 1000 times too high, wrong sign of the kick | `readMAD` with RF voltage |
 | [27](27-mad-kicker-kick.md) `KICK` of single-plane kickers | `py/orbit/teapot/teapot.py:321` | kickers are off, without a message | `HKICKER`, `VKICKER` |
 | [28](28-mad-tilt-without-value.md) `TILT` without a value | `py/orbit/teapot/teapot.py:254, 278, 288, 298` | AttributeError | tilted elements in MAD-8 style |
 | **Space charge and impedance** | | | |
@@ -67,7 +68,6 @@ We found these by reading the source. They are **not** demonstrated to be wrong 
 
 | Where | Observation | What would clarify it |
 |---|---|---|
-| `src/orbit/RFCavities/Barrier_Cav.cc:121, 128` | the kick does not contain the charge of the bunch, unlike in the other cavities (checked: the same kick for q = +1 and -1) | is the voltage meant as an energy gain for the given particle? |
 | `src/orbit/MaterialInteractions/MaterialInteractions.cc:213` | `thMin *= 1.4` after the Rutherford cross section was computed, so the angles are sampled above a larger limit than the one of the cross section | origin of the factor; comparison of the tail with a reference |
 | `src/orbit/MaterialInteractions/Foil.cc:216, 239` | the cross section is evaluated with the previous and then the new step, as in [03](03-collimator-step-length.md) | loss rate of a foil with high statistics |
 | `py/orbit/injection/distributions.py:509` | `interpolate` extrapolates linearly outside of the table | documentation of the intended behavior |
